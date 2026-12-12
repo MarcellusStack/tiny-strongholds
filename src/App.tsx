@@ -16,6 +16,7 @@ export default function App() {
         width: 256,
         height: 160,
         pixelArt: true,
+        input: { activePointers: 2 },
         backgroundColor: '#22232a',
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
         scene: [new KeepScene(() => setSignals(count => count + 1))],

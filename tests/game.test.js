@@ -16,10 +16,10 @@ beforeAll(async () => {
   }
 })
 
-test.each([[1280, 720], [360, 800], [390, 844]])(
+test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
   'one signal per activation at %i × %i and after remount',
   async (width, height) => {
-    const hasTouch = width < height
+    const hasTouch = width !== 1280
     const page = await browser.newPage({ viewport: { width, height }, hasTouch, isMobile: hasTouch })
     onTestFinished(() => page.close())
     page.setDefaultTimeout(4000)
@@ -32,11 +32,25 @@ test.each([[1280, 720], [360, 800], [390, 844]])(
     await page.goto(url)
     await activate()
     await signals(1)
+    const box = await canvas.boundingBox()
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
     if (hasTouch) {
-      await page.setViewportSize({ width: height, height: width })
-      await activate()
-      await signals(2)
+      const session = await page.context().newCDPSession(page)
+      const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+      await touch('touchStart', { x, y })
+      await touch('touchCancel')
+      await touch('touchStart', { x, y }, { x: x + 24, y })
+      await touch('touchEnd')
+    } else {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 100, y)
+      await page.mouse.move(x, y)
+      await page.mouse.up()
     }
+    await activate()
+    await signals(2)
 
     await page.goto(url + 'tests/remount.html')
     await activate()
@@ -51,7 +65,12 @@ test.each([[1280, 720], [360, 800], [390, 844]])(
     await signals(0)
     await activate()
     await signals(1)
-    expect(await original.evaluate(node => node.isConnected)).toBe(false)
+    await page.waitForFunction(node => node.parentNode === null, original)
+    if (width < height) {
+      await page.setViewportSize({ width: height, height: width })
+      await activate()
+      await signals(2)
+    }
     expect(errors).toEqual([])
   },
   15000,

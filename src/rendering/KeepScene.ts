@@ -54,8 +54,24 @@ export class KeepScene extends Phaser.Scene {
       this.signal()
       this.tweens.add({ targets: keep, y: 47, duration: 100, yoyo: true })
     }
+    let pressed: Phaser.Input.Pointer | undefined
+    const cancel = () => { pressed = undefined }
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      const multiTouch = 'touches' in pointer.event && pointer.event.touches.length > 1
+      pressed = !multiTouch && over.includes(keep) ? pointer : undefined
+    })
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (pointer === pressed && pointer.getDistance() >= 8) cancel()
+    })
     keep.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.getDistance() < 8) send()
+      if (pointer === pressed && !pointer.wasCanceled && pointer.getDistance() < 8) send()
+      cancel()
+    })
+    this.game.events.on('blur', cancel)
+    this.scale.on('resize', cancel)
+    this.events.once('shutdown', () => {
+      this.game.events.off('blur', cancel)
+      this.scale.off('resize', cancel)
     })
     this.input.keyboard?.on('keydown-SPACE', send)
   }
