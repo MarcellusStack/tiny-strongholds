@@ -30,13 +30,13 @@ export type Loading = number | { missing: string[], retry: () => void } | null
 export class KeepScene extends Phaser.Scene {
   private readonly signal: () => void
   private readonly report: (state: Loading) => void
-  private readonly select: (tile: string) => void
+  private readonly inspection: HTMLElement
 
-  constructor(signal: () => void, report: (state: Loading) => void, select: (tile: string) => void) {
+  constructor(signal: () => void, report: (state: Loading) => void, inspection: HTMLElement) {
     super('keep')
     this.signal = signal
     this.report = report
-    this.select = select
+    this.inspection = inspection
   }
 
   preload() {
@@ -69,6 +69,17 @@ export class KeepScene extends Phaser.Scene {
     }))
     const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
       .setOrigin(0).setStrokeStyle(6, 0x22232a).setVisible(false)
+    const label = document.createElement('output')
+    const close = document.createElement('button')
+    close.textContent = 'Close'
+    const clearSelection = () => {
+      highlight.setVisible(false)
+      label.value = 'No tile selected'
+      close.hidden = true
+    }
+    close.onclick = clearSelection
+    clearSelection()
+    this.inspection.replaceChildren(label, close)
     this.report(null)
     const send = () => {
       this.signal()
@@ -144,19 +155,21 @@ export class KeepScene extends Phaser.Scene {
       const { col, row } = tile
       const ground = tiles[row][col]
       highlight.setPosition(ground.x, ground.y).setVisible(true)
-      this.select(`Tile (${col}, ${row})`)
+      label.value = `Tile (${col}, ${row})`
+      close.hidden = false
       if (patch[row][col] === 'castle') send()
     })
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)
     this.events.once('shutdown', () => {
+      this.inspection.replaceChildren()
       this.game.events.off('blur', cancel)
       this.game.events.off('mapZoom', zoom)
       this.game.events.off('mapCenter', recenter)
       this.scale.off('resize', cancel)
     })
     this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
-      if (!(event.target instanceof Element && event.target.closest('.camera-controls'))) send()
+      if (!(event.target instanceof HTMLButtonElement)) send()
     })
   }
 }

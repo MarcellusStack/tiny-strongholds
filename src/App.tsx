@@ -7,11 +7,14 @@ export default function App() {
   const host = useRef<HTMLDivElement>(null)
   const gameRef = useRef<Phaser.Game | null>(null)
   const [signals, setSignals] = useState(0)
-  const [tile, setTile] = useState('')
+  const inspection = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState<Loading>(0)
 
   useEffect(() => {
     let game: Phaser.Game | undefined
+    const observer = new ResizeObserver(() => {
+      if (game?.scale.getParentBounds()) game.scale.refresh()
+    })
     const frame = requestAnimationFrame(() => {
       game = new Phaser.Game({
         type: Phaser.AUTO,
@@ -22,12 +25,14 @@ export default function App() {
         input: { activePointers: 2 },
         backgroundColor: '#22232a',
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-        scene: [new KeepScene(() => setSignals(count => count + 1), setLoading, setTile)],
+        scene: [new KeepScene(() => setSignals(count => count + 1), setLoading, inspection.current!)],
       })
       gameRef.current = game
+      observer.observe(host.current!)
     })
     return () => {
       cancelAnimationFrame(frame)
+      observer.disconnect()
       game?.destroy(true)
       gameRef.current = null
     }
@@ -35,7 +40,10 @@ export default function App() {
 
   return (
     <main>
-      <h1>Tiny Strongholds</h1>
+      <header>
+        <h1>Tiny Strongholds</h1>
+        <output>Signals sent: {signals}</output>
+      </header>
       <div className="game">
         <div ref={host} className="canvas-host" />
         {loading !== null && (
@@ -61,9 +69,7 @@ export default function App() {
           <button aria-label="Zoom in" onClick={() => gameRef.current?.events.emit('mapZoom', 2)}>+</button>
         </div>
         <p>Tap the keep to signal or any tile to inspect</p>
-        <output>{tile || 'No tile selected'}</output>
-        {' · '}
-        <output>Signals sent: {signals}</output>
+        <div className="inspection" ref={inspection} />
       </footer>
     </main>
   )

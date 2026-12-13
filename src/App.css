@@ -1,21 +1,63 @@
+#root {
+  height: 100dvh;
+  container-type: size;
+}
+
 main {
-  min-height: 100dvh;
+  box-sizing: border-box;
+  /* Center the full-size pixel grid on whole CSS pixels, even in odd-sized hosts. */
+  width: round(down, 100%, 2px);
+  height: round(down, 100%, 2px);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
   display: grid;
+  grid-template-columns: minmax(0, 768px);
+  grid-template-rows: 1fr minmax(0, min(62.5cqw, 480px)) 1fr;
   place-content: center;
-  justify-items: center;
-  gap: min(2dvh, 1rem);
+  gap: min(2cqh, 1rem);
 }
 
 h1, p { margin: 0; }
 
+header, footer, .inspection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline: 1rem;
+}
+
 h1 {
-  font: bold clamp(1.75rem, 5vw, 3rem) Georgia, serif;
+  font: bold clamp(1.75rem, 5cqw, 3rem) Georgia, serif;
+}
+
+header { align-self: end; }
+footer { align-self: start; }
+
+.inspection {
+  min-height: 44px;
+  padding: 0;
+  gap: 1rem;
+}
+
+@container (width < 620px) {
+  header, footer { flex-direction: column; }
+}
+
+@container (width >= 620px) and (orientation: landscape) {
+  main {
+    grid-template-columns: minmax(0, 768px) 14rem;
+    grid-template-rows: repeat(2, minmax(0, 240px));
+    gap: 1rem;
+    row-gap: 0;
+  }
+  .game { grid-area: 1 / 1 / 3 / 2; }
+  header, footer { flex-direction: column; padding-block: 0.5rem; }
+  h1 { font-size: 1.75rem; }
 }
 
 .game {
   position: relative;
-  width: min(100vw, 90dvh, 768px);
-  aspect-ratio: 8 / 5;
 }
 
 .canvas-host, .loading {
@@ -32,9 +74,14 @@ h1 {
   accent-color: #ebe9df;
 }
 
-.loading button {
+button {
   min-height: 44px;
-  padding: 0 1.5rem;
+  min-width: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 4px;
+  background: #ebe9df;
+  color: #22232a;
   font: inherit;
   cursor: pointer;
 }

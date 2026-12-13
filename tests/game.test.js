@@ -25,6 +25,13 @@ async function openPage(width, height, hasTouch) {
   return page
 }
 
+async function openMap(width, height, hasTouch) {
+  const page = await openPage(width, height, hasTouch)
+  await page.goto(url)
+  await page.getByText('Tap the keep').waitFor()
+  return { page, canvas: page.locator('canvas') }
+}
+
 async function touchInput(page) {
   const session = await page.context().newCDPSession(page)
   return (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
@@ -97,10 +104,7 @@ test.each([[360, 800], [800, 360]])('pinch around a tile at %i × %i', async (wi
 test.each([[1280, 959, false], ...devices])(
   'inspect a 3 × 3 patch at %i × %i',
   async (width, height, hasTouch) => {
-    const page = await openPage(width, height, hasTouch)
-    await page.goto(url)
-    await page.getByText('Tap the keep').waitFor()
-    const canvas = page.locator('canvas')
+    const { page, canvas } = await openMap(width, height, hasTouch)
     const box = await canvas.boundingBox()
     const scale = box.width / 768
     const inspect = async (x, y, tile) => {
@@ -132,6 +136,43 @@ test.each([[1280, 959, false], ...devices])(
       expect(await page.getByText('Tile (2, 2)').isVisible()).toBe(true)
       expect(await page.getByText('Signals sent: 2').isVisible()).toBe(true)
     }
+  },
+  15000,
+)
+
+test.each(devices)(
+  'keep selection through resize and dismiss without signaling at %i × %i',
+  async (width, height, hasTouch) => {
+    const { page, canvas } = await openMap(width, height, hasTouch)
+    const activate = (target, position) => hasTouch ? target.tap({ position }) : target.click({ position })
+    await activate(canvas)
+    const close = page.getByRole('button', { name: 'Close' })
+    await close.waitFor()
+    const size = hasTouch ? { width: height, height: width } : { width: 900, height: 480 }
+    await page.setViewportSize(size)
+    const landscape = size.width > size.height
+    const insets = landscape ? { left: 44, right: 44, top: 8, bottom: 21 }
+      : { left: 0, right: 0, top: 44, bottom: 34 }
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
+    await page.getByText('Tile (1, 1)').waitFor()
+    await expect.poll(async () => (await canvas.boundingBox()).x).toBeGreaterThanOrEqual(insets.left)
+    const button = await close.boundingBox()
+    expect(button.width).toBeGreaterThanOrEqual(44)
+    expect(button.height).toBeGreaterThanOrEqual(44)
+    for (const target of [canvas, page.getByText('Signals sent: 1'), page.getByText('Tile (1, 1)'), close]) {
+      const bounds = await target.boundingBox()
+      expect(bounds.x).toBeGreaterThanOrEqual(insets.left)
+      expect(bounds.y).toBeGreaterThanOrEqual(insets.top)
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(size.width - insets.right)
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(size.height - insets.bottom)
+    }
+    await activate(close)
+    await page.getByText('No tile selected').waitFor()
+    expect(await page.getByText('Signals sent: 1').isVisible()).toBe(true)
+    const box = await canvas.boundingBox()
+    await activate(canvas, { x: box.width / 6, y: box.height / 2 })
+    await page.getByText('Tile (0, 2)').waitFor()
   },
   15000,
 )
