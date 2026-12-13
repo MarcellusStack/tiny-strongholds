@@ -25,6 +25,34 @@ export function generateWorld(seed: string) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 2 ** 32
   }
+  let world
+  do {
+    world = generateTerrain(random)
+  } while (!hasOpenStart(world))
+  return world
+}
+
+// Check cardinal paths so reaching the woods never requires cutting a corner.
+function hasOpenStart(world: ReturnType<typeof generateTerrain>) {
+  const pending = [[home, home]]
+  const visited = new Set<number>()
+  let woods = false
+  let exit = false
+  for (const [x, y] of pending) {
+    const distance = Math.max(Math.abs(x - home), Math.abs(y - home))
+    const tile = world[y][x]
+    const index = y * size + x
+    if (distance > 16 || !tile.passable || visited.has(index)) continue
+    visited.add(index)
+    woods ||= tile.terrain === 'Woodland'
+    exit ||= distance === 16
+    if (woods && exit) return true
+    pending.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1])
+  }
+  return false
+}
+
+function generateTerrain(random: () => number) {
   const height = field(random)
   const cover = field(random)
   return Array.from({ length: size }, (_, row) =>

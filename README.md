@@ -3,6 +3,10 @@
 Before running Vite or the browser tests, extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `src/assets/`. The artwork stays outside Git. The opening scene uses these files.
 
 - `src/assets/Environment/Terrain/Main/env_terrain_main.png`
+- `src/assets/Environment/Terrain/Grass/env_grass_d.png`
+- `src/assets/Environment/Terrain/Hills/env_hills_a.png`
+- `src/assets/Environment/Terrain/Mountains/env_mountains_a.png`
+- `src/assets/Environment/Terrain/Trees/env_trees_oaks.png`
 - `src/assets/Environment/Terrain/Trees/env_trees_pines.png`
 - `src/assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png`
 

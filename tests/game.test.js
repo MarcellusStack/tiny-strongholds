@@ -25,9 +25,9 @@ async function openPage(width, height, hasTouch) {
   return page
 }
 
-async function openMap(width, height, hasTouch) {
+async function openMap(width, height, hasTouch, query = '') {
   const page = await openPage(width, height, hasTouch)
-  await page.goto(url)
+  await page.goto(url + query)
   await page.getByText('Tap the keep').waitFor()
   const activate = (target, position) => hasTouch ? target.tap({ position }) : target.click({ position })
   return { page, canvas: page.locator('canvas'), activate }
@@ -61,15 +61,10 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
 }, 30000)
 
 test.each(devices)('inspect slopes and peaks at %i × %i', async (width, height, hasTouch) => {
-  const page = await openPage(width, height, hasTouch)
-  await page.goto(url + '?seed=7')
-  await page.getByText('No tile selected').waitFor()
-  const canvas = page.locator('canvas')
+  const { page, canvas, activate } = await openMap(width, height, hasTouch, '?seed=7')
   const scale = (await canvas.boundingBox()).width / 768
   const inspect = async (x, y, details) => {
-    const position = { x: x * scale, y: y * scale }
-    if (hasTouch) await canvas.tap({ position })
-    else await canvas.click({ position })
+    await activate(canvas, { x: x * scale, y: y * scale })
     expect(await page.locator('.inspection output').innerText()).toContain(details)
   }
   await inspect(256, 432, 'Foothills · Elevation 1\nPassable')

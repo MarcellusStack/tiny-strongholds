@@ -1,6 +1,24 @@
 import { expect, test } from 'vitest'
 import { generateWorld } from '../src/world'
 
+test('a ring of peaks cannot trap the keep away from nearby woods', () => {
+  const world = generateWorld('109953')
+  const reachable = new Set()
+  function visit(x, y) {
+    if (Math.max(Math.abs(x - 128), Math.abs(y - 128)) > 16) return
+    const tile = world[y][x]
+    if (!tile.passable || reachable.has(tile)) return
+    reachable.add(tile)
+    visit(x - 1, y)
+    visit(x + 1, y)
+    visit(x, y - 1)
+    visit(x, y + 1)
+  }
+  visit(128, 128)
+  expect([...reachable].some(tile => tile.terrain === 'Woodland')).toBe(true)
+  expect(reachable.size).toBeGreaterThan(25)
+})
+
 test('the same seed reproduces the entire grid regardless of exploration order', () => {
   const world = generateWorld('Aldren')
   expect(world).toHaveLength(256)
