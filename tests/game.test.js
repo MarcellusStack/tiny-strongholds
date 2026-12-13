@@ -25,6 +25,68 @@ async function openPage(width, height, hasTouch) {
   return page
 }
 
+test.each(devices)('zoom, pan to the edge and recenter at %i × %i', async (width, height, hasTouch) => {
+  const page = await openPage(width, height, hasTouch)
+  await page.goto(url)
+  const canvas = page.locator('canvas')
+  const activate = target => hasTouch ? target.tap() : target.click()
+  const button = name => page.getByRole('button', { name })
+  await activate(button('Zoom in'))
+  const box = await canvas.boundingBox()
+  const y = box.y + box.height / 2
+  const start = box.x + box.width / 10
+  const end = box.x + box.width * 0.9
+  if (hasTouch) {
+    const session = await page.context().newCDPSession(page)
+    const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+    await touch('touchStart', { x: start, y })
+    await touch('touchMove', { x: end, y })
+    await touch('touchEnd')
+  } else {
+    await page.mouse.move(start, y)
+    await page.mouse.down()
+    await page.mouse.move(end, y)
+    await page.mouse.up()
+  }
+  await page.getByText('No tile selected').waitFor()
+  await activate(canvas)
+  await page.getByText('Tile (0, 2)').waitFor()
+  if (hasTouch) await page.setViewportSize({ width: height, height: width })
+  await activate(button('Recenter'))
+  await activate(canvas)
+  await page.getByText('Signals sent: 1').waitFor()
+  await activate(button('Zoom out'))
+  const reset = await canvas.boundingBox()
+  const position = { x: reset.width / 6, y: reset.height / 2 }
+  if (hasTouch) await canvas.tap({ position })
+  else await canvas.click({ position })
+  await page.getByText('Tile (0, 2)').waitFor()
+}, 15000)
+
+test.each([[360, 800], [800, 360]])('pinch around a tile at %i × %i', async (width, height) => {
+  const page = await openPage(width, height, true)
+  await page.goto(url)
+  await page.getByText('Tap the keep').waitFor()
+  const canvas = page.locator('canvas')
+  const box = await canvas.boundingBox()
+  const session = await page.context().newCDPSession(page)
+  const pinch = (type, radius) => session.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: radius ? [-radius, radius].map(dx => ({
+      x: box.x + box.width / 4 + dx, y: box.y + box.height / 2,
+    })) : [],
+  })
+  await pinch('touchStart', 32)
+  await pinch('touchMove', 64)
+  await pinch('touchEnd')
+  await page.getByText('No tile selected').waitFor()
+  const tap = fraction => canvas.tap({ position: { x: box.width * fraction, y: box.height / 2 } })
+  await tap(0.375)
+  await page.getByText('Tile (0, 2)').waitFor()
+  await tap(0.75)
+  await page.getByText('Signals sent: 1').waitFor()
+}, 15000)
+
 test.each([[1280, 959, false], ...devices])(
   'inspect a 3 × 3 patch at %i × %i',
   async (width, height, hasTouch) => {

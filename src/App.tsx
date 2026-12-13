@@ -5,6 +5,7 @@ import { KeepScene, type Loading } from './rendering/KeepScene'
 
 export default function App() {
   const host = useRef<HTMLDivElement>(null)
+  const gameRef = useRef<Phaser.Game | null>(null)
   const [signals, setSignals] = useState(0)
   const [tile, setTile] = useState('')
   const [loading, setLoading] = useState<Loading>(0)
@@ -23,10 +24,12 @@ export default function App() {
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
         scene: [new KeepScene(() => setSignals(count => count + 1), setLoading, setTile)],
       })
+      gameRef.current = game
     })
     return () => {
       cancelAnimationFrame(frame)
       game?.destroy(true)
+      gameRef.current = null
     }
   }, [])
 
@@ -52,6 +55,11 @@ export default function App() {
         )}
       </div>
       <footer style={{ visibility: loading === null ? 'visible' : 'hidden' }}>
+        <div className="camera-controls">
+          <button aria-label="Zoom out" onClick={() => gameRef.current?.events.emit('mapZoom', 0.5)}>−</button>
+          <button onClick={() => gameRef.current?.events.emit('mapCenter')}>Recenter</button>
+          <button aria-label="Zoom in" onClick={() => gameRef.current?.events.emit('mapZoom', 2)}>+</button>
+        </div>
         <p>Tap the keep to signal or any tile to inspect</p>
         <output>{tile || 'No tile selected'}</output>
         {' · '}

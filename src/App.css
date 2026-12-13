@@ -39,6 +39,17 @@ h1 {
   cursor: pointer;
 }
 
+.camera-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.camera-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 0.5rem;
+}
+
 output {
   color: #bdbdc4;
   font: 1rem monospace;
