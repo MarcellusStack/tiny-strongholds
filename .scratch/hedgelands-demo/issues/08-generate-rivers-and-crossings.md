@@ -4,11 +4,11 @@
 
 **Blocked by:** 07 Generate terrain
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 1 · Hedgelands demo
 
-- [ ] Rivers follow continuous courses. Bridges connect accessible banks and ordinary water blocks walking.
-- [ ] Keep crossing positions stable for a seed and leave viable routes across the starting area.
-- [ ] Verify connectivity over bridges and blocked travel through open water on multiple seeds.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Rivers follow continuous courses. Bridges connect accessible banks and ordinary water blocks walking.
+- [x] Keep crossing positions stable for a seed and leave viable routes across the starting area.
+- [x] Verify connectivity over bridges and blocked travel through open water on multiple seeds.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.

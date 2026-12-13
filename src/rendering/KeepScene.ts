@@ -2,6 +2,9 @@ import Phaser from 'phaser'
 import { type generateWorld, home, size } from '../world'
 
 import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
+import river from '../assets/Environment/Terrain/Main/env_terrain_water.png'
+import Water from './ripples.svg?no-inline'
+import Bridge from './bridge.svg?no-inline'
 import castle from '../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
 import Woodland from '../assets/Environment/Terrain/Trees/env_trees_pines.png'
 import Brush from '../assets/Environment/Terrain/Trees/env_trees_oaks.png'
@@ -9,7 +12,7 @@ import Grass from '../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { terrain, castle, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { terrain, river, Water, Bridge, castle, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -95,11 +98,13 @@ export class KeepScene extends Phaser.Scene {
           const tile = pool[used++] ??= makeTile()
           const { terrain } = this.world[row][col]
           const rough = terrain === 'Rough ground'
-          tile.ground.setPosition(x, y).setVisible(true).setTint(rough ? 0xbcbcbc : 0xffffff)
+          const wet = terrain === 'Water' || terrain === 'Bridge'
+          tile.ground.setTexture(wet ? 'river' : 'terrain').setPosition(x, y).setVisible(true)
+            .setTint(wet ? 0x939393 : rough ? 0xbcbcbc : 0xffffff)
           tile.border.setPosition(x, y).setVisible(true)
           tile.scenery.setVisible(!rough && (col !== home || row !== home))
           if (!rough) {
-            const scale = terrain === 'Brush' ? 0.5 : 0.9
+            const scale = wet ? 1 : terrain === 'Brush' ? 0.5 : 0.9
             tile.scenery.setTexture(terrain).setScale(scale).setDepth(sceneryDepth + y)
               .setPosition(x, y - (tile.scenery.height / 2 - halfHeight) * scale)
           }

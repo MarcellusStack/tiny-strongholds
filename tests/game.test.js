@@ -71,6 +71,30 @@ test.each(devices)('inspect slopes and peaks at %i × %i', async (width, height,
   await inspect(128, 464, 'Mountains · Elevation 2\nImpassable')
 })
 
+test.each(devices)('inspect a crossing and open water at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch, '?seed=22')
+  const box = await canvas.boundingBox()
+  const scale = box.width / 768
+  const y = box.y + box.height / 2
+  const start = box.x + 672 * scale
+  const end = box.x + 96 * scale
+  if (hasTouch) {
+    const touch = await touchInput(page)
+    await touch('touchStart', { x: start, y })
+    await touch('touchMove', { x: end, y })
+    await touch('touchEnd')
+  } else {
+    await page.mouse.move(start, y)
+    await page.mouse.down()
+    await page.mouse.move(end, y)
+    await page.mouse.up()
+  }
+  await activate(canvas, { x: 448 * scale, y: 304 * scale })
+  expect(await page.locator('.inspection output').innerText()).toContain('Bridge · Elevation 0\nPassable')
+  await activate(canvas, { x: 320 * scale, y: 368 * scale })
+  expect(await page.locator('.inspection output').innerText()).toContain('Water · Elevation 0\nImpassable')
+})
+
 test('a shared seed with line breaks restarts as displayed', async () => {
   const page = await openPage(1280, 720, false)
   await page.goto(url + '?seed=Pine%0D%0AOak')

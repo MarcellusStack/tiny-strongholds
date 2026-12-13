@@ -1,21 +1,25 @@
 import { expect, test } from 'vitest'
 import { generateWorld } from '../src/world'
 
-test('a ring of peaks cannot trap the keep away from nearby woods', () => {
-  const world = generateWorld('109953')
+function walkFromKeep(world, radius) {
+  const pending = [[128, 128]]
   const reachable = new Set()
-  function visit(x, y) {
-    if (Math.max(Math.abs(x - 128), Math.abs(y - 128)) > 16) return
-    const tile = world[y][x]
-    if (!tile.passable || reachable.has(tile)) return
+  for (const [x, y] of pending) {
+    if (Math.max(Math.abs(x - 128), Math.abs(y - 128)) > radius) continue
+    const tile = world[y]?.[x]
+    if (!tile?.passable || reachable.has(tile)) continue
     reachable.add(tile)
-    visit(x - 1, y)
-    visit(x + 1, y)
-    visit(x, y - 1)
-    visit(x, y + 1)
+    pending.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1])
   }
-  visit(128, 128)
+  return reachable
+}
+
+test.each(['109953', '64', 'Hedgelands', 'Aldren', 'Pine & Oak'])('%s can reach woods and cross the river from the keep', seed => {
+  const world = generateWorld(seed)
+  const reachable = walkFromKeep(world, 16)
   expect([...reachable].some(tile => tile.terrain === 'Woodland')).toBe(true)
+  expect([...reachable].some(tile => tile.terrain === 'Bridge')).toBe(true)
+  expect(world.some(row => reachable.has(row[144]))).toBe(true)
   expect(reachable.size).toBeGreaterThan(25)
 })
 
@@ -37,7 +41,7 @@ test.each(['Hedgelands', 'Aldren', 'Pine & Oak'])('%s has varied terrain and a c
   const types = new Set(world.flat().map(tile => [tile.terrain, tile.elevation, tile.passable].join(' ')))
   expect(types).toEqual(new Set([
     'Grass 0 true', 'Rough ground 0 true', 'Woodland 0 true', 'Brush 0 true',
-    'Foothills 1 true', 'Mountains 2 false',
+    'Foothills 1 true', 'Mountains 2 false', 'Water 0 false', 'Bridge 0 true',
   ]))
   expect(world.slice(126, 131).every(row => row.slice(126, 131).every(tile => tile.passable))).toBe(true)
   const patches = new Set()
@@ -46,4 +50,23 @@ test.each(['Hedgelands', 'Aldren', 'Pine & Oak'])('%s has varied terrain and a c
         world[y + 1][x + 1].terrain === terrain) patches.add(terrain)
   }))
   expect(patches.size).toBe(6)
+})
+
+test.each(['Hedgelands', 'Aldren', 'Pine & Oak', '48'])('%s has continuous rivers with stable crossings', seed => {
+  const world = generateWorld(seed)
+  const crossings = grid => grid.map(row => row.flatMap((tile, x) => tile.terrain === 'Bridge' ? [x] : []))
+  const bridges = crossings(world)
+  expect(bridges.flat().length).toBeGreaterThan(0)
+  expect(crossings(generateWorld(seed))).toEqual(bridges)
+  const reachable = walkFromKeep(world, 256)
+  const river = tile => tile?.terrain === 'Water' || tile?.terrain === 'Bridge'
+  world.forEach((row, y) => row.forEach((tile, x) => {
+    if (!river(tile)) return
+    const neighbors = [row[x - 1], row[x + 1], world[y - 1]?.[x], world[y + 1]?.[x]]
+    expect(neighbors.filter(river)).toHaveLength(y === 0 || y === 255 ? 1 : 2)
+    if (tile.terrain === 'Bridge') {
+      expect(reachable.has(tile)).toBe(true)
+      expect(row[x - 1].passable && row[x + 1].passable).toBe(true)
+    }
+  }))
 })
