@@ -26,8 +26,9 @@ function gridOffset(x: number, y: number) {
   return { col: (down + across) / 2, row: (down - across) / 2 }
 }
 
-function tileAt(pointer: Phaser.Input.Pointer) {
-  const offset = gridOffset(pointer.worldX - centerX, pointer.worldY - centerY)
+function tileAt(pointer: Phaser.Input.Pointer, markers: Phaser.GameObjects.Text[]) {
+  const marker = markers.findLast(item => item.visible && item.getBounds().contains(pointer.worldX, pointer.worldY))
+  const offset = gridOffset((marker?.x ?? pointer.worldX) - centerX, (marker?.y ?? pointer.worldY) - centerY)
   // Half-open cells give shared edges and vertices a single owner.
   const col = home + Math.round(offset.col)
   const row = home + Math.round(offset.row)
@@ -74,7 +75,7 @@ export class KeepScene extends Phaser.Scene {
 
     const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
     const camera = this.cameras.main
-    const keep = this.add.image(centerX, centerY + 22, 'village')
+    const tradingVillage = this.add.image(centerX, centerY + 22, 'village')
       .setOrigin(0.5, 0.8).setScale(0.9).setDepth(sceneryDepth + centerY)
     const makeTile = () => ({
       ground: this.add.image(0, 0, 'terrain').setDepth(-2),
@@ -89,6 +90,7 @@ export class KeepScene extends Phaser.Scene {
       const height = centerY / camera.zoom + halfHeight * 3
       const radius = gridOffset(width, height).col
       const focus = gridOffset(camera.scrollX, camera.scrollY)
+      const labelSize = Math.max(20, Math.ceil(14 * this.scale.displayScale.x))
       const first = (offset: number) => Math.max(0, Math.ceil(home + offset - radius))
       const last = (offset: number) => Math.min(size - 1, home + offset + radius)
       let used = 0
@@ -101,10 +103,11 @@ export class KeepScene extends Phaser.Scene {
           const { terrain, landmark } = this.world[row][col]
           if (landmark && (landmark !== 'Trading village' || camera.zoom < 1)) {
             const marker = markers[marked++] ??= this.add.text(0, 0, '', {
-              font: 'bold 20px Georgia', color: '#ebe9df', backgroundColor: '#22232a',
+              fontFamily: 'Georgia', fontStyle: 'bold', color: '#ebe9df', backgroundColor: '#22232a',
               padding: { x: 8, y: 4 },
             }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
-            marker.setText(landmark).setPosition(x, y).setScale(1 / Math.min(camera.zoom, 1)).setVisible(true)
+            if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
+            marker.setText(landmark).setPosition(x, y).setScale(1 / camera.zoom).setVisible(true)
           }
           const rough = terrain === 'Rough ground'
           const wet = terrain === 'Water' || terrain === 'Bridge'
@@ -143,7 +146,7 @@ export class KeepScene extends Phaser.Scene {
     this.report(null)
     const send = () => {
       this.signal()
-      this.tweens.add({ targets: keep, y: centerY + 4, duration: 100, yoyo: true })
+      this.tweens.add({ targets: tradingVillage, y: centerY + 4, duration: 100, yoyo: true })
     }
     let pressed: { pointer: Phaser.Input.Pointer, col: number, row: number } | undefined
     let drag: { pointer: Phaser.Input.Pointer, x: number, y: number } | undefined
@@ -192,7 +195,7 @@ export class KeepScene extends Phaser.Scene {
         return
       }
       drag = { pointer, x: camera.scrollX, y: camera.scrollY }
-      const tile = tileAt(pointer)
+      const tile = tileAt(pointer, markers)
       pressed = tile ? { pointer, ...tile } : undefined
     })
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
@@ -206,7 +209,7 @@ export class KeepScene extends Phaser.Scene {
       setView(camera.zoom, drag, { x: pointer.x - pointer.downX, y: pointer.y - pointer.downY })
     })
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      const tile = tileAt(pointer)
+      const tile = tileAt(pointer, markers)
       const start = pressed
       cancel()
       if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
@@ -224,12 +227,14 @@ export class KeepScene extends Phaser.Scene {
     })
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)
+    this.scale.on('resize', draw)
     this.events.once('shutdown', () => {
       this.inspection.replaceChildren()
       this.game.events.off('blur', cancel)
       this.game.events.off('mapZoom', zoom)
       this.game.events.off('mapCenter', recenter)
       this.scale.off('resize', cancel)
+      this.scale.off('resize', draw)
     })
     this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
       if (!(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) send()

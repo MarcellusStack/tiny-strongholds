@@ -93,6 +93,10 @@ test.each(devices)('scout the Hedgelands at %i × %i', async (width, height, has
     for (let i = 0; i < steps; i++) {
       await dragAcrossMap(page, hasTouch, x, x - dx / steps, y, y - dy / steps)
     }
+    if (name.startsWith('Foothill')) {
+      await activate(canvas, { x: 424 * scale, y: 240 * scale })
+      expect(await page.locator('.inspection output').innerText()).toContain(name)
+    }
     await button('Zoom in')
     await button('Zoom in')
     await activate(canvas)

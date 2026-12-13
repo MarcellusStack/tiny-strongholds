@@ -34,13 +34,13 @@ export function generateWorld(seed: string) {
 
 const riverCenters = [48, home + 8, 208]
 
-function flood(world: Tile[][], visited: Uint8Array, startX: number, startY: number, radius?: number) {
+function flood(world: Tile[][], visited: Uint8Array, startX: number, startY: number, range: number | 'land') {
   const pending: number[] = []
   function visit(x: number, y: number) {
     const index = y * size + x
     if (visited[index] || !world[y]?.[x]?.passable) return
-    if (radius === undefined && world[y][x].terrain === 'Bridge') return
-    if (radius !== undefined && Math.max(Math.abs(x - startX), Math.abs(y - startY)) > radius) return
+    if (range === 'land' && world[y][x].terrain === 'Bridge') return
+    if (range !== 'land' && Math.max(Math.abs(x - startX), Math.abs(y - startY)) > range) return
     visited[index] = 1
     pending.push(index)
   }
@@ -67,7 +67,7 @@ function hasOpenStart(world: Tile[][]) {
 function placeLandmarks(world: Tile[][], random: () => number) {
   // With bridges closed, each edge-to-edge river separates one more land area.
   const seen = new Uint8Array(size * size)
-  flood(world, seen, home, home)
+  flood(world, seen, home, home, 'land')
   let areas = 1
   for (const [y, row] of world.entries()) {
     for (const [x, tile] of row.entries()) {
@@ -75,7 +75,7 @@ function placeLandmarks(world: Tile[][], random: () => number) {
       for (const bank of [x - 1, x + 1]) {
         if (seen[y * size + bank]) continue
         if (++areas > riverCenters.length + 1) return false
-        flood(world, seen, bank, y)
+        flood(world, seen, bank, y, 'land')
       }
     }
   }
