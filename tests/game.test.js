@@ -38,6 +38,20 @@ async function touchInput(page) {
   return (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
 }
 
+async function dragAcrossMap(page, hasTouch, start, end, y) {
+  if (hasTouch) {
+    const touch = await touchInput(page)
+    await touch('touchStart', { x: start, y })
+    await touch('touchMove', { x: end, y })
+    await touch('touchEnd')
+  } else {
+    await page.mouse.move(start, y)
+    await page.mouse.down()
+    await page.mouse.move(end, y)
+    await page.mouse.up()
+  }
+}
+
 test.each(devices)('restart and share a seeded map at %i × %i', async (width, height, hasTouch) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch)
   const seed = page.getByLabel('Seed', { exact: true })
@@ -78,17 +92,7 @@ test.each(devices)('inspect a crossing and open water at %i × %i', async (width
   const y = box.y + box.height / 2
   const start = box.x + 672 * scale
   const end = box.x + 96 * scale
-  if (hasTouch) {
-    const touch = await touchInput(page)
-    await touch('touchStart', { x: start, y })
-    await touch('touchMove', { x: end, y })
-    await touch('touchEnd')
-  } else {
-    await page.mouse.move(start, y)
-    await page.mouse.down()
-    await page.mouse.move(end, y)
-    await page.mouse.up()
-  }
+  await dragAcrossMap(page, hasTouch, start, end, y)
   await activate(canvas, { x: 448 * scale, y: 304 * scale })
   expect(await page.locator('.inspection output').innerText()).toContain('Bridge · Elevation 0\nPassable')
   await activate(canvas, { x: 320 * scale, y: 368 * scale })
@@ -130,17 +134,7 @@ test.each(devices)('zoom, pan and recenter at %i × %i', async (width, height, h
   const y = box.y + box.height / 2
   const start = box.x + box.width / 10
   const end = box.x + box.width * 0.9
-  if (hasTouch) {
-    const touch = await touchInput(page)
-    await touch('touchStart', { x: start, y })
-    await touch('touchMove', { x: end, y })
-    await touch('touchEnd')
-  } else {
-    await page.mouse.move(start, y)
-    await page.mouse.down()
-    await page.mouse.move(end, y)
-    await page.mouse.up()
-  }
+  await dragAcrossMap(page, hasTouch, start, end, y)
   await page.getByText('No tile selected').waitFor()
   await activate(canvas)
   await page.getByText('Tile (127, 129)').waitFor()

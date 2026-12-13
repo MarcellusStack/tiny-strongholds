@@ -25,27 +25,26 @@ export function generateWorld(seed: string) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 2 ** 32
   }
-  let world
-  do {
-    world = generateTerrain(random)
-    for (const center of [48, home + 8, 208]) {
-      carveRiver(world, center, random)
-    }
-  } while (!hasOpenStart(world) || !canReachBridges(world))
-  return world
+  while (true) {
+    const world = generateTerrain(random)
+    if (riverCenters.every(center => carveRiver(world, center, random)) &&
+      hasOpenStart(world) && canReachBridges(world)) return world
+  }
 }
 
-function reachable(world: Tile[][], radius: number) {
+const riverCenters = [48, home + 8, 208]
+
+function flood(world: Tile[][], visited: Uint8Array, startX: number, startY: number, mode: 'start' | 'land') {
   const pending: number[] = []
-  const visited = new Uint8Array(size * size)
   function visit(x: number, y: number) {
     const index = y * size + x
     if (visited[index] || !world[y]?.[x]?.passable) return
-    if (Math.max(Math.abs(x - home), Math.abs(y - home)) > radius) return
+    if (mode === 'land' && world[y][x].terrain === 'Bridge') return
+    if (mode === 'start' && Math.max(Math.abs(x - home), Math.abs(y - home)) > 16) return
     visited[index] = 1
     pending.push(index)
   }
-  visit(home, home)
+  visit(startX, startY)
   for (const index of pending) {
     const x = index % size
     const y = Math.floor(index / size)
@@ -54,19 +53,32 @@ function reachable(world: Tile[][], radius: number) {
     visit(x, y - 1)
     visit(x, y + 1)
   }
-  return visited
 }
 
 // The eastern edge of the starting area lies beyond the entire central river.
 function hasOpenStart(world: Tile[][]) {
-  const seen = reachable(world, 16)
+  const seen = new Uint8Array(size * size)
+  flood(world, seen, home, home, 'start')
   return world.some((_, y) => seen[y * size + home + 16]) &&
     world.some((row, y) => row.some((tile, x) => seen[y * size + x] && tile.terrain === 'Woodland'))
 }
 
 function canReachBridges(world: Tile[][]) {
-  const seen = reachable(world, size)
-  return world.every((row, y) => row.every((tile, x) => tile.terrain !== 'Bridge' || seen[y * size + x]))
+  // With bridges closed, each edge-to-edge river separates one more land area.
+  const seen = new Uint8Array(size * size)
+  flood(world, seen, home, home, 'land')
+  let areas = 1
+  for (const [y, row] of world.entries()) {
+    for (const [x, tile] of row.entries()) {
+      if (tile.terrain !== 'Bridge') continue
+      for (const bank of [x - 1, x + 1]) {
+        if (seen[y * size + bank]) continue
+        if (++areas > riverCenters.length + 1) return false
+        flood(world, seen, bank, y, 'land')
+      }
+    }
+  }
+  return true
 }
 
 type Tile = {
@@ -77,6 +89,7 @@ type Tile = {
 
 function carveRiver(world: Tile[][], center: number, random: () => number) {
   let x = center
+  let crossed = false
   let nextBridge = 5 + Math.floor(random() * 12)
   for (let y = 0; y < size; y++) {
     const row = world[y]
@@ -91,9 +104,11 @@ function carveRiver(world: Tile[][], center: number, random: () => number) {
     } else if (y >= nextBridge && y < size - 1 &&
       row[x - 2].passable && row[x - 1].passable && row[x + 1].passable && row[x + 2].passable) {
       row[x] = { terrain: 'Bridge', elevation: 0, passable: true }
+      crossed = true
       nextBridge = y + 15 + Math.floor(random() * 10)
     }
   }
+  return crossed
 }
 
 function generateTerrain(random: () => number): Tile[][] {

@@ -52,7 +52,7 @@ test.each(['Hedgelands', 'Aldren', 'Pine & Oak'])('%s has varied terrain and a c
   expect(patches.size).toBe(6)
 })
 
-test.each(['Hedgelands', 'Aldren', 'Pine & Oak', '48'])('%s has continuous rivers with stable crossings', seed => {
+test.each(['Hedgelands', 'Aldren', 'Pine & Oak', '48', '5'])('%s has continuous rivers with stable crossings', seed => {
   const world = generateWorld(seed)
   const crossings = grid => grid.map(row => row.flatMap((tile, x) => tile.terrain === 'Bridge' ? [x] : []))
   const bridges = crossings(world)
@@ -60,12 +60,25 @@ test.each(['Hedgelands', 'Aldren', 'Pine & Oak', '48'])('%s has continuous river
   expect(crossings(generateWorld(seed))).toEqual(bridges)
   const reachable = walkFromKeep(world, 256)
   const river = tile => tile?.terrain === 'Water' || tile?.terrain === 'Bridge'
+  function hasOnwardRoute(x, y, direction) {
+    const pending = [[x + direction, y]]
+    const seen = new Set()
+    for (const [col, row] of pending) {
+      const tile = world[row]?.[col]
+      if (!tile?.passable || river(tile) || seen.has(tile)) continue
+      if ((col - x) * direction >= 8) return true
+      seen.add(tile)
+      pending.push([col + direction, row], [col, row - 1], [col, row + 1], [col - direction, row])
+    }
+    return false
+  }
   world.forEach((row, y) => row.forEach((tile, x) => {
     if (!river(tile)) return
     const neighbors = [row[x - 1], row[x + 1], world[y - 1]?.[x], world[y + 1]?.[x]]
     expect(neighbors.filter(river)).toHaveLength(y === 0 || y === 255 ? 1 : 2)
     if (tile.terrain === 'Bridge') {
       expect(reachable.has(tile)).toBe(true)
+      expect(hasOnwardRoute(x, y, -1) && hasOnwardRoute(x, y, 1)).toBe(true)
       expect(row[x - 1].passable && row[x + 1].passable).toBe(true)
     }
   }))
