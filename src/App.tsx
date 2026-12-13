@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
+import { generateWorld } from './world'
+
+const seed = new URLSearchParams(location.search).get('seed') || 'Hedgelands'
 
 export default function App() {
   const host = useRef<HTMLDivElement>(null)
@@ -25,7 +28,7 @@ export default function App() {
         input: { activePointers: 2 },
         backgroundColor: '#22232a',
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-        scene: [new KeepScene(() => setSignals(count => count + 1), setLoading, inspection.current!)],
+        scene: [new KeepScene(generateWorld(seed), () => setSignals(count => count + 1), setLoading, inspection.current!)],
       })
       gameRef.current = game
       observer.observe(host.current!)
@@ -42,6 +45,11 @@ export default function App() {
     <main>
       <header>
         <h1>Tiny Strongholds</h1>
+        <form>
+          <label htmlFor="seed">Seed</label>
+          <input id="seed" name="seed" defaultValue={seed} required autoComplete="off" />
+          <button>Start</button>
+        </form>
         <output>Signals sent: {signals}</output>
       </header>
       <div className="game">

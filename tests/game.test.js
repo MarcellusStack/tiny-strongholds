@@ -37,7 +37,30 @@ async function touchInput(page) {
   return (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
 }
 
-test.each(devices)('zoom, pan to the edge and recenter at %i × %i', async (width, height, hasTouch) => {
+test.each(devices)('restart and share a seeded map at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas } = await openMap(width, height, hasTouch)
+  const seed = page.getByLabel('Seed', { exact: true })
+  const start = page.getByRole('button', { name: 'Start' })
+  const activate = target => hasTouch ? target.tap() : target.click()
+  const restart = async value => {
+    await seed.fill(value)
+    await Promise.all([page.waitForEvent('load'), activate(start)])
+    await page.getByText('No tile selected').waitFor()
+    expect(await seed.inputValue()).toBe(value)
+    return canvas.screenshot()
+  }
+  const initial = await restart('Pine & Oak')
+  await activate(canvas)
+  await page.getByText('Signals sent: 1').waitFor()
+  expect((await restart('Pine & Oak')).equals(initial)).toBe(true)
+  await page.getByText('Signals sent: 0').waitFor()
+  await page.reload()
+  await page.getByText('No tile selected').waitFor()
+  expect((await canvas.screenshot()).equals(initial)).toBe(true)
+  expect((await restart('Aldren')).equals(initial)).toBe(false)
+}, 30000)
+
+test.each(devices)('zoom, pan and recenter at %i × %i', async (width, height, hasTouch) => {
   const page = await openPage(width, height, hasTouch)
   await page.goto(url)
   const canvas = page.locator('canvas')
@@ -61,7 +84,7 @@ test.each(devices)('zoom, pan to the edge and recenter at %i × %i', async (widt
   }
   await page.getByText('No tile selected').waitFor()
   await activate(canvas)
-  await page.getByText('Tile (0, 2)').waitFor()
+  await page.getByText('Tile (127, 129)').waitFor()
   if (hasTouch) await page.setViewportSize({ width: height, height: width })
   if (hasTouch) await activate(button('Recenter'))
   else await button('Recenter').press('Space')
@@ -72,7 +95,7 @@ test.each(devices)('zoom, pan to the edge and recenter at %i × %i', async (widt
   const position = { x: reset.width / 6, y: reset.height / 2 }
   if (hasTouch) await canvas.tap({ position })
   else await canvas.click({ position })
-  await page.getByText('Tile (0, 2)').waitFor()
+  await page.getByText('Tile (127, 129)').waitFor()
 }, 15000)
 
 test.each([[360, 800], [800, 360]])('pinch around a tile at %i × %i', async (width, height) => {
@@ -96,7 +119,7 @@ test.each([[360, 800], [800, 360]])('pinch around a tile at %i × %i', async (wi
   await page.getByText('No tile selected').waitFor()
   const tap = fraction => canvas.tap({ position: { x: box.width * fraction, y: box.height / 2 } })
   await tap(0.375)
-  await page.getByText('Tile (0, 2)').waitFor()
+  await page.getByText('Tile (127, 129)').waitFor()
   await tap(0.75)
   await page.getByText('Signals sent: 1').waitFor()
 }, 15000)
@@ -115,25 +138,25 @@ test.each([[1280, 959, false], ...devices])(
     }
 
     const initial = await canvas.screenshot()
-    await inspect(128, 240, '(0, 2)')
+    await inspect(128, 240, '(127, 129)')
     const selected = await canvas.screenshot()
     expect(selected.equals(initial)).toBe(false)
-    await inspect(12, 12, '(0, 2)')
-    expect((await canvas.screenshot()).equals(selected)).toBe(true)
-    await inspect(384, 240, '(1, 1)')
+    await inspect(12, 12, '(125, 128)')
+    expect((await canvas.screenshot()).equals(selected)).toBe(false)
+    await inspect(384, 240, '(128, 128)')
     // Straddle the edge and corner beyond CSS pixel rounding on scaled screens.
-    await inspect(448, 280, '(2, 1)')
-    await inspect(384, 312, '(2, 2)')
-    await inspect(384, 296, '(1, 1)')
+    await inspect(448, 280, '(129, 128)')
+    await inspect(384, 312, '(129, 129)')
+    await inspect(384, 296, '(128, 128)')
     if (scale === 1) {
       // The shared edge and four-way corner belong to the forward tile.
-      await inspect(448, 272, '(2, 1)')
-      await inspect(384, 304, '(2, 2)')
+      await inspect(448, 272, '(129, 128)')
+      await inspect(384, 304, '(129, 129)')
       await page.mouse.move(box.x + 448, box.y + 282)
       await page.mouse.down()
       await page.mouse.move(box.x + 448, box.y + 262)
       await page.mouse.up()
-      expect(await page.getByText('Tile (2, 2)').isVisible()).toBe(true)
+      expect(await page.getByText('Tile (129, 129)').isVisible()).toBe(true)
       expect(await page.getByText('Signals sent: 2').isVisible()).toBe(true)
     }
   },
@@ -155,12 +178,12 @@ test.each(devices)(
       : { left: 0, right: 0, top: 44, bottom: 34 }
     const session = await page.context().newCDPSession(page)
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
-    await page.getByText('Tile (1, 1)').waitFor()
+    await page.getByText('Tile (128, 128)').waitFor()
     await expect.poll(async () => (await canvas.boundingBox()).x).toBeGreaterThanOrEqual(insets.left)
     const button = await close.boundingBox()
     expect(button.width).toBeGreaterThanOrEqual(44)
     expect(button.height).toBeGreaterThanOrEqual(44)
-    for (const target of [canvas, page.getByText('Signals sent: 1'), page.getByText('Tile (1, 1)'), close]) {
+    for (const target of [canvas, page.getByText('Signals sent: 1'), page.getByText('Tile (128, 128)'), close]) {
       const bounds = await target.boundingBox()
       expect(bounds.x).toBeGreaterThanOrEqual(insets.left)
       expect(bounds.y).toBeGreaterThanOrEqual(insets.top)
@@ -172,7 +195,7 @@ test.each(devices)(
     expect(await page.getByText('Signals sent: 1').isVisible()).toBe(true)
     const box = await canvas.boundingBox()
     await activate(canvas, { x: box.width / 6, y: box.height / 2 })
-    await page.getByText('Tile (0, 2)').waitFor()
+    await page.getByText('Tile (127, 129)').waitFor()
   },
   15000,
 )
