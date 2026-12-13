@@ -74,25 +74,27 @@ export class KeepScene extends Phaser.Scene {
       this.signal()
       this.tweens.add({ targets: keep, y: keep.depth + 4, duration: 100, yoyo: true })
     }
-    let pressed: Phaser.Input.Pointer | undefined
+    let pressed: { pointer: Phaser.Input.Pointer, col: number, row: number } | undefined
     const cancel = () => { pressed = undefined }
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       const multiTouch = 'touches' in pointer.event && pointer.event.touches.length > 1
-      pressed = !multiTouch && tileAt(pointer) ? pointer : undefined
+      const tile = tileAt(pointer)
+      pressed = !multiTouch && tile ? { pointer, ...tile } : undefined
     })
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (pointer === pressed && pointer.getDistance() >= dragThreshold) cancel()
+      if (pointer === pressed?.pointer && pointer.getDistance() >= dragThreshold) cancel()
     })
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       const tile = tileAt(pointer)
-      if (tile && pointer === pressed && !pointer.wasCanceled && pointer.getDistance() < dragThreshold) {
-        const { col, row } = tile
-        const ground = tiles[row][col]
-        highlight.setPosition(ground.x, ground.y).setVisible(true)
-        this.select(`Tile (${col}, ${row})`)
-        if (patch[row][col] === 'castle') send()
-      }
+      const start = pressed
       cancel()
+      if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
+      if (tile?.col !== start.col || tile.row !== start.row) return
+      const { col, row } = tile
+      const ground = tiles[row][col]
+      highlight.setPosition(ground.x, ground.y).setVisible(true)
+      this.select(`Tile (${col}, ${row})`)
+      if (patch[row][col] === 'castle') send()
     })
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)
