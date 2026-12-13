@@ -28,19 +28,19 @@ export function generateWorld(seed: string) {
   while (true) {
     const world = generateTerrain(random)
     if (riverCenters.every(center => carveRiver(world, center, random)) &&
-      hasOpenStart(world) && canReachBridges(world)) return world
+      hasOpenStart(world) && placeLandmarks(world, random)) return world
   }
 }
 
 const riverCenters = [48, home + 8, 208]
 
-function flood(world: Tile[][], visited: Uint8Array, startX: number, startY: number, mode: 'start' | 'land') {
+function flood(world: Tile[][], visited: Uint8Array, startX: number, startY: number, radius?: number) {
   const pending: number[] = []
   function visit(x: number, y: number) {
     const index = y * size + x
     if (visited[index] || !world[y]?.[x]?.passable) return
-    if (mode === 'land' && world[y][x].terrain === 'Bridge') return
-    if (mode === 'start' && Math.max(Math.abs(x - home), Math.abs(y - home)) > 16) return
+    if (radius === undefined && world[y][x].terrain === 'Bridge') return
+    if (radius !== undefined && Math.max(Math.abs(x - startX), Math.abs(y - startY)) > radius) return
     visited[index] = 1
     pending.push(index)
   }
@@ -53,20 +53,21 @@ function flood(world: Tile[][], visited: Uint8Array, startX: number, startY: num
     visit(x, y - 1)
     visit(x, y + 1)
   }
+  return pending
 }
 
 // The eastern edge of the starting area lies beyond the entire central river.
 function hasOpenStart(world: Tile[][]) {
   const seen = new Uint8Array(size * size)
-  flood(world, seen, home, home, 'start')
+  flood(world, seen, home, home, 16)
   return world.some((_, y) => seen[y * size + home + 16]) &&
     world.some((row, y) => row.some((tile, x) => seen[y * size + x] && tile.terrain === 'Woodland'))
 }
 
-function canReachBridges(world: Tile[][]) {
+function placeLandmarks(world: Tile[][], random: () => number) {
   // With bridges closed, each edge-to-edge river separates one more land area.
   const seen = new Uint8Array(size * size)
-  flood(world, seen, home, home, 'land')
+  flood(world, seen, home, home)
   let areas = 1
   for (const [y, row] of world.entries()) {
     for (const [x, tile] of row.entries()) {
@@ -74,7 +75,49 @@ function canReachBridges(world: Tile[][]) {
       for (const bank of [x - 1, x + 1]) {
         if (seen[y * size + bank]) continue
         if (++areas > riverCenters.length + 1) return false
-        flood(world, seen, bank, y, 'land')
+        flood(world, seen, bank, y)
+      }
+    }
+  }
+  world[home][home].landmark = 'Trading village'
+  const destinations = [{ x: home, y: home }]
+  // Search outward on opposite sides of the village to leave 50 tiles between keeps.
+  function site(direction: number, terrain: Tile['terrain'], edge: Tile['terrain'], name: 'Riverside' | 'Foothill site') {
+    for (let distance = 25; distance < home - 6; distance++) {
+      const y = home + direction * distance
+      for (let x = home - 16; x <= home + 16; x++) {
+        const tile = world[y][x]
+        if (!seen[y * size + x] || tile.terrain !== terrain) continue
+        const adjacent = [world[y][x - 1], world[y][x + 1], world[y - 1][x], world[y + 1][x]]
+        if (!adjacent.some(other => other.terrain === edge)) continue
+        const nearby = flood(world, new Uint8Array(size * size), x, y, 6)
+          .map(index => world[Math.floor(index / size)][index % size])
+        const ore = nearby.findLast(other => other.terrain === 'Rough ground' || other.terrain === 'Foothills')
+        if (!ore || ore === tile || !nearby.some(other => other.terrain === 'Woodland')) continue
+        tile.landmark = name
+        destinations.push({ x, y })
+        ore.landmark = 'Surface ore'
+        return true
+      }
+    }
+    return false
+  }
+  if (!site(-1, 'Grass', 'Water', 'Riverside') || !site(1, 'Foothills', 'Mountains', 'Foothill site')) return false
+  const hunt = world[home].findIndex((tile, x) => x > home + 32 && seen[home * size + x] && tile.terrain === 'Woodland')
+  if (hunt < 0) return false
+  world[home][hunt].landmark = 'Hunt area'
+  destinations.push({ x: hunt, y: home })
+
+  // Jitter each 20-tile interval by up to two tiles in either direction.
+  const discoveries = ['Ruins', 'Shrine', 'Abandoned camp'] as const
+  for (let row = 8; row < size; row += 20) {
+    for (let col = 8; col < size; col += 20) {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const x = col + Math.floor(random() * 5) - 2
+        const y = row + Math.floor(random() * 5) - 2
+        if (!seen[y * size + x] || destinations.some(p => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) < 15)) continue
+        world[y][x].landmark = discoveries[Math.floor(random() * discoveries.length)]
+        break
       }
     }
   }
@@ -82,6 +125,7 @@ function canReachBridges(world: Tile[][]) {
 }
 
 type Tile = {
+  landmark?: 'Trading village' | 'Riverside' | 'Foothill site' | 'Hunt area' | 'Surface ore' | 'Ruins' | 'Shrine' | 'Abandoned camp'
   terrain: 'Grass' | 'Rough ground' | 'Woodland' | 'Brush' | 'Foothills' | 'Mountains' | 'Water' | 'Bridge'
   elevation: number
   passable: boolean

@@ -83,6 +83,7 @@ form button { padding-inline: 0.6rem; }
   h1 { font-size: 1.75rem; }
   header, footer { padding-inline: 0; }
   .inspection { gap: 0.25rem; }
+  footer:has(.inspection button:not([hidden])) p { display: none; }
   .inspection button { padding-inline: 0.5rem; }
 }
 

@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest'
 import { generateWorld } from '../src/world'
 
-function walkFromKeep(world, radius) {
-  const pending = [[128, 128]]
+function walk(world, radius, col = 128, row = 128) {
+  const pending = [[col, row]]
   const reachable = new Set()
   for (const [x, y] of pending) {
-    if (Math.max(Math.abs(x - 128), Math.abs(y - 128)) > radius) continue
+    if (Math.max(Math.abs(x - col), Math.abs(y - row)) > radius) continue
     const tile = world[y]?.[x]
     if (!tile?.passable || reachable.has(tile)) continue
     reachable.add(tile)
@@ -14,9 +14,43 @@ function walkFromKeep(world, radius) {
   return reachable
 }
 
+test.each(['Hedgelands', 'Aldren', '22', '48', '109953'])('%s connects the village, founding sites and hunt', seed => {
+  const world = generateWorld(seed)
+  const reachable = walk(world, 256)
+  const landmarks = grid => grid.flatMap((row, y) => row.flatMap(({ landmark }, x) =>
+    landmark ? [{ x, y, landmark }] : []))
+  const points = landmarks(world)
+  expect(world[128][128].landmark).toBe('Trading village')
+  expect(landmarks(generateWorld(seed))).toEqual(points)
+  expect(points.some(point => point.landmark === 'Ruins')).toBe(true)
+  expect(points.some(point => point.landmark === 'Shrine')).toBe(true)
+  const discoveries = points.filter(p => p.landmark !== 'Surface ore')
+  const distances = discoveries.map(a => Math.min(...discoveries.filter(b => b !== a)
+    .map(b => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)))))
+  expect(Math.min(...distances)).toBeGreaterThanOrEqual(15)
+  expect(distances.filter(d => d <= 25).length).toBeGreaterThan(140)
+  for (const { x, y } of points) expect(reachable.has(world[y][x])).toBe(true)
+  for (const name of ['Trading village', 'Riverside', 'Foothill site', 'Hunt area']) {
+    expect(points.filter(point => point.landmark === name)).toHaveLength(1)
+  }
+  for (const { x, y, landmark } of points.filter(p => ['Riverside', 'Foothill site'].includes(p.landmark))) {
+    const nearby = [...walk(world, 6, x, y)]
+    expect(nearby.some(tile => tile.terrain === 'Woodland')).toBe(true)
+    expect(nearby.some(tile => tile.landmark === 'Surface ore')).toBe(true)
+    const neighbors = [world[y][x - 1], world[y][x + 1], world[y - 1][x], world[y + 1][x]]
+    if (landmark === 'Riverside') {
+      expect(world[y][x].terrain).toBe('Grass')
+      expect(neighbors.some(tile => tile.terrain === 'Water')).toBe(true)
+    } else {
+      expect(world[y][x].elevation).toBe(1)
+      expect(neighbors.some(tile => tile.terrain === 'Mountains')).toBe(true)
+    }
+  }
+})
+
 test.each(['109953', '64', 'Hedgelands', 'Aldren', 'Pine & Oak'])('%s can reach woods and cross the river from the keep', seed => {
   const world = generateWorld(seed)
-  const reachable = walkFromKeep(world, 16)
+  const reachable = walk(world, 16)
   expect([...reachable].some(tile => tile.terrain === 'Woodland')).toBe(true)
   expect([...reachable].some(tile => tile.terrain === 'Bridge')).toBe(true)
   expect(world.some(row => reachable.has(row[144]))).toBe(true)
@@ -58,7 +92,7 @@ test.each(['Hedgelands', 'Aldren', 'Pine & Oak', '48', '5'])('%s has continuous 
   const bridges = crossings(world)
   expect(bridges.flat().length).toBeGreaterThan(0)
   expect(crossings(generateWorld(seed))).toEqual(bridges)
-  const reachable = walkFromKeep(world, 256)
+  const reachable = walk(world, 256)
   const river = tile => tile?.terrain === 'Water' || tile?.terrain === 'Bridge'
   function hasOnwardRoute(x, y, direction) {
     const pending = [[x + direction, y]]

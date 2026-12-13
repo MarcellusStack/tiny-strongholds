@@ -38,16 +38,16 @@ async function touchInput(page) {
   return (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
 }
 
-async function dragAcrossMap(page, hasTouch, start, end, y) {
+async function dragAcrossMap(page, hasTouch, start, end, y, endY = y) {
   if (hasTouch) {
     const touch = await touchInput(page)
     await touch('touchStart', { x: start, y })
-    await touch('touchMove', { x: end, y })
+    await touch('touchMove', { x: end, y: endY })
     await touch('touchEnd')
   } else {
     await page.mouse.move(start, y)
     await page.mouse.down()
-    await page.mouse.move(end, y)
+    await page.mouse.move(end, endY)
     await page.mouse.up()
   }
 }
@@ -73,6 +73,34 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
   expect((await canvas.screenshot()).equals(initial)).toBe(true)
   expect((await restart('Aldren')).equals(initial)).toBe(false)
 }, 30000)
+
+test.each(devices)('scout the Hedgelands at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch)
+  await activate(canvas)
+  expect(await page.locator('.inspection output').innerText()).toContain('Trading village')
+  const box = await canvas.boundingBox()
+  const scale = box.width / 768
+  const button = name => activate(page.getByRole('button', { name }))
+  for (const [col, row, name] of [[135, 103, 'Riverside · Fertile soil'], [114, 153, 'Foothill site · Defense'], [108, 106, 'Ruins']]) {
+    await button('Recenter')
+    await button('Zoom out')
+    await button('Zoom out')
+    const dx = (col - row) * 32 * scale
+    const dy = (col + row - 256) * 16 * scale
+    const steps = Math.ceil(Math.max(Math.abs(dx) / (600 * scale), Math.abs(dy) / (360 * scale)))
+    const x = box.x + box.width / 2 + dx / steps / 2
+    const y = box.y + box.height / 2 + dy / steps / 2
+    for (let i = 0; i < steps; i++) {
+      await dragAcrossMap(page, hasTouch, x, x - dx / steps, y, y - dy / steps)
+    }
+    await button('Zoom in')
+    await button('Zoom in')
+    await activate(canvas)
+    expect(await page.locator('.inspection output').innerText()).toContain(name)
+    const details = await page.locator('.inspection output').boundingBox()
+    expect(details.y + details.height).toBeLessThanOrEqual(height)
+  }
+}, 20000)
 
 test.each(devices)('inspect slopes and peaks at %i × %i', async (width, height, hasTouch) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch, '?seed=7')

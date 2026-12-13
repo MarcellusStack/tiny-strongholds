@@ -5,14 +5,14 @@ import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
 import river from '../assets/Environment/Terrain/Main/env_terrain_water.png'
 import Water from './ripples.svg?no-inline'
 import Bridge from './bridge.svg?no-inline'
-import castle from '../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
+import village from '../assets/Environment/Buildings/Village/env_buildings_village.png'
 import Woodland from '../assets/Environment/Terrain/Trees/env_trees_pines.png'
 import Brush from '../assets/Environment/Terrain/Trees/env_trees_oaks.png'
 import Grass from '../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { terrain, river, Water, Bridge, castle, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { terrain, river, Water, Bridge, village, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -74,7 +74,7 @@ export class KeepScene extends Phaser.Scene {
 
     const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
     const camera = this.cameras.main
-    const keep = this.add.image(centerX, centerY + 22, 'castle')
+    const keep = this.add.image(centerX, centerY + 22, 'village')
       .setOrigin(0.5, 0.8).setScale(0.9).setDepth(sceneryDepth + centerY)
     const makeTile = () => ({
       ground: this.add.image(0, 0, 'terrain').setDepth(-2),
@@ -82,6 +82,7 @@ export class KeepScene extends Phaser.Scene {
       scenery: this.add.image(0, 0, 'Grass'),
     })
     const pool: ReturnType<typeof makeTile>[] = []
+    const markers: Phaser.GameObjects.Text[] = []
     const draw = () => {
       // Include peaks rooted below the viewport.
       const width = centerX / camera.zoom + halfWidth
@@ -91,12 +92,20 @@ export class KeepScene extends Phaser.Scene {
       const first = (offset: number) => Math.max(0, Math.ceil(home + offset - radius))
       const last = (offset: number) => Math.min(size - 1, home + offset + radius)
       let used = 0
+      let marked = 0
       for (let row = first(focus.row); row <= last(focus.row); row++) {
         for (let col = first(focus.col); col <= last(focus.col); col++) {
           const { x, y } = position(col, row)
           if (Math.abs(x - centerX - camera.scrollX) > width || Math.abs(y - centerY - camera.scrollY) > height) continue
           const tile = pool[used++] ??= makeTile()
-          const { terrain } = this.world[row][col]
+          const { terrain, landmark } = this.world[row][col]
+          if (landmark && (landmark !== 'Trading village' || camera.zoom < 1)) {
+            const marker = markers[marked++] ??= this.add.text(0, 0, '', {
+              font: 'bold 20px Georgia', color: '#ebe9df', backgroundColor: '#22232a',
+              padding: { x: 8, y: 4 },
+            }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
+            marker.setText(landmark).setPosition(x, y).setScale(1 / Math.min(camera.zoom, 1)).setVisible(true)
+          }
           const rough = terrain === 'Rough ground'
           const wet = terrain === 'Water' || terrain === 'Bridge'
           tile.ground.setTexture(wet ? 'river' : 'terrain').setPosition(x, y).setVisible(true)
@@ -110,6 +119,7 @@ export class KeepScene extends Phaser.Scene {
           }
         }
       }
+      for (const marker of markers.slice(marked)) marker.setVisible(false)
       for (const tile of pool.slice(used)) {
         tile.ground.setVisible(false)
         tile.border.setVisible(false)
@@ -150,7 +160,7 @@ export class KeepScene extends Phaser.Scene {
       pinch = undefined
     }
     const setView = (level: number, anchor: Phaser.Types.Math.Vector2Like, offset = { x: 0, y: 0 }) => {
-      camera.setZoom(Phaser.Math.Clamp(level, 1, 4))
+      camera.setZoom(Phaser.Math.Clamp(level, 0.25, 4))
       const focus = gridOffset(anchor.x - offset.x / camera.zoom, anchor.y - offset.y / camera.zoom)
       const clamp = (value: number) => Phaser.Math.Clamp(home + value, 0, size - 1)
       const point = position(clamp(focus.col), clamp(focus.row))
@@ -204,8 +214,11 @@ export class KeepScene extends Phaser.Scene {
       const { col, row } = tile
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y).setVisible(true)
-      const { terrain, elevation, passable } = this.world[row][col]
+      const { terrain, elevation, passable, landmark } = this.world[row][col]
       label.value = `Tile (${col}, ${row})\n${terrain} · Elevation ${elevation}\n${passable ? 'Passable' : 'Impassable'}`
+      if (landmark === 'Riverside') label.value += '\nRiverside · Fertile soil'
+      else if (landmark === 'Foothill site') label.value += '\nFoothill site · Defense'
+      else if (landmark) label.value += '\n' + landmark
       close.hidden = false
       if (col === home && row === home) send()
     })
