@@ -60,6 +60,22 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
   expect((await restart('Aldren')).equals(initial)).toBe(false)
 }, 30000)
 
+test.each(devices)('inspect slopes and peaks at %i × %i', async (width, height, hasTouch) => {
+  const page = await openPage(width, height, hasTouch)
+  await page.goto(url + '?seed=7')
+  await page.getByText('No tile selected').waitFor()
+  const canvas = page.locator('canvas')
+  const scale = (await canvas.boundingBox()).width / 768
+  const inspect = async (x, y, details) => {
+    const position = { x: x * scale, y: y * scale }
+    if (hasTouch) await canvas.tap({ position })
+    else await canvas.click({ position })
+    expect(await page.locator('.inspection output').innerText()).toContain(details)
+  }
+  await inspect(256, 432, 'Foothills · Elevation 1\nPassable')
+  await inspect(128, 464, 'Mountains · Elevation 2\nImpassable')
+})
+
 test('a shared seed with line breaks restarts as displayed', async () => {
   const page = await openPage(1280, 720, false)
   await page.goto(url + '?seed=Pine%0D%0AOak')
@@ -158,7 +174,7 @@ test.each([[1280, 959, false], ...devices])(
       const position = { x: x * scale, y: y * scale }
       if (hasTouch) await canvas.tap({ position })
       else await canvas.click({ position })
-      await page.getByText('Tile ' + tile, { exact: true }).waitFor()
+      await page.getByText('Tile ' + tile).waitFor()
     }
 
     const initial = await canvas.screenshot()

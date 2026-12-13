@@ -56,6 +56,11 @@ input {
 
 form button { padding-inline: 0.6rem; }
 
+.inspection output {
+  white-space: pre-line;
+  font: 0.875rem/1.3 system-ui, sans-serif;
+}
+
 .inspection {
   min-height: 44px;
   padding: 0;

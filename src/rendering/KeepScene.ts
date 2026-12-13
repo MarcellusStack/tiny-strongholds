@@ -3,9 +3,13 @@ import { type generateWorld, home, size } from '../world'
 
 import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
 import castle from '../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
-import pines from '../assets/Environment/Terrain/Trees/env_trees_pines.png'
+import Woodland from '../assets/Environment/Terrain/Trees/env_trees_pines.png'
+import Brush from '../assets/Environment/Terrain/Trees/env_trees_oaks.png'
+import Grass from '../assets/Environment/Terrain/Grass/env_grass_d.png'
+import Foothills from '../assets/Environment/Terrain/Hills/env_hills_a.png'
+import Mountains from '../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { terrain, castle, pines }
+const artwork = { terrain, castle, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -67,20 +71,18 @@ export class KeepScene extends Phaser.Scene {
 
     const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
     const camera = this.cameras.main
-    const scenery = (key: 'castle' | 'pines') => this.add.image(0, 0, key).setOrigin(0.5, 0.8).setScale(0.9)
-    const place = (image: Phaser.GameObjects.Image, x: number, y: number) =>
-      image.setPosition(x, y + 22).setDepth(sceneryDepth + y)
-    const keep = place(scenery('castle'), centerX, centerY)
+    const keep = this.add.image(centerX, centerY + 22, 'castle')
+      .setOrigin(0.5, 0.8).setScale(0.9).setDepth(sceneryDepth + centerY)
     const makeTile = () => ({
       ground: this.add.image(0, 0, 'terrain').setDepth(-2),
       border: this.add.polygon(0, 0, diamond).setOrigin(0).setStrokeStyle(2, 0x484848, 0.4).setDepth(-1),
-      trees: scenery('pines'),
+      scenery: this.add.image(0, 0, 'Grass'),
     })
     const pool: ReturnType<typeof makeTile>[] = []
     const draw = () => {
-      // Include the overhang of pines rooted below the viewport.
+      // Include peaks rooted below the viewport.
       const width = centerX / camera.zoom + halfWidth
-      const height = centerY / camera.zoom + halfHeight * 2
+      const height = centerY / camera.zoom + halfHeight * 3
       const radius = gridOffset(width, height).col
       const focus = gridOffset(camera.scrollX, camera.scrollY)
       const first = (offset: number) => Math.max(0, Math.ceil(home + offset - radius))
@@ -91,20 +93,27 @@ export class KeepScene extends Phaser.Scene {
           const { x, y } = position(col, row)
           if (Math.abs(x - centerX - camera.scrollX) > width || Math.abs(y - centerY - camera.scrollY) > height) continue
           const tile = pool[used++] ??= makeTile()
-          tile.ground.setPosition(x, y).setVisible(true)
+          const { terrain } = this.world[row][col]
+          const rough = terrain === 'Rough ground'
+          tile.ground.setPosition(x, y).setVisible(true).setTint(rough ? 0xbcbcbc : 0xffffff)
           tile.border.setPosition(x, y).setVisible(true)
-          place(tile.trees, x, y).setVisible(this.world[row][col] === 'pines')
+          tile.scenery.setVisible(!rough && (col !== home || row !== home))
+          if (!rough) {
+            const scale = terrain === 'Brush' ? 0.5 : 0.9
+            tile.scenery.setTexture(terrain).setScale(scale).setDepth(sceneryDepth + y)
+              .setPosition(x, y - (tile.scenery.height / 2 - halfHeight) * scale)
+          }
         }
       }
       for (const tile of pool.slice(used)) {
         tile.ground.setVisible(false)
         tile.border.setVisible(false)
-        tile.trees.setVisible(false)
+        tile.scenery.setVisible(false)
       }
     }
     draw()
     const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
-      .setOrigin(0).setStrokeStyle(6, 0x22232a).setVisible(false)
+      .setOrigin(0).setStrokeStyle(6, 0x22232a).setDepth(2 * sceneryDepth).setVisible(false)
     const label = document.createElement('output')
     const close = document.createElement('button')
     close.textContent = 'Close'
@@ -190,9 +199,10 @@ export class KeepScene extends Phaser.Scene {
       const { col, row } = tile
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y).setVisible(true)
-      label.value = `Tile (${col}, ${row})`
+      const { terrain, elevation, passable } = this.world[row][col]
+      label.value = `Tile (${col}, ${row})\n${terrain} · Elevation ${elevation}\n${passable ? 'Passable' : 'Impassable'}`
       close.hidden = false
-      if (this.world[row][col] === 'castle') send()
+      if (col === home && row === home) send()
     })
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)
