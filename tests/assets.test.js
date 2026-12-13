@@ -39,7 +39,7 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
       await route.continue()
     })
     await page.goto(url, { waitUntil: 'domcontentloaded' })
-    await page.getByText('Loading 50%').waitFor()
+    await page.getByText('Loading 67%').waitFor()
     resume()
     await page.getByText('Tap the keep').waitFor()
     const ready = await canvas.screenshot()

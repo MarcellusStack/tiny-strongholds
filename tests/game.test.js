@@ -16,6 +16,40 @@ beforeAll(async () => {
   }
 })
 
+test.each([[1280, 959], [1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
+  'inspect a 3 × 3 patch at %i × %i',
+  async (width, height) => {
+    const hasTouch = width < 1000
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch, isMobile: hasTouch })
+    onTestFinished(() => page.close())
+    page.setDefaultTimeout(3000)
+    await page.goto(url)
+    await page.getByText('Tap the keep').waitFor()
+    const canvas = page.locator('canvas')
+    const scale = (await canvas.boundingBox()).width / 768
+    const inspect = async (x, y, tile) => {
+      const position = { x: x * scale, y: y * scale }
+      if (hasTouch) await canvas.tap({ position })
+      else await canvas.click({ position })
+      await page.getByText('Tile ' + tile, { exact: true }).waitFor()
+    }
+
+    const initial = await canvas.screenshot()
+    await inspect(128, 240, '(0, 2)')
+    const selected = await canvas.screenshot()
+    expect(selected.equals(initial)).toBe(false)
+    await inspect(12, 12, '(0, 2)')
+    expect((await canvas.screenshot()).equals(selected)).toBe(true)
+    await inspect(384, 240, '(1, 1)')
+    if (scale === 1) {
+      // The shared edge and four-way corner belong to the forward tile.
+      await inspect(448, 272, '(2, 1)')
+      await inspect(384, 304, '(2, 2)')
+    }
+  },
+  15000,
+)
+
 test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
   'one signal per activation at %i × %i and after remount',
   async (width, height) => {

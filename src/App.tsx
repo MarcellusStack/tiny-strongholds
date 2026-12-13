@@ -6,6 +6,7 @@ import { KeepScene, type Loading } from './rendering/KeepScene'
 export default function App() {
   const host = useRef<HTMLDivElement>(null)
   const [signals, setSignals] = useState(0)
+  const [tile, setTile] = useState('')
   const [loading, setLoading] = useState<Loading>(0)
 
   useEffect(() => {
@@ -14,13 +15,13 @@ export default function App() {
       game = new Phaser.Game({
         type: Phaser.AUTO,
         parent: host.current!,
-        width: 256,
-        height: 160,
+        width: 768,
+        height: 480,
         pixelArt: true,
         input: { activePointers: 2 },
         backgroundColor: '#22232a',
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-        scene: [new KeepScene(() => setSignals(count => count + 1), setLoading)],
+        scene: [new KeepScene(() => setSignals(count => count + 1), setLoading, setTile)],
       })
     })
     return () => {
@@ -50,12 +51,12 @@ export default function App() {
           </div>
         )}
       </div>
-      {loading === null && (
-        <>
-          <p>Tap the keep to send a signal</p>
-          <output>Signals sent: {signals}</output>
-        </>
-      )}
+      <footer style={{ visibility: loading === null ? 'visible' : 'hidden' }}>
+        <p>Tap the keep to signal or any tile to inspect</p>
+        <output>{tile || 'No tile selected'}</output>
+        {' · '}
+        <output>Signals sent: {signals}</output>
+      </footer>
     </main>
   )
 }

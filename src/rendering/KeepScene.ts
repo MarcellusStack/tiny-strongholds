@@ -2,18 +2,41 @@ import Phaser from 'phaser'
 
 import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
 import castle from '../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
+import pines from '../assets/Environment/Terrain/Trees/env_trees_pines.png'
 
-const artwork = { terrain, castle }
+const artwork = { terrain, castle, pines }
+const patch = [
+  ['pines', 'pines', null],
+  [null, 'castle', null],
+  [null, null, 'pines'],
+] as const
+const halfWidth = 128
+const halfHeight = 64
+const top = 48
+const center = 384
+const dragThreshold = 24
+
+function tileAt(pointer: Phaser.Input.Pointer) {
+  const across = (pointer.worldX - center) / halfWidth
+  const down = (pointer.worldY - top) / halfHeight
+  // Half-open cells give shared edges and vertices a single owner.
+  const col = Math.floor((down + across) / 2)
+  const row = Math.floor((down - across) / 2)
+  if (patch[row]?.[col] !== undefined) return { col, row }
+}
+
 export type Loading = number | { missing: string[], retry: () => void } | null
 
 export class KeepScene extends Phaser.Scene {
   private readonly signal: () => void
   private readonly report: (state: Loading) => void
+  private readonly select: (tile: string) => void
 
-  constructor(signal: () => void, report: (state: Loading) => void) {
+  constructor(signal: () => void, report: (state: Loading) => void, select: (tile: string) => void) {
     super('keep')
     this.signal = signal
     this.report = report
+    this.select = select
   }
 
   preload() {
@@ -31,26 +54,44 @@ export class KeepScene extends Phaser.Scene {
       return
     }
 
-    this.add.image(128, 94, 'terrain').setScale(0.94)
-    const keep = this.add.image(128, 68, 'castle').setScale(0.75)
-    keep.setInteractive(new Phaser.Geom.Rectangle(35, 68, 180, 130), Phaser.Geom.Rectangle.Contains)
+    const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
+    let keep: Phaser.GameObjects.Image
+    const tiles = patch.map((line, row) => line.map((scenery, col) => {
+      const x = center + (col - row) * halfWidth
+      const y = top + (col + row + 1) * halfHeight
+      const ground = this.add.image(x, y, 'terrain')
+      this.add.polygon(x, y, diamond).setOrigin(0).setStrokeStyle(2, 0x484848, 0.4)
+      if (scenery) {
+        const image = this.add.image(x, y + 22, scenery).setOrigin(0.5, 0.8).setScale(0.9).setDepth(y)
+        if (scenery === 'castle') keep = image
+      }
+      return ground
+    }))
+    const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
+      .setOrigin(0).setStrokeStyle(6, 0x22232a).setVisible(false)
     this.report(null)
-    keep.input!.cursor = 'pointer'
     const send = () => {
       this.signal()
-      this.tweens.add({ targets: keep, y: 62, duration: 100, yoyo: true })
+      this.tweens.add({ targets: keep, y: keep.depth + 4, duration: 100, yoyo: true })
     }
     let pressed: Phaser.Input.Pointer | undefined
     const cancel = () => { pressed = undefined }
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       const multiTouch = 'touches' in pointer.event && pointer.event.touches.length > 1
-      pressed = !multiTouch && over.includes(keep) ? pointer : undefined
+      pressed = !multiTouch && tileAt(pointer) ? pointer : undefined
     })
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (pointer === pressed && pointer.getDistance() >= 8) cancel()
+      if (pointer === pressed && pointer.getDistance() >= dragThreshold) cancel()
     })
-    keep.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      if (pointer === pressed && !pointer.wasCanceled && pointer.getDistance() < 8) send()
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      const tile = tileAt(pointer)
+      if (tile && pointer === pressed && !pointer.wasCanceled && pointer.getDistance() < dragThreshold) {
+        const { col, row } = tile
+        const ground = tiles[row][col]
+        highlight.setPosition(ground.x, ground.y).setVisible(true)
+        this.select(`Tile (${col}, ${row})`)
+        if (patch[row][col] === 'castle') send()
+      }
       cancel()
     })
     this.game.events.on('blur', cancel)

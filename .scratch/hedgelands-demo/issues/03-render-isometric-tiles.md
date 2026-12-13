@@ -4,11 +4,11 @@
 
 **Blocked by:** 02 Load game assets
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 1 · Hedgelands demo
 
-- [ ] Adjacent diamonds align, scenery overlaps in depth order and one location corresponds to one tile.
-- [ ] Selecting a tile highlights its coordinates. Outside taps leave selection alone.
-- [ ] Test center, edge and corner selection using a known grid.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Adjacent diamonds align, scenery overlaps in depth order and one location corresponds to one tile.
+- [x] Selecting a tile highlights its coordinates. Outside taps leave selection alone.
+- [x] Test center, edge and corner selection using a known grid.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
