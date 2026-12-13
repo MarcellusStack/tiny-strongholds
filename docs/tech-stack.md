@@ -21,9 +21,8 @@ Start from the maintainer's Vite React TypeScript project and installed dependen
 
 ```text
 docs/
-public/assets/
-  terrain/  buildings/  characters/  items/  ui/  audio/
 src/
+  assets/      Local Tiny Tiles artwork imported through Vite (see README)
   main.tsx      React startup and game host wiring
   core/         Shared clock, turn resolution, and random state
   world/        Generation, terrain, routes, and visibility
