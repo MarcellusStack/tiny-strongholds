@@ -25,6 +25,11 @@ async function openPage(width, height, hasTouch) {
   return page
 }
 
+async function touchInput(page) {
+  const session = await page.context().newCDPSession(page)
+  return (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+}
+
 test.each(devices)('zoom, pan to the edge and recenter at %i × %i', async (width, height, hasTouch) => {
   const page = await openPage(width, height, hasTouch)
   await page.goto(url)
@@ -37,8 +42,7 @@ test.each(devices)('zoom, pan to the edge and recenter at %i × %i', async (widt
   const start = box.x + box.width / 10
   const end = box.x + box.width * 0.9
   if (hasTouch) {
-    const session = await page.context().newCDPSession(page)
-    const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const touch = await touchInput(page)
     await touch('touchStart', { x: start, y })
     await touch('touchMove', { x: end, y })
     await touch('touchEnd')
@@ -52,7 +56,8 @@ test.each(devices)('zoom, pan to the edge and recenter at %i × %i', async (widt
   await activate(canvas)
   await page.getByText('Tile (0, 2)').waitFor()
   if (hasTouch) await page.setViewportSize({ width: height, height: width })
-  await activate(button('Recenter'))
+  if (hasTouch) await activate(button('Recenter'))
+  else await button('Recenter').press('Space')
   await activate(canvas)
   await page.getByText('Signals sent: 1').waitFor()
   await activate(button('Zoom out'))
@@ -69,16 +74,18 @@ test.each([[360, 800], [800, 360]])('pinch around a tile at %i × %i', async (wi
   await page.getByText('Tap the keep').waitFor()
   const canvas = page.locator('canvas')
   const box = await canvas.boundingBox()
-  const session = await page.context().newCDPSession(page)
-  const pinch = (type, radius) => session.send('Input.dispatchTouchEvent', {
-    type,
-    touchPoints: radius ? [-radius, radius].map(dx => ({
-      x: box.x + box.width / 4 + dx, y: box.y + box.height / 2,
-    })) : [],
-  })
-  await pinch('touchStart', 32)
-  await pinch('touchMove', 64)
-  await pinch('touchEnd')
+  const touch = await touchInput(page)
+  const fingers = radius => [-radius, radius].map(dx => ({
+    x: box.x + box.width / 4 + dx, y: box.y + box.height / 2,
+  }))
+  await touch('touchStart', ...fingers(32))
+  await touch('touchMove', ...fingers(64))
+  await touch('touchMove', ...fingers(32))
+  await touch('touchEnd')
+  await page.getByText('No tile selected').waitFor()
+  await touch('touchStart', ...fingers(32))
+  await touch('touchMove', ...fingers(64))
+  await touch('touchEnd')
   await page.getByText('No tile selected').waitFor()
   const tap = fraction => canvas.tap({ position: { x: box.width * fraction, y: box.height / 2 } })
   await tap(0.375)
@@ -146,8 +153,7 @@ test.each(devices)(
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
     if (hasTouch) {
-      const session = await page.context().newCDPSession(page)
-      const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+      const touch = await touchInput(page)
       await touch('touchStart', { x, y })
       await touch('touchCancel')
       await touch('touchStart', { x, y }, { x: x + 24, y })

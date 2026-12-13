@@ -79,7 +79,7 @@ export class KeepScene extends Phaser.Scene {
     let pressed: { pointer: Phaser.Input.Pointer, col: number, row: number } | undefined
     let drag: { pointer: Phaser.Input.Pointer, x: number, y: number } | undefined
     const { pointer1, pointer2 } = this.input
-    const midpoint = () => ({
+    const midpointOffset = () => ({
       x: (pointer1.x + pointer2.x - camera.width) / 2,
       y: (pointer1.y + pointer2.y - camera.height) / 2,
     })
@@ -90,16 +90,16 @@ export class KeepScene extends Phaser.Scene {
       drag = undefined
       pinch = undefined
     }
-    const setView = (level: number, x: number, y: number, offsetX = 0, offsetY = 0) => {
+    const setView = (level: number, anchor: Phaser.Types.Math.Vector2Like, offset = { x: 0, y: 0 }) => {
       camera.setZoom(Phaser.Math.Clamp(level, 1, 4))
       camera.setScroll(
-        camera.clampX(x - offsetX / camera.zoom),
-        camera.clampY(y - offsetY / camera.zoom),
+        camera.clampX(anchor.x - offset.x / camera.zoom),
+        camera.clampY(anchor.y - offset.y / camera.zoom),
       )
     }
     const zoom = (factor: number) => {
       cancel()
-      setView(camera.zoom * factor, camera.scrollX, camera.scrollY)
+      setView(camera.zoom * factor, { x: camera.scrollX, y: camera.scrollY })
     }
     const recenter = () => {
       cancel()
@@ -113,7 +113,7 @@ export class KeepScene extends Phaser.Scene {
       if (multiTouch) {
         cancel()
         if (!pointer1.isDown || !pointer2.isDown || !span()) return
-        const mid = midpoint()
+        const mid = midpointOffset()
         pinch = {
           x: camera.scrollX + mid.x / camera.zoom,
           y: camera.scrollY + mid.y / camera.zoom,
@@ -127,14 +127,13 @@ export class KeepScene extends Phaser.Scene {
     })
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (pinch) {
-        const mid = midpoint()
-        setView(pinch.scale * span(), pinch.x, pinch.y, mid.x, mid.y)
+        setView(pinch.scale * span(), pinch, midpointOffset())
         return
       }
       if (!drag || pointer !== drag.pointer || !pointer.isDown) return
       if (pressed && pointer.getDistance() < dragThreshold) return
       pressed = undefined
-      setView(camera.zoom, drag.x, drag.y, pointer.x - pointer.downX, pointer.y - pointer.downY)
+      setView(camera.zoom, drag, { x: pointer.x - pointer.downX, y: pointer.y - pointer.downY })
     })
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       const tile = tileAt(pointer)
@@ -156,6 +155,8 @@ export class KeepScene extends Phaser.Scene {
       this.game.events.off('mapCenter', recenter)
       this.scale.off('resize', cancel)
     })
-    this.input.keyboard?.on('keydown-SPACE', send)
+    this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
+      if (!(event.target instanceof Element && event.target.closest('.camera-controls'))) send()
+    })
   }
 }
