@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
-import { KeepScene } from './rendering/KeepScene'
+import { KeepScene, type Loading } from './rendering/KeepScene'
 
 export default function App() {
   const host = useRef<HTMLDivElement>(null)
   const [signals, setSignals] = useState(0)
+  const [loading, setLoading] = useState<Loading>(0)
 
   useEffect(() => {
     let game: Phaser.Game | undefined
@@ -19,7 +20,7 @@ export default function App() {
         input: { activePointers: 2 },
         backgroundColor: '#22232a',
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-        scene: [new KeepScene(() => setSignals(count => count + 1))],
+        scene: [new KeepScene(() => setSignals(count => count + 1), setLoading)],
       })
     })
     return () => {
@@ -31,9 +32,30 @@ export default function App() {
   return (
     <main>
       <h1>Tiny Strongholds</h1>
-      <div ref={host} className="game" />
-      <p>Tap the keep to send a signal</p>
-      <output>Signals sent: {signals}</output>
+      <div className="game">
+        <div ref={host} className="canvas-host" />
+        {loading !== null && (
+          <div className="loading" role="status">
+            {typeof loading === 'number' ? (
+              <>
+                Loading {Math.round(loading * 100)}%
+                <progress value={loading} aria-label="Artwork" />
+              </>
+            ) : (
+              <>
+                Could not load {loading.missing.join(', ')}
+                <button onClick={loading.retry}>Retry</button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {loading === null && (
+        <>
+          <p>Tap the keep to send a signal</p>
+          <output>Signals sent: {signals}</output>
+        </>
+      )}
     </main>
   )
 }

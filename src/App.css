@@ -13,8 +13,30 @@ h1 {
 }
 
 .game {
+  position: relative;
   width: min(100vw, 90dvh, 768px);
   aspect-ratio: 8 / 5;
+}
+
+.canvas-host, .loading {
+  position: absolute;
+  inset: 0;
+}
+
+.loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  background: #22232a;
+  accent-color: #ebe9df;
+}
+
+.loading button {
+  min-height: 44px;
+  padding: 0 1.5rem;
+  font: inherit;
+  cursor: pointer;
 }
 
 output {

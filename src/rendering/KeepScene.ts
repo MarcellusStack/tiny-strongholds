@@ -1,58 +1,44 @@
 import Phaser from 'phaser'
 
+import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
+import castle from '../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
+
+const artwork = { terrain, castle }
+export type Loading = number | { missing: string[], retry: () => void } | null
+
 export class KeepScene extends Phaser.Scene {
   private readonly signal: () => void
+  private readonly report: (state: Loading) => void
 
-  constructor(signal: () => void) {
+  constructor(signal: () => void, report: (state: Loading) => void) {
     super('keep')
     this.signal = signal
+    this.report = report
+  }
+
+  preload() {
+    this.load.on('progress', this.report)
+    for (const [key, url] of Object.entries(artwork)) {
+      if (!this.textures.exists(key)) this.load.image(key, url)
+    }
   }
 
   create() {
-    this.add.circle(188, 36, 16, 0xebe9df)
-    for (const [x, y] of [[22, 38], [65, 17], [92, 48], [159, 24], [231, 53], [49, 64]]) {
-      this.add.star(x, y, 4, 1, 3, 0xebe9df)
-    }
-    const land = this.add.graphics()
-    land.fillStyle(0x444550)
-    land.fillTriangle(-50, 125, 53, 65, 158, 125)
-    land.fillTriangle(95, 125, 204, 74, 320, 125)
-    land.fillStyle(0x17181e)
-    land.fillEllipse(128, 160, 360, 98)
-    for (const x of [6, 24, 39, 68, 184, 197, 226, 247]) {
-      const top = 69 + (x % 23)
-      land.fillTriangle(x - 15, 126, x, top, x + 15, 126)
+    this.load.off('progress', this.report)
+    const missing = Object.keys(artwork).filter(key => !this.textures.exists(key))
+    if (missing.length) {
+      this.report({ missing, retry: () => this.scene.restart() })
+      return
     }
 
-    const pixels = [
-      '........4......',
-      '........44444..',
-      '........4444...',
-      '........4......',
-      '....44.44.44...',
-      '....44444444...',
-      '....23333322...',
-      '....33133132...',
-      '44.433133132.44',
-      '444433333334444',
-      '233223333322332',
-      '313333111333132',
-      '313331111133132',
-      '333231111133332',
-      '232331111132332',
-    ]
-    const colors = [0, 0x17181e, 0x777886, 0xbdbdc4, 0xebe9df]
-    const keep = this.add.graphics({ x: 98, y: 53 })
-    pixels.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        if (row[x] !== '.') keep.fillStyle(colors[Number(row[x])]).fillRect(x * 4, y * 4, 4, 4)
-      }
-    })
-    keep.setInteractive(new Phaser.Geom.Rectangle(0, 0, 60, 60), Phaser.Geom.Rectangle.Contains)
+    this.add.image(128, 94, 'terrain').setScale(0.94)
+    const keep = this.add.image(128, 68, 'castle').setScale(0.75)
+    keep.setInteractive(new Phaser.Geom.Rectangle(35, 68, 180, 130), Phaser.Geom.Rectangle.Contains)
+    this.report(null)
     keep.input!.cursor = 'pointer'
     const send = () => {
       this.signal()
-      this.tweens.add({ targets: keep, y: 47, duration: 100, yoyo: true })
+      this.tweens.add({ targets: keep, y: 62, duration: 100, yoyo: true })
     }
     let pressed: Phaser.Input.Pointer | undefined
     const cancel = () => { pressed = undefined }

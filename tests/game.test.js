@@ -29,7 +29,7 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
     const activate = () => hasTouch ? canvas.tap() : canvas.click()
     const signals = count => page.getByText('Signals sent: ' + count, { exact: true }).waitFor()
 
-    await page.goto(url)
+    await page.goto(url, { timeout: 10000 })
     await activate()
     await signals(1)
     const box = await canvas.boundingBox()

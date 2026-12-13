@@ -1,4 +1,11 @@
-# React + TypeScript + Vite
+# Tiny Strongholds
+
+Before running Vite or the browser tests, extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `src/assets/`. The artwork stays outside Git. The opening scene uses these files.
+
+- `src/assets/Environment/Terrain/Main/env_terrain_main.png`
+- `src/assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png`
+
+## React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

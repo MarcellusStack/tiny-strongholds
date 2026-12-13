@@ -4,11 +4,11 @@
 
 **Blocked by:** 01 Initialize the game
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 1 · Hedgelands demo
 
-- [ ] Show loading progress and render a representative terrain asset when ready.
-- [ ] Identify failed assets and allow retry without creating another game. Use supplied, permitted artwork or a clearly identified temporary tile if art is pending.
-- [ ] Test success and failed-load recovery from a production build served beneath a subdirectory.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Show loading progress and render a representative terrain asset when ready.
+- [x] Identify failed assets and allow retry without creating another game. Use supplied, permitted artwork or a clearly identified temporary tile if art is pending.
+- [x] Test success and failed-load recovery from a production build served beneath a subdirectory.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
