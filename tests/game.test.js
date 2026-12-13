@@ -29,7 +29,8 @@ async function openMap(width, height, hasTouch) {
   const page = await openPage(width, height, hasTouch)
   await page.goto(url)
   await page.getByText('Tap the keep').waitFor()
-  return { page, canvas: page.locator('canvas') }
+  const activate = (target, position) => hasTouch ? target.tap({ position }) : target.click({ position })
+  return { page, canvas: page.locator('canvas'), activate }
 }
 
 async function touchInput(page) {
@@ -38,10 +39,9 @@ async function touchInput(page) {
 }
 
 test.each(devices)('restart and share a seeded map at %i × %i', async (width, height, hasTouch) => {
-  const { page, canvas } = await openMap(width, height, hasTouch)
+  const { page, canvas, activate } = await openMap(width, height, hasTouch)
   const seed = page.getByLabel('Seed', { exact: true })
   const start = page.getByRole('button', { name: 'Start' })
-  const activate = target => hasTouch ? target.tap() : target.click()
   const restart = async value => {
     await seed.fill(value)
     await Promise.all([page.waitForEvent('load'), activate(start)])
@@ -60,11 +60,35 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
   expect((await restart('Aldren')).equals(initial)).toBe(false)
 }, 30000)
 
-test.each(devices)('zoom, pan and recenter at %i × %i', async (width, height, hasTouch) => {
-  const page = await openPage(width, height, hasTouch)
-  await page.goto(url)
+test('a shared seed with line breaks restarts as displayed', async () => {
+  const page = await openPage(1280, 720, false)
+  await page.goto(url + '?seed=Pine%0D%0AOak')
+  await page.getByText('No tile selected').waitFor()
   const canvas = page.locator('canvas')
-  const activate = target => hasTouch ? target.tap() : target.click()
+  const before = await canvas.screenshot()
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start' }).click()])
+  await page.getByText('No tile selected').waitFor()
+  expect((await canvas.screenshot()).equals(before)).toBe(true)
+})
+
+test('panning stops at the west corner and outside clicks preserve selection', async () => {
+  const { page, canvas } = await openMap(1280, 720, false)
+  const { x, y } = await canvas.boundingBox()
+  for (let i = 0; i < 50; i++) {
+    await page.mouse.move(x + 30, y + 240)
+    await page.mouse.down()
+    await page.mouse.move(x + 738, y + 240)
+    await page.mouse.up()
+  }
+  await canvas.click()
+  const corner = page.getByText('Tile (0, 255)')
+  await corner.waitFor()
+  await canvas.click({ position: { x: 50, y: 240 } })
+  expect(await corner.isVisible()).toBe(true)
+}, 15000)
+
+test.each(devices)('zoom, pan and recenter at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch)
   const button = name => page.getByRole('button', { name })
   await activate(button('Zoom in'))
   const box = await canvas.boundingBox()
@@ -166,8 +190,7 @@ test.each([[1280, 959, false], ...devices])(
 test.each(devices)(
   'keep selection through resize and dismiss without signaling at %i × %i',
   async (width, height, hasTouch) => {
-    const { page, canvas } = await openMap(width, height, hasTouch)
-    const activate = (target, position) => hasTouch ? target.tap({ position }) : target.click({ position })
+    const { page, canvas, activate } = await openMap(width, height, hasTouch)
     await activate(canvas)
     const close = page.getByRole('button', { name: 'Close' })
     await close.waitFor()

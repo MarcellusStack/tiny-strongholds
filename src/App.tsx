@@ -4,7 +4,7 @@ import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
 import { generateWorld } from './world'
 
-const seed = new URLSearchParams(location.search).get('seed') || 'Hedgelands'
+const seed = new URLSearchParams(location.search).get('seed')?.replace(/[\r\n]/g, '') || 'Hedgelands'
 
 export default function App() {
   const host = useRef<HTMLDivElement>(null)

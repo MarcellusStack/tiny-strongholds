@@ -1,6 +1,7 @@
 export const size = 256
 export const home = size / 2
 
+// FNV-1a seeds a row-major linear congruential generator.
 export function generateWorld(seed: string) {
   let state = 2166136261
   for (let i = 0; i < seed.length; i++) {

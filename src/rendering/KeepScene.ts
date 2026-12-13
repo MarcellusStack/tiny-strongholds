@@ -8,8 +8,8 @@ import pines from '../assets/Environment/Terrain/Trees/env_trees_pines.png'
 const artwork = { terrain, castle, pines }
 const halfWidth = 128
 const halfHeight = 64
-const center = 384
-const middle = 240
+const centerX = 384
+const centerY = 240
 const sceneryDepth = size * halfHeight + 1
 const dragThreshold = 24
 
@@ -20,7 +20,7 @@ function gridOffset(x: number, y: number) {
 }
 
 function tileAt(pointer: Phaser.Input.Pointer) {
-  const offset = gridOffset(pointer.worldX - center, pointer.worldY - middle)
+  const offset = gridOffset(pointer.worldX - centerX, pointer.worldY - centerY)
   // Half-open cells give shared edges and vertices a single owner.
   const col = home + Math.round(offset.col)
   const row = home + Math.round(offset.row)
@@ -29,8 +29,8 @@ function tileAt(pointer: Phaser.Input.Pointer) {
 
 function position(col: number, row: number) {
   return {
-    x: center + (col - row) * halfWidth,
-    y: middle + (col + row - 2 * home) * halfHeight,
+    x: centerX + (col - row) * halfWidth,
+    y: centerY + (col + row - 2 * home) * halfHeight,
   }
 }
 
@@ -67,17 +67,20 @@ export class KeepScene extends Phaser.Scene {
 
     const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
     const camera = this.cameras.main
-    const keep = this.add.image(center, middle + 22, 'castle').setOrigin(0.5, 0.8).setScale(0.9).setDepth(sceneryDepth + middle)
+    const scenery = (key: 'castle' | 'pines') => this.add.image(0, 0, key).setOrigin(0.5, 0.8).setScale(0.9)
+    const place = (image: Phaser.GameObjects.Image, x: number, y: number) =>
+      image.setPosition(x, y + 22).setDepth(sceneryDepth + y)
+    const keep = place(scenery('castle'), centerX, centerY)
     const makeTile = () => ({
       ground: this.add.image(0, 0, 'terrain').setDepth(-2),
       border: this.add.polygon(0, 0, diamond).setOrigin(0).setStrokeStyle(2, 0x484848, 0.4).setDepth(-1),
-      trees: this.add.image(0, 0, 'pines').setOrigin(0.5, 0.8).setScale(0.9),
+      trees: scenery('pines'),
     })
     const pool: ReturnType<typeof makeTile>[] = []
     const draw = () => {
       // Include the overhang of pines rooted below the viewport.
-      const width = center / camera.zoom + halfWidth
-      const height = middle / camera.zoom + halfHeight * 2
+      const width = centerX / camera.zoom + halfWidth
+      const height = centerY / camera.zoom + halfHeight * 2
       const radius = gridOffset(width, height).col
       const focus = gridOffset(camera.scrollX, camera.scrollY)
       const first = (offset: number) => Math.max(0, Math.ceil(home + offset - radius))
@@ -86,11 +89,11 @@ export class KeepScene extends Phaser.Scene {
       for (let row = first(focus.row); row <= last(focus.row); row++) {
         for (let col = first(focus.col); col <= last(focus.col); col++) {
           const { x, y } = position(col, row)
-          if (Math.abs(x - center - camera.scrollX) > width || Math.abs(y - middle - camera.scrollY) > height) continue
+          if (Math.abs(x - centerX - camera.scrollX) > width || Math.abs(y - centerY - camera.scrollY) > height) continue
           const tile = pool[used++] ??= makeTile()
           tile.ground.setPosition(x, y).setVisible(true)
           tile.border.setPosition(x, y).setVisible(true)
-          tile.trees.setPosition(x, y + 22).setDepth(sceneryDepth + y).setVisible(this.world[row][col] === 'pines')
+          place(tile.trees, x, y).setVisible(this.world[row][col] === 'pines')
         }
       }
       for (const tile of pool.slice(used)) {
@@ -116,7 +119,7 @@ export class KeepScene extends Phaser.Scene {
     this.report(null)
     const send = () => {
       this.signal()
-      this.tweens.add({ targets: keep, y: middle + 4, duration: 100, yoyo: true })
+      this.tweens.add({ targets: keep, y: centerY + 4, duration: 100, yoyo: true })
     }
     let pressed: { pointer: Phaser.Input.Pointer, col: number, row: number } | undefined
     let drag: { pointer: Phaser.Input.Pointer, x: number, y: number } | undefined
@@ -137,7 +140,7 @@ export class KeepScene extends Phaser.Scene {
       const focus = gridOffset(anchor.x - offset.x / camera.zoom, anchor.y - offset.y / camera.zoom)
       const clamp = (value: number) => Phaser.Math.Clamp(home + value, 0, size - 1)
       const point = position(clamp(focus.col), clamp(focus.row))
-      camera.setScroll(point.x - center, point.y - middle)
+      camera.setScroll(point.x - centerX, point.y - centerY)
       draw()
     }
     const zoom = (factor: number) => {
