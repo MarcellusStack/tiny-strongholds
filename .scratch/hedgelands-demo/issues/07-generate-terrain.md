@@ -11,4 +11,4 @@
 - [x] Seed determines terrain and elevation. Inspecting a tile identifies its terrain and traversal properties.
 - [x] Distinguish traversable slopes from impassable peaks in grayscale.
 - [x] Check representative seeds for terrain variety, stable boundaries and an accessible connected starting area.
-- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.

@@ -5,8 +5,11 @@ const VILLAGE := "res://assets/Environment/Buildings/Village/env_buildings_villa
 const PINES := "res://assets/Environment/Terrain/Trees/env_trees_pines.png"
 
 @export_file("*.png") var terrain_path := "res://assets/Environment/Terrain/Main/env_terrain_main.png"
-@onready var status: Label = $HUD/Center/Status
-@onready var retry: Button = $HUD/Center/Retry
+@onready var safe: Control = $HUD/Safe
+@onready var panel: BoxContainer = $HUD/Safe/Panel
+@onready var status: Label = $HUD/Safe/Panel/Status
+@onready var retry: Button = $HUD/Safe/Panel/Retry
+@onready var close: Button = $HUD/Safe/Panel/Close
 @onready var terrain: TileMapLayer = $Terrain
 @onready var grid: Node2D = $Grid
 @onready var scenery: TileMapLayer = $Scenery
@@ -15,17 +18,49 @@ const PINES := "res://assets/Environment/Terrain/Trees/env_trees_pines.png"
 var press_position: Vector2
 var tapping := false
 var touches: Dictionary[int, bool] = {}
+var display_safe_area: Rect2i
 
 
 func _ready() -> void:
 	retry.pressed.connect(_load_art)
-	get_viewport().size_changed.connect(_cancel_tap)
+	close.pressed.connect(_dismiss)
+	get_viewport().size_changed.connect(_layout)
+	set_process(OS.has_feature("android"))
+	_layout()
 	_load_art()
+
+
+func _process(_delta: float) -> void:
+	# A 180-degree flip can move the cutout without resizing the viewport.
+	if DisplayServer.get_display_safe_area() != display_safe_area:
+		_layout()
+
+
+func _layout() -> void:
+	_cancel_tap()
+	var bounds := get_viewport_rect()
+	if OS.has_feature("android"):
+		display_safe_area = DisplayServer.get_display_safe_area()
+		var inset := get_viewport().get_screen_transform().affine_inverse() * Rect2(display_safe_area)
+		if bounds.intersects(inset):
+			bounds = bounds.intersection(inset)
+	safe.position = bounds.position + Vector2(12, 12)
+	safe.size = bounds.size - Vector2(24, 24)
+	panel.vertical = safe.size.x >= 760 and not retry.visible
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_END if panel.vertical else Control.SIZE_SHRINK_CENTER
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER if panel.vertical else Control.SIZE_SHRINK_END
+
+
+func _dismiss() -> void:
+	_cancel_tap()
+	selection.hide()
+	close.hide()
+	status.text = "Tap a tile"
 
 
 func _load_art() -> void:
 	retry.hide()
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_layout()
 	status.text = "Loading terrain  0/3"
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -65,7 +100,6 @@ func _load_art() -> void:
 			Vector2(0, half.y), Vector2(-half.x, 0)]
 	grid.draw.connect(_draw_grid)
 	grid.queue_redraw()
-	status.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	status.text = "Tap a tile"
 
 
@@ -93,8 +127,8 @@ func _load_texture_or_show_retry(path: String) -> Texture2D:
 		texture = ResourceLoader.load(path, "Texture2D") as Texture2D
 	if texture == null:
 		status.text = "Couldn’t load artwork\n" + path.get_file()
-		status.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		retry.show()
+		_layout()
 	return texture
 
 
@@ -103,6 +137,11 @@ func _cancel_tap() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		if close.visible:
+			_dismiss()
+		else:
+			get_tree().quit()
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		touches.clear()
 		_cancel_tap()
@@ -143,3 +182,4 @@ func _pointer(point: Vector2, down: bool) -> void:
 			selection.position = terrain.map_to_local(cell)
 			selection.show()
 			status.text = "Tile %s" % cell
+			close.show()

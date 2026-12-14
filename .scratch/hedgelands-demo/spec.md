@@ -30,7 +30,7 @@ Start as an Aldren Waldläufer at a trading village just after sunrise. Explore 
 ### Play across devices and sessions
 
 13. As a phone player, I want to pan, zoom, and recenter without moving, so that looking around costs no turns.
-14. As a phone player, I want every action accessible by touch in either orientation, so that I can finish the demo without peripherals.
+14. As a phone player, I want every action accessible by touch in either landscape orientation, so that I can finish the demo without peripherals.
 15. As a player, I want free inspection and clear action costs, so that I can think before ending a turn.
 16. As a returning player, I want independent worlds, automatic saves, and manual saves, so that I can resume the right adventure.
 17. As a player changing devices, I want to export and import a world, so that I can carry my progress with me.
@@ -101,10 +101,10 @@ Start as an Aldren Waldläufer at a trading village just after sunrise. Explore 
 
 ## Testing Decisions
 
-- Primary check uses Playwright through the browser as a player. Start a known world, explore, gather, build, sleep, trade, follow a clue, finish the hunt, and reload. Assert visible outcomes and playable controls. Use the same journeys for desktop and touch in portrait and landscape.
+- Primary check uses Playwright through the browser as a player. Start a known world, explore, gather, build, sleep, trade, follow a clue, finish the hunt, and reload. Assert visible outcomes and playable controls. Use the same journeys for desktop and touch in both landscape orientations.
 - Use Vitest at the public game action and save/load boundary for repeatable scenarios involving generation, movement, turns, inventory, crafting, farming, settlement work, combat, and migration. Compare resulting worlds or player-visible outcomes. Avoid assertions on private helpers, draw calls, or component structure.
 - Exercise interruption after a partial batch, an encounter on the first step of a shortcut, full inventory, an unavailable home bed, and failed save or import. Compare resumed outcomes with uninterrupted play. Load an older world with a fixture adding a region.
-- Check layout at 360 × 800, 390 × 844, both rotations, and 1280 × 720. Verify actual iPhone Safari and Android Chrome in the itch.io embed before release, including text entry, audio, app switching, performance, and file transfer.
+- Check layout at 800 × 360, 844 × 390, and 1280 × 720. Verify actual iPhone Safari and Android Chrome in the itch.io embed before release, including text entry, audio, app switching, performance, and file transfer.
 - The repository starts with design documents and no executable test suite. The accepted roadmap journeys provide the initial examples. Add the first runnable checks alongside the first playable slice.
 
 ## Out of Scope

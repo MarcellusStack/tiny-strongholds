@@ -1,6 +1,6 @@
 # Tiny Strongholds · Playable milestones
 
-Each milestone builds on the last. Run its acceptance check with a desktop pointer and with touch in both phone orientations. Recheck earlier journeys as systems interact. The [tech stack](tech-stack.md#verification) defines the browser and device checks.
+Each milestone builds on the last. Run its acceptance check with a desktop pointer and with touch in both landscape orientations. Recheck earlier journeys as systems interact. The [tech stack](tech-stack.md#verification) defines the browser and device checks.
 
 | Milestone | Playable result | Acceptance check |
 | --- | --- | --- |

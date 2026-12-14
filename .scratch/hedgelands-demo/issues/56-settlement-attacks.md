@@ -11,5 +11,5 @@
 - [ ] Respect walls and gates and show building health and damage when inspected.
 - [ ] Resolve offscreen attacks and report overnight effects without interrupting safe sleep.
 - [ ] Compare equal elapsed turns at home, away and asleep, including an open entrance.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

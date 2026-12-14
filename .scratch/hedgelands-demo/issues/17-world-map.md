@@ -11,4 +11,4 @@
 - [ ] Show remembered terrain, discovered landmarks, settlements and custom markers under the same visibility rules as the main view.
 - [ ] Add, inspect and remove markers. Returning restores the previous camera and selection.
 - [ ] Test marker placement on touch and desktop, including hidden terrain and reopening the map.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.

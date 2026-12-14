@@ -11,5 +11,5 @@
 - [ ] Convert wood to planks, iron ore to ingots and flax to cloth. Show required inputs and output capacity.
 - [ ] Support repeated manual production through the crafting rules. Preserve ingredients when blocked.
 - [ ] Test all three conversions and collection from a full inventory.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

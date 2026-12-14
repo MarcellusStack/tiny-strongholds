@@ -3,13 +3,13 @@ extends GutTest
 
 func test_inspect_center_edge_and_corner() -> void:
 	var screen := SubViewport.new()
-	screen.size = Vector2i(360, 800)
+	screen.size = Vector2i(800, 360)
 	add_child_autofree(screen)
 	var scene: Node = load("res://src/main.tscn").instantiate()
 	screen.add_child(scene)
 	var status: Label = scene.find_child("Status")
 	await _wait_for_tiles(status)
-	var center := Vector2(180, 400)
+	var center := Vector2(400, 180)
 	_tap(screen, center)
 	assert_eq(status.text, "Tile (1, 1)")
 	_tap(screen, center + Vector2(56, 28))
@@ -37,7 +37,7 @@ func _tap(screen: SubViewport, point: Vector2) -> void:
 
 func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
 	var screen := SubViewport.new()
-	screen.size = Vector2i(360, 800)
+	screen.size = Vector2i(800, 360)
 	add_child_autofree(screen)
 	var scene: Node = load("res://src/main.tscn").instantiate()
 	screen.add_child(scene)
@@ -58,7 +58,7 @@ func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
 func _touch(screen: SubViewport, index: int, down: bool) -> void:
 	var event := InputEventScreenTouch.new()
 	event.index = index
-	event.position = Vector2(180 + index * 64, 400)
+	event.position = Vector2(400 + index * 64, 180)
 	event.pressed = down
 	screen.push_input(event, true)
 
@@ -80,12 +80,12 @@ func test_missing_art_can_be_retried_in_place() -> void:
 	assert_eq(status.text, "Tap a tile")
 
 
-func test_selection_survives_drag_and_rotation_after_reloading() -> void:
+func test_selection_survives_drag_and_resize_after_reloading() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene", "")
 	var screen := SubViewport.new()
 	add_child_autofree(screen)
-	for portrait: Vector2i in [Vector2i(360, 800), Vector2i(390, 844)]:
-		screen.size = portrait
+	for landscape: Vector2i in [Vector2i(800, 360), Vector2i(844, 390)]:
+		screen.size = landscape
 		var scene: Node = load(path).instantiate()
 		screen.add_child(scene)
 		var status: Label = scene.find_child("Status")
@@ -99,12 +99,30 @@ func test_selection_survives_drag_and_rotation_after_reloading() -> void:
 		screen.push_input(drag, true)
 		_send_button(screen, drag.position, false)
 		assert_eq(status.text, "Tile (1, 1)")
-		screen.size = Vector2i(portrait.y, portrait.x)
+		_send_button(screen, center + Vector2(112, 0), true)
+		screen.size = Vector2i(844, 390) if landscape.x == 800 else Vector2i(800, 360)
 		await get_tree().physics_frame
 		await get_tree().process_frame
+		_send_button(screen, center + Vector2(112, 0), false)
 		assert_eq(status.text, "Tile (1, 1)")
 		_tap(screen, Vector2(screen.size) / 2 + Vector2(0, 56))
 		assert_eq(status.text, "Tile (2, 2)")
+		await get_tree().process_frame
+		var close: Button = scene.find_child("Close")
+		assert_true(close.is_visible_in_tree())
+		assert_true(close.size.x >= 44 and close.size.y >= 44)
+		assert_true(screen.get_visible_rect().encloses(close.get_global_rect()))
+		# Put a selectable tile under Close so a leaked tap would reopen the panel.
+		var camera: Camera2D = scene.find_child("Camera2D")
+		var point := close.get_global_rect().get_center()
+		camera.position -= (point - Vector2(screen.size) / 2) / camera.zoom
+		camera.force_update_scroll()
+		_tap(screen, point)
+		assert_eq(status.text, "Tap a tile")
+		assert_false(scene.find_child("Selection").visible)
+		await get_tree().process_frame
+		_tap(screen, point)
+		assert_eq(status.text, "Tile (1, 1)")
 		scene.free()
 
 

@@ -11,4 +11,4 @@
 - [ ] Respect terrain shortcuts and resolved turn costs. Pause between turns on Stop, tap, click, Escape or app switching.
 - [ ] Stop on a threat, encounter or blocked route. Consume the cancel gesture and report why travel ended.
 - [ ] Test canceling mid-route, unreachable destinations and remaining stationary while backgrounded.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.

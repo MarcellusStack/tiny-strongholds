@@ -1,6 +1,6 @@
 # Tiny Strongholds · Tech stack
 
-The first release is a single-player browser game for desktop and phones. Players can complete the entire demo with touch in portrait or landscape. The [roadmap](roadmap.md) gives each milestone a playable acceptance check.
+The first release is a single-player browser game for desktop and phones. Players can complete the entire demo with touch in landscape only. The [roadmap](roadmap.md) gives each milestone a playable acceptance check.
 
 ## Technology choices
 
@@ -61,7 +61,7 @@ Save progress through multi-turn actions so reloading cannot duplicate output or
 
 ## Verification
 
-Use Vitest for seed reproducibility, turn costs, visibility, inventory limits, and migration fixtures. Use Playwright for mouse and touch journeys at 360 × 800, 800 × 360, 390 × 844, 844 × 390, and 1280 × 720 CSS pixels. Check that controls stay reachable, text fits, panels scroll, and map gestures spend zero turns.
+Use Vitest for seed reproducibility, turn costs, visibility, inventory limits, and migration fixtures. Use Playwright for mouse and touch journeys at 800 × 360, 844 × 390, and 1280 × 720 CSS pixels. Check that controls stay reachable, text fits, panels scroll, and map gestures spend zero turns.
 
 Before release, run the embedded build on an iPhone in Safari and an Android phone in Chrome. Test rotation during placement, the on-screen keyboard during naming, app switching during travel, save reload, file export and import, and audio after a user gesture.
 

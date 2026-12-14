@@ -29,30 +29,34 @@ antialiased = true
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="Center" type="CenterContainer" parent="HUD"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="Safe" type="MarginContainer" parent="HUD"]
 mouse_filter = 2
 
-[node name="Title" type="Label" parent="HUD/Center"]
-custom_minimum_size = Vector2(0, 310)
+[node name="Title" type="Label" parent="HUD/Safe"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 28
+size_flags_horizontal = 0
+size_flags_vertical = 0
+theme_override_font_sizes/font_size = 24
 text = "Tiny Strongholds"
-horizontal_alignment = 1
 
-[node name="Status" type="Label" parent="HUD/Center"]
-custom_minimum_size = Vector2(0, 260)
+[node name="Panel" type="BoxContainer" parent="HUD/Safe"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-horizontal_alignment = 1
-vertical_alignment = 2
+mouse_filter = 0
+theme_override_constants/separation = 12
 
-[node name="Retry" type="Button" parent="HUD/Center"]
+[node name="Status" type="Label" parent="HUD/Safe/Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+
+[node name="Retry" type="Button" parent="HUD/Safe/Panel"]
 visible = false
-custom_minimum_size = Vector2(144, 48)
+custom_minimum_size = Vector2(112, 48)
 layout_mode = 2
 text = "Retry"
+
+[node name="Close" type="Button" parent="HUD/Safe/Panel"]
+visible = false
+custom_minimum_size = Vector2(112, 48)
+layout_mode = 2
+text = "Close"

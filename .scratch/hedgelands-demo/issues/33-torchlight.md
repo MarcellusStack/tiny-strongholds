@@ -11,5 +11,5 @@
 - [ ] Show remaining duration. A torch supplies 30 lit turns and restores the seven-tile sight radius plus elevation.
 - [ ] Preserve unused duration when extinguished. Revert to unlit sight on expiry.
 - [ ] Test toggling, the final lit turn and a reload with partial duration.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

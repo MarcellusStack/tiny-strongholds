@@ -25,7 +25,7 @@ adb devices
 adb install -r dist/tiny-strongholds.apk
 ```
 
-Open Tiny Strongholds. Tap the center tile (1, 1), switch home and back, then rotate. Check that selection survives both changes. Tap the right corner (2, 0), then outside the map. The corner should stay selected. Repeat in the other orientation. Keep signing keys and export credentials local.
+Rotate the phone to landscape to play Tiny Strongholds. Tap the center tile (1, 1), switch home and back, then rotate 180°. Check that selection survives both changes. Tap the right corner (2, 0), then outside the map. The corner should stay selected. Tap Close and check that the highlight disappears. Select a tile again and press Android Back to dismiss it. Repeat in the opposite landscape orientation. Keep signing keys and export credentials local.
 
 ## Artwork
 
@@ -35,7 +35,7 @@ Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/`
 - `assets/Environment/Buildings/Village/env_buildings_village.png`
 - `assets/Environment/Terrain/Trees/env_trees_pines.png`
 
-Retry repeats the load in place. If the named file is absent from an APK, restore the file, reimport and rebuild. To exercise recovery offline in a test copy, temporarily set `terrain_path` to `"res://missing.png"` in `_ready()` before calling `_load_art()` and restore the original path on the Retry button’s `button_down` signal. Export, enable airplane mode and verify that Retry shows the patch and the first tap selects a tile in each orientation.
+Retry repeats the load in place. If the named file is absent from an APK, restore the file, reimport and rebuild. To exercise recovery offline in a test copy, temporarily set `terrain_path` to `"res://missing.png"` in `_ready()` before calling `_load_art()` and restore the original path on the Retry button’s `button_down` signal. Export, enable airplane mode and verify that Retry shows the patch and the first tap selects a tile in each landscape orientation.
 
 ## Browser prototype
 

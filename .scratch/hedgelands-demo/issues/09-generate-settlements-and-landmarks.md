@@ -11,4 +11,4 @@
 - [x] Guarantee viable routes between the village, both sites and the hunt area. Each site has nearby woods and reachable surface ore.
 - [x] Reserve distinct terrain advantages and distribute discoveries with a playtest target of 15–25 tiles between points of interest.
 - [x] Check reproducibility and reachability across a seed sample, including maps split by rivers.
-- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.

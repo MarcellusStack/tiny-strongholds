@@ -10,5 +10,5 @@
 
 - [x] Place the character on accessible ground near the village with a clear first move and center the view.
 - [x] Show a readable character marker and starting identity over terrain.
-- [x] Verify valid spawn and visible selection across different seeds and phone orientations.
-- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Verify valid spawn and visible selection across different seeds and landscape orientations.
+- [x] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.

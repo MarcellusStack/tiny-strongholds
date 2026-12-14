@@ -4,7 +4,7 @@
 
 A turn-based medieval stronghold RPG with roguelike-inspired exploration in a persistent procedural world. Scout a region, pick where to settle, and turn a small keep into a base for trade, farming, and monster hunts. The demo is open-ended. Defeating a boss changes the region and leaves you free to keep playing.
 
-The browser demo supports desktop and phone play from the first milestone. All actions work with touch in portrait and landscape. See [responsive layout and controls](tech-stack.md#responsive-layout-and-controls).
+The browser demo supports desktop and phone play from the first milestone. All actions work with touch in both landscape orientations. See [responsive layout and controls](tech-stack.md#responsive-layout-and-controls).
 
 ## Core loop
 

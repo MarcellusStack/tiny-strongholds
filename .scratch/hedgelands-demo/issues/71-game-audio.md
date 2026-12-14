@@ -11,5 +11,5 @@
 - [ ] Start audio from a user gesture and provide independent music and effects controls plus mute.
 - [ ] Respect volume settings during scene changes and app switching. Keep important events readable while muted.
 - [ ] Test enabling audio, muting, backgrounding and resuming without duplicate playback.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.
