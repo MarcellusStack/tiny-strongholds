@@ -15,4 +15,4 @@
 
 ## Comments
 
-2026-12-14 — GUT passed 12 assertions. The offline Pixel 9a emulator displayed the imported terrain and village in both orientations. A separate debug export requested missing.png once. Retry recovered in place and the first tap counted once in both orientations. Rotation preserved the count. Desktop used Forward Mobile. The emulator used Compatibility and logged SwiftShader shader errors. Physical Android testing remains open.
+2026-12-14 — GUT passed 16 assertions. The offline Pixel 9a emulator displayed the imported terrain and village in both orientations. A separate debug export requested missing.png once. Retry recovered in place and the first tap counted once in both orientations. Rotation preserved the count. Desktop used Forward Mobile. The emulator used Compatibility and logged SwiftShader shader errors. Physical Android testing remains open.

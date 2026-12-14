@@ -24,12 +24,12 @@ func _load_art() -> void:
 	# Let the loading screen draw even when both textures are cached.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var ground := _texture(terrain_path)
+	var ground := _load_texture_or_show_retry(terrain_path)
 	if ground == null:
 		return
 	status.text = "Loading village  1/2"
 	await get_tree().process_frame
-	keep.texture = _texture(VILLAGE)
+	keep.texture = _load_texture_or_show_retry(VILLAGE)
 	if keep.texture == null:
 		return
 
@@ -46,7 +46,7 @@ func _load_art() -> void:
 	show()
 
 
-func _texture(path: String) -> Texture2D:
+func _load_texture_or_show_retry(path: String) -> Texture2D:
 	var texture: Texture2D
 	if ResourceLoader.exists(path, "Texture2D"):
 		texture = ResourceLoader.load(path, "Texture2D") as Texture2D

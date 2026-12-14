@@ -13,7 +13,7 @@ func test_missing_art_can_be_retried_in_place() -> void:
 	assert_string_contains(status.text, "missing.png")
 	target.set("terrain_path", terrain)
 	target.pressed.emit()
-	await wait_until(func() -> bool: return target.text == "Tap the keep", 2)
+	await _wait_for_keep(target)
 	assert_false(status.visible)
 
 
@@ -30,9 +30,7 @@ func test_one_response_per_tap_even_after_reloading() -> void:
 		var scene: Node = load(path).instantiate()
 		screen.add_child(scene)
 		var target: Button = scene.find_child("Target")
-		await wait_until(func() -> bool: return target.text == "Tap the keep", 2)
-		await get_tree().process_frame
-		assert_eq(target.text, "Tap the keep")
+		await _wait_for_keep(target)
 		var center := Vector2(screen.size) / 2
 		_send_button(screen, center, true)
 		var drag := InputEventMouseMotion.new()
@@ -50,6 +48,13 @@ func test_one_response_per_tap_even_after_reloading() -> void:
 			_send_button(screen, center, false)
 			assert_eq(target.text, "Taps  %d" % count)
 		scene.free()
+
+
+func _wait_for_keep(target: Button) -> void:
+	await wait_until(func() -> bool: return target.text == "Tap the keep", 2)
+	await get_tree().process_frame
+	assert_true(target.is_visible_in_tree())
+	assert_eq(target.text, "Tap the keep")
 
 
 func _send_button(screen: SubViewport, position: Vector2, down: bool) -> void:
