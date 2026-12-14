@@ -59,6 +59,21 @@ async function dragAcrossMap(page, hasTouch, start, end, y, endY = y) {
   }
 }
 
+test.each(devices)('walk once per destination and recenter at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch)
+  const details = page.locator('.inspection output')
+  const step = await canvasPosition(canvas, 512, 304)
+  for (let tap = 0; tap < 3; tap++) await activate(canvas, step)
+  expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*Waldläufer/s)
+  await activate(canvas, await canvasPosition(canvas, 128, 240))
+  expect(await details.innerText()).not.toContain('Waldläufer')
+  await activate(page.getByRole('button', { name: 'Recenter' }))
+  await activate(canvas)
+  expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*Waldläufer/s)
+  await activate(canvas, await canvasPosition(canvas, 384, 112))
+  expect(await details.innerText()).toMatch(/^Tile \(129, 127\).*Waldläufer/s)
+})
+
 test.each(devices)('restart and share a seeded map at %i × %i', async (width, height, hasTouch) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch)
   const seed = page.getByLabel('Seed', { exact: true })
@@ -74,7 +89,7 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
     expect(await details.innerText()).toContain('Passable\nAldren (Human) Waldläufer')
     expect((await canvas.screenshot()).equals(initial)).toBe(false)
     await activate(canvas, await canvasPosition(canvas, 512, 304))
-    expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*\n.*\nPassable$/)
+    expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*\n.*\nPassable\nAldren/)
     await activate(canvas, await canvasPosition(canvas, 384, 202))
     expect(await details.innerText()).toContain('Aldren (Human) Waldläufer')
     await activate(canvas, await villagePosition(canvas))

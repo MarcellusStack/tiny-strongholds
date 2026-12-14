@@ -1,5 +1,35 @@
 import { expect, test } from 'vitest'
-import { generateWorld } from '../src/world'
+import { generateWorld, move } from '../src/world'
+
+test('walk across a bridge but never onto or diagonally past a blocker', () => {
+  const player = { col: 0, row: 0, identity: 'Aldren' }
+  const bridge = { terrain: 'Bridge', passable: true }
+  const grass = { terrain: 'Grass', passable: true }
+  for (const obstacle of [
+    { terrain: 'Water', passable: false }, { terrain: 'Mountains', passable: false },
+    { ...grass, landmark: 'Trading village' },
+  ]) {
+    const world = [[grass, obstacle], [bridge, grass]]
+    expect(move(world, player, 1, 0)).toEqual(player)
+    expect(move(world, player, 1, 1)).toEqual(player)
+    const across = move(world, player, 0, 1)
+    expect(across).toMatchObject({ col: 0, row: 1 })
+    expect(move(world, across, 1, 1)).toMatchObject({ col: 1, row: 1 })
+    expect(move([[grass, bridge], [obstacle, grass]], player, 1, 1)).toEqual(player)
+  }
+})
+
+test('walk to each of the eight neighbors, staying inside the map', () => {
+  const world = Array.from({ length: 3 }, () => Array(3).fill({ passable: true }))
+  const player = { col: 1, row: 1, identity: 'Aldren' }
+  for (const [col, row] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]]) {
+    expect(move(world, player, col, row)).toEqual({ col, row, identity: 'Aldren' })
+  }
+  const corner = move(world, player, 0, 0)
+  for (const [col, row] of [[-1, 0], [0, -1], [2, 1], [0, 0]]) {
+    expect(move(world, corner, col, row)).toEqual(corner)
+  }
+})
 
 function walk(world, radius, col = 128, row = 128) {
   const pending = [[col, row]]

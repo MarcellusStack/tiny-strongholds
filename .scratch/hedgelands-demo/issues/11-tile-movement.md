@@ -4,11 +4,11 @@
 
 **Blocked by:** 10 Introduce the player
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 1 · Hedgelands demo
 
-- [ ] Highlight legal destinations and prevent movement through water, mountains, solid obstacles and blocked diagonal corners.
-- [ ] Rejected inputs leave position intact. Each accepted gesture commits one move.
-- [ ] Test all directions, corners, map edges and rapid repeated taps.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Highlight legal destinations and prevent movement through water, mountains, solid obstacles and blocked diagonal corners.
+- [x] Rejected inputs leave position intact. Each accepted gesture commits one move.
+- [x] Test all directions, corners, map edges and rapid repeated taps.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.

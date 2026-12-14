@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { type generateWorld, home, size, startingPlayer as player } from '../world'
+import { canStand, type generateWorld, home, move, size, startingPlayer } from '../world'
 import knight from '../assets/Characters/Knight/chr_knight_idle.png'
 
 import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
@@ -76,16 +76,34 @@ export class KeepScene extends Phaser.Scene {
 
     const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
     const camera = this.cameras.main
+    let player = startingPlayer
     const spawn = position(player.col, player.row)
-    const startScroll = { x: spawn.x - centerX, y: spawn.y - centerY }
-    camera.setScroll(startScroll.x, startScroll.y)
+    camera.setScroll(spawn.x - centerX, spawn.y - centerY)
     const playerDepth = 2 * sceneryDepth + 2
     this.textures.get('knight').add('idle', 0, 0, 0, 80, 80)
     const knightSprite = this.add.image(spawn.x, spawn.y, 'knight', 'idle').setOrigin(0.5, 0.75).setDepth(playerDepth)
-    const name = this.add.text(spawn.x, spawn.y - 88, player.identity, {
+    const name = this.add.text(0, 0, player.identity, {
       fontFamily: 'Georgia', fontStyle: 'bold', color: '#ffda85', backgroundColor: '#22232a',
       padding: { x: 8, y: 4 },
     }).setOrigin(0.5, 1).setDepth(playerDepth)
+    const destinations = Array.from({ length: 8 }, () =>
+      this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
+        .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1))
+    const showPlayer = () => {
+      const point = position(player.col, player.row)
+      knightSprite.setPosition(point.x, point.y)
+      name.setPosition(point.x, point.y - 3 * halfHeight - 2)
+      let index = 0
+      for (let row = player.row - 1; row <= player.row + 1; row++) {
+        for (let col = player.col - 1; col <= player.col + 1; col++) {
+          if (move(this.world, player, col, row) === player) continue
+          const { x, y } = position(col, row)
+          destinations[index++].setPosition(x, y).setVisible(true)
+        }
+      }
+      for (const tile of destinations.slice(index)) tile.setVisible(false)
+    }
+    showPlayer()
     const tradingVillage = this.add.image(centerX, centerY + 22, 'village')
       .setOrigin(0.5, 0.8).setScale(0.9).setDepth(sceneryDepth + centerY)
     const makeTile = () => ({
@@ -189,14 +207,12 @@ export class KeepScene extends Phaser.Scene {
     }
     const recenter = () => {
       cancel()
-      setView(camera.zoom, startScroll)
+      setView(camera.zoom, { x: knightSprite.x - centerX, y: knightSprite.y - centerY })
     }
     this.game.events.on('mapZoom', zoom)
     this.game.events.on('mapCenter', recenter)
-    const playerBounds = knightSprite.getBounds()
     const targetAt = (pointer: Phaser.Input.Pointer) => {
-      const { worldX, worldY } = pointer
-      if (playerBounds.contains(worldX, worldY) || (name.visible && name.getBounds().contains(worldX, worldY))) return player
+      if (name.visible && name.getBounds().contains(pointer.worldX, pointer.worldY)) return player
       return tileAt(pointer, markers)
     }
     this.input.on('pointerupoutside', cancel)
@@ -234,9 +250,15 @@ export class KeepScene extends Phaser.Scene {
       if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
       if (tile?.col !== start.col || tile.row !== start.row) return
       const { col, row } = tile
+      const next = move(this.world, player, col, row)
+      if (next !== player) {
+        player = next
+        showPlayer()
+      }
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y).setVisible(true)
-      const { terrain, elevation, passable, landmark } = this.world[row][col]
+      const { terrain, elevation, landmark } = this.world[row][col]
+      const passable = canStand(this.world[row][col])
       label.value = `Tile (${col}, ${row})\n${terrain} · Elevation ${elevation}\n${passable ? 'Passable' : 'Impassable'}`
       if (col === player.col && row === player.row) label.value += '\n' + player.identity
       if (landmark === 'Riverside') label.value += '\nRiverside · Fertile soil'

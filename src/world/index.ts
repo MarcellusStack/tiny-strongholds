@@ -3,6 +3,18 @@ export const home = size / 2
 // The village's two-tile clearing leaves another open step beyond the player.
 export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
 
+export function canStand(tile: Tile | undefined) {
+  return tile?.passable && tile.landmark !== 'Trading village'
+}
+
+export function move(world: Tile[][], player: typeof startingPlayer, col: number, row: number) {
+  if (Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) !== 1) return player
+  if (!canStand(world[row]?.[col])) return player
+  if (col !== player.col && row !== player.row &&
+    (!canStand(world[player.row][col]) || !canStand(world[row][player.col]))) return player
+  return { ...player, col, row }
+}
+
 // Interpolate between seeded samples so neighboring tiles share contours.
 function field(random: () => number) {
   const step = 4
