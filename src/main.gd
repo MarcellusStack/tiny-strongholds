@@ -1,6 +1,7 @@
 extends Node2D
 
 const DRAG_THRESHOLD := 10.0
+const DOUBLE_TAP_RADIUS := 24.0
 const MIN_ZOOM := 0.4375
 const MAX_ZOOM := 1.75
 const MOUSE := -1
@@ -18,9 +19,12 @@ const PINES := "res://assets/Environment/Terrain/Trees/env_trees_pines.png"
 @onready var scenery: TileMapLayer = $Scenery
 @onready var selection: Line2D = $Selection
 @onready var camera: Camera2D = $Camera2D
-@onready var navigation: HBoxContainer = $HUD/Safe/Navigation
+@onready var tap_delay: Timer = $TapDelay
 
 var press_position: Vector2
+var pending_tap: Vector2
+var pending_cell: Vector2i
+var second_tap := false
 var tapping := false
 var touches: Dictionary[int, Vector2] = {}
 var map_bounds: Rect2
@@ -31,9 +35,7 @@ var orientation: DisplayServer.ScreenOrientation
 func _ready() -> void:
 	retry.pressed.connect(_load_art)
 	close.pressed.connect(_dismiss)
-	navigation.get_node("ZoomIn").pressed.connect(_zoom.bind(2.0))
-	navigation.get_node("ZoomOut").pressed.connect(_zoom.bind(0.5))
-	navigation.get_node("Recenter").pressed.connect(_recenter)
+	tap_delay.timeout.connect(_select_tile)
 	get_viewport().size_changed.connect(_layout)
 	set_process(OS.has_feature("android"))
 	_layout()
@@ -114,9 +116,9 @@ func _load_art() -> void:
 		map_bounds = map_bounds.expand(terrain.map_to_local(cell))
 	map_bounds.position -= tile_size / 2
 	map_bounds.size += tile_size
+	camera.make_current()
 	camera.zoom = Vector2.ONE * MIN_ZOOM
 	_recenter()
-	navigation.show()
 	var half := ground.get_size() / 2
 	selection.points = [Vector2(0, -half.y), Vector2(half.x, 0),
 			Vector2(0, half.y), Vector2(-half.x, 0)]
@@ -130,22 +132,21 @@ func _recenter() -> void:
 	_move_camera(terrain.map_to_local(Vector2i.ONE))
 
 
-func _zoom(factor: float) -> void:
-	_cancel_gesture()
-	var center := get_viewport_rect().get_center()
-	_zoom_at(factor, center, center)
-
-
 func _zoom_at(factor: float, previous: Vector2, point: Vector2) -> void:
 	var anchor := terrain.make_canvas_position_local(previous)
-	camera.zoom = Vector2.ONE * clampf(camera.zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
-	_move_camera(anchor - (point - get_viewport_rect().get_center()) / camera.zoom)
+	var zoom := Vector2.ONE * clampf(camera.zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
+	_move_camera(anchor - (point - get_viewport_rect().get_center()) / zoom, zoom)
 
 
-func _move_camera(point: Vector2) -> void:
+func _move_camera(point: Vector2, zoom: Vector2 = camera.zoom) -> void:
 	var center := map_bounds.get_center()
-	var travel := (map_bounds.size - get_viewport_rect().size / camera.zoom).max(Vector2.ZERO) / 2
-	camera.position = point.clamp(center - travel, center + travel)
+	var travel := (map_bounds.size - get_viewport_rect().size / zoom).max(Vector2.ZERO) / 2
+	var target := point.clamp(center - travel, center + travel)
+	if camera.zoom == zoom and camera.position == target:
+		return
+	if camera.zoom != zoom:
+		camera.zoom = zoom
+	camera.position = target
 	camera.force_update_scroll()
 
 
@@ -180,6 +181,7 @@ func _load_texture_or_show_retry(path: String) -> Texture2D:
 
 func _cancel_gesture() -> void:
 	tapping = false
+	tap_delay.stop()
 	# Held fingers still count until release, even across a rotation.
 	for index in touches:
 		touches[index] = Vector2.INF
@@ -239,8 +241,10 @@ func _drag(index: int, point: Vector2) -> void:
 	if touches.size() == 1:
 		_move_camera(camera.position + (previous - point) / camera.zoom)
 	elif touches.size() == 2:
-		var fingers := touches.keys()
-		var other := touches[fingers[1] if fingers[0] == index else fingers[0]]
+		var other := Vector2.INF
+		for finger in touches:
+			if finger != index:
+				other = touches[finger]
 		var span := previous.distance_to(other)
 		if other.is_finite() and span > 0:
 			_zoom_at(point.distance_to(other) / span, (previous + other) / 2, (point + other) / 2)
@@ -251,13 +255,24 @@ func _pointer(index: int, point: Vector2, down: bool) -> void:
 		touches[index] = point
 		press_position = point
 		tapping = touches.size() == 1
+		second_tap = (tapping and not tap_delay.is_stopped()
+				and point.distance_to(pending_tap) <= DOUBLE_TAP_RADIUS)
+		tap_delay.stop()
 	elif tapping and touches.is_empty():
 		tapping = false
 		if point.distance_to(press_position) >= DRAG_THRESHOLD:
 			return
-		var cell := terrain.local_to_map(terrain.make_canvas_position_local(point))
-		if terrain.get_cell_tile_data(cell) != null:
-			selection.position = terrain.map_to_local(cell)
-			selection.show()
-			status.text = "Tile %s" % cell
-			close.show()
+		if second_tap:
+			_recenter()
+		else:
+			pending_tap = point
+			pending_cell = terrain.local_to_map(terrain.make_canvas_position_local(point))
+			tap_delay.start()
+
+
+func _select_tile() -> void:
+	if terrain.get_cell_tile_data(pending_cell) != null:
+		selection.position = terrain.map_to_local(pending_cell)
+		selection.show()
+		status.text = "Tile %s" % pending_cell
+		close.show()

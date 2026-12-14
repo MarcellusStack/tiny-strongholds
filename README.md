@@ -29,6 +29,8 @@ adb install -r dist/tiny-strongholds.apk
 
 Rotate the phone to landscape to play Tiny Strongholds. Tap the center tile (1, 1), switch home and back, then rotate 180°. Check that selection survives both changes. Tap the right corner (2, 0), then outside the map. The corner should stay selected. Tap Close and check that the highlight disappears. Select a tile again and press Android Back to dismiss it. Repeat in the opposite landscape orientation. Keep signing keys and export credentials local.
 
+Pinch to zoom in until the map extends beyond the screen. Drag to pan, then quickly double-tap the map to return to the village. Zoom and selection should stay unchanged.
+
 ### Project references
 
 - [Game blueprint](docs/blueprint.md)

@@ -54,7 +54,7 @@ Apply day/night tint to the world and keep the HUD on its own canvas. Torchlight
 - Size the game to its Godot viewport. Recalculate camera bounds, input coordinates, and safe areas on resize, rotation, or keyboard changes. Preserve the selected tile, camera position, and open panel.
 - On wide screens, place details beside the map. On narrow screens, use a compact status row and a collapsible bottom panel for tile actions. Let dense screens such as inventory and trade use the full viewport with scrolling and a reachable Close action.
 - Keep health, hunger, time, and travel cancellation clear of cutouts and gesture areas. Start with 44 × 44 logical unit touch targets for controls. Keep text readable independently of map zoom. Pair grayscale cues with shapes, labels, or icons.
-- Tap a highlighted destination to move. Drag to pan and pinch to zoom. Provide zoom buttons and a recenter control. Resolve taps on release and suppress the tap after a drag, pinch, or canceled gesture.
+- Tap a highlighted destination to move. Drag to pan, pinch to zoom and double-tap the map to recenter at the current zoom. Allow a short interval after release to distinguish single taps from double-taps. Suppress selection after dragging, pinching, recentering or canceling a gesture.
 - Make every action available by touch. Only the top panel receives input. Android Back closes the topmost panel first. Closing a panel or stopping travel consumes that gesture so it cannot also move the character.
 - On app switching or a Godot application pause notification, pause automatic input and cancel unfinished gestures. Resume at a completed turn boundary. Time spent outside the game costs zero turns.
 

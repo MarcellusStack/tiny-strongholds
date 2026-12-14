@@ -7,6 +7,10 @@ script = ExtResource("1")
 
 [node name="Camera2D" type="Camera2D" parent="."]
 
+[node name="TapDelay" type="Timer" parent="."]
+wait_time = 0.25
+one_shot = true
+
 [node name="Terrain" type="TileMapLayer" parent="."]
 collision_enabled = false
 navigation_enabled = false
@@ -38,32 +42,6 @@ size_flags_vertical = 0
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 24
 text = "Tiny Strongholds"
-
-[node name="Navigation" type="HBoxContainer" parent="HUD/Safe"]
-visible = false
-layout_mode = 2
-size_flags_horizontal = 8
-size_flags_vertical = 0
-theme_override_constants/separation = 8
-
-[node name="ZoomOut" type="Button" parent="HUD/Safe/Navigation"]
-custom_minimum_size = Vector2(48, 48)
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "−"
-accessibility_name = "Zoom out"
-
-[node name="ZoomIn" type="Button" parent="HUD/Safe/Navigation"]
-custom_minimum_size = Vector2(48, 48)
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "+"
-accessibility_name = "Zoom in"
-
-[node name="Recenter" type="Button" parent="HUD/Safe/Navigation"]
-custom_minimum_size = Vector2(104, 48)
-layout_mode = 2
-text = "Recenter"
 
 [node name="Panel" type="BoxContainer" parent="HUD/Safe"]
 layout_mode = 2
