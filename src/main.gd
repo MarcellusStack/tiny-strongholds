@@ -1,6 +1,9 @@
 extends Node2D
 
 const DRAG_THRESHOLD := 10.0
+const MIN_ZOOM := 0.4375
+const MAX_ZOOM := 1.75
+const MOUSE := -1
 const VILLAGE := "res://assets/Environment/Buildings/Village/env_buildings_village.png"
 const PINES := "res://assets/Environment/Terrain/Trees/env_trees_pines.png"
 
@@ -14,10 +17,13 @@ const PINES := "res://assets/Environment/Terrain/Trees/env_trees_pines.png"
 @onready var grid: Node2D = $Grid
 @onready var scenery: TileMapLayer = $Scenery
 @onready var selection: Line2D = $Selection
+@onready var camera: Camera2D = $Camera2D
+@onready var navigation: HBoxContainer = $HUD/Safe/Navigation
 
 var press_position: Vector2
 var tapping := false
-var touches: Dictionary[int, bool] = {}
+var touches: Dictionary[int, Vector2] = {}
+var map_bounds: Rect2
 var display_safe_area: Rect2i
 var orientation: DisplayServer.ScreenOrientation
 
@@ -25,6 +31,9 @@ var orientation: DisplayServer.ScreenOrientation
 func _ready() -> void:
 	retry.pressed.connect(_load_art)
 	close.pressed.connect(_dismiss)
+	navigation.get_node("ZoomIn").pressed.connect(_zoom.bind(2.0))
+	navigation.get_node("ZoomOut").pressed.connect(_zoom.bind(0.5))
+	navigation.get_node("Recenter").pressed.connect(_recenter)
 	get_viewport().size_changed.connect(_layout)
 	set_process(OS.has_feature("android"))
 	_layout()
@@ -39,7 +48,9 @@ func _process(_delta: float) -> void:
 
 
 func _layout() -> void:
-	_cancel_tap()
+	_cancel_gesture()
+	if map_bounds.has_area():
+		_move_camera(camera.position)
 	var bounds := get_viewport_rect()
 	if OS.has_feature("android"):
 		orientation = DisplayServer.screen_get_orientation()
@@ -55,7 +66,7 @@ func _layout() -> void:
 
 
 func _dismiss() -> void:
-	_cancel_tap()
+	_cancel_gesture()
 	selection.hide()
 	close.hide()
 	status.text = "Tap a tile"
@@ -97,13 +108,45 @@ func _load_art() -> void:
 	for cell: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(2, 1)]:
 		scenery.set_cell(cell, woods, Vector2i.ZERO)
 
-	$Camera2D.position = terrain.map_to_local(Vector2i(1, 1))
+	var tile_size := Vector2(tiles.tile_size)
+	map_bounds = Rect2(terrain.map_to_local(Vector2i.ONE), Vector2.ZERO)
+	for cell in terrain.get_used_cells():
+		map_bounds = map_bounds.expand(terrain.map_to_local(cell))
+	map_bounds.position -= tile_size / 2
+	map_bounds.size += tile_size
+	camera.zoom = Vector2.ONE * MIN_ZOOM
+	_recenter()
+	navigation.show()
 	var half := ground.get_size() / 2
 	selection.points = [Vector2(0, -half.y), Vector2(half.x, 0),
 			Vector2(0, half.y), Vector2(-half.x, 0)]
 	grid.draw.connect(_draw_grid)
 	grid.queue_redraw()
 	status.text = "Tap a tile"
+
+
+func _recenter() -> void:
+	_cancel_gesture()
+	_move_camera(terrain.map_to_local(Vector2i.ONE))
+
+
+func _zoom(factor: float) -> void:
+	_cancel_gesture()
+	var center := get_viewport_rect().get_center()
+	_zoom_at(factor, center, center)
+
+
+func _zoom_at(factor: float, previous: Vector2, point: Vector2) -> void:
+	var anchor := terrain.make_canvas_position_local(previous)
+	camera.zoom = Vector2.ONE * clampf(camera.zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
+	_move_camera(anchor - (point - get_viewport_rect().get_center()) / camera.zoom)
+
+
+func _move_camera(point: Vector2) -> void:
+	var center := map_bounds.get_center()
+	var travel := (map_bounds.size - get_viewport_rect().size / camera.zoom).max(Vector2.ZERO) / 2
+	camera.position = point.clamp(center - travel, center + travel)
+	camera.force_update_scroll()
 
 
 func _draw_grid() -> void:
@@ -135,8 +178,9 @@ func _load_texture_or_show_retry(path: String) -> Texture2D:
 	return texture
 
 
-func _cancel_tap() -> void:
+func _cancel_gesture() -> void:
 	tapping = false
+	touches.clear()
 
 
 func _notification(what: int) -> void:
@@ -146,41 +190,63 @@ func _notification(what: int) -> void:
 		else:
 			get_tree().quit()
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		touches.clear()
-		_cancel_tap()
+		_cancel_gesture()
 
 
 func _input(event: InputEvent) -> void:
-	# Count fingers before the HUD consumes touches over its controls.
+	# Only presses that pass through the HUD get a map position.
 	if event is InputEventScreenTouch:
-		if event.pressed and not event.canceled:
-			touches[event.index] = true
+		if event.canceled:
+			_cancel_gesture()
+		elif event.pressed:
+			touches[event.index] = Vector2.INF
+			tapping = false
 		else:
 			touches.erase(event.index)
-		if event.index != 0 or event.canceled or touches.size() > 1:
-			_cancel_tap()
+	elif event is InputEventScreenDrag:
+		_drag(event.index, event.position)
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_drag(MOUSE, event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.device != InputEvent.DEVICE_ID_EMULATION:
+			touches.erase(MOUSE)
+			if event.canceled or event.pressed:
+				tapping = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if terrain.tile_set == null:
 		return
-	if event is InputEventScreenTouch:
-		if event.index == 0 and not event.canceled and touches.size() <= 1:
-			_pointer(event.position, event.pressed)
+	if event is InputEventScreenTouch and not event.canceled:
+		_pointer(event.index, event.position, event.pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if touches.is_empty() and event.device != InputEvent.DEVICE_ID_EMULATION and not event.canceled:
-			_pointer(event.position, event.pressed)
-		elif event.canceled:
-			_cancel_tap()
-	elif event is InputEventScreenDrag or event is InputEventMouseMotion:
-		if press_position.distance_to(event.position) >= DRAG_THRESHOLD:
-			_cancel_tap()
+			_pointer(MOUSE, event.position, event.pressed)
 
 
-func _pointer(point: Vector2, down: bool) -> void:
+func _drag(index: int, point: Vector2) -> void:
+	var previous: Vector2 = touches.get(index, Vector2.INF)
+	if not previous.is_finite():
+		return
+	if tapping and point.distance_to(press_position) < DRAG_THRESHOLD:
+		return
+	tapping = false
+	touches[index] = point
+	if touches.size() == 1:
+		_move_camera(camera.position + (previous - point) / camera.zoom)
+	elif touches.size() == 2:
+		var fingers := touches.keys()
+		var other := touches[fingers[1] if fingers[0] == index else fingers[0]]
+		var span := previous.distance_to(other)
+		if other.is_finite() and span > 0:
+			_zoom_at(point.distance_to(other) / span, (previous + other) / 2, (point + other) / 2)
+
+
+func _pointer(index: int, point: Vector2, down: bool) -> void:
 	if down:
+		touches[index] = point
 		press_position = point
-		tapping = true
+		tapping = touches.size() == 1
 	elif tapping:
 		tapping = false
 		if point.distance_to(press_position) >= DRAG_THRESHOLD:

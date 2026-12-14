@@ -1,6 +1,93 @@
 extends GutTest
 
 
+func test_zoom_buttons_keep_hud_fixed_and_select_the_zoomed_tile() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(800, 360)
+	add_child_autofree(screen)
+	var scene: Node = load("res://src/main.tscn").instantiate()
+	screen.add_child(scene)
+	var status: Label = scene.find_child("Status")
+	await _wait_for_tiles(status)
+	var zoom_in: Button = scene.find_child("ZoomIn")
+	var zoom_out: Button = scene.find_child("ZoomOut")
+	var hud := status.get_global_rect()
+	_tap(screen, zoom_in.get_global_rect().get_center())
+	await get_tree().process_frame
+	assert_eq(status.get_global_rect(), hud)
+	_tap(screen, Vector2(512, 236))
+	assert_eq(status.text, "Tile (2, 1)")
+	_tap(screen, zoom_out.get_global_rect().get_center())
+	_tap(screen, Vector2(512, 180))
+	assert_eq(status.text, "Tile (2, 0)")
+
+
+func test_pan_stops_at_map_edges_and_recenter_after_rotation_keeps_zoom() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(800, 360)
+	add_child_autofree(screen)
+	var scene: Node = load("res://src/main.tscn").instantiate()
+	screen.add_child(scene)
+	var status: Label = scene.find_child("Status")
+	await _wait_for_tiles(status)
+	var zoom_in: Button = scene.find_child("ZoomIn")
+	for step in 2:
+		_tap(screen, zoom_in.get_global_rect().get_center())
+	var terrain: TileMapLayer = scene.find_child("Terrain")
+	var village := terrain.map_to_local(Vector2i.ONE)
+	_touch(screen, 0, true)
+	_drag(screen, 0, Vector2(740, 350))
+	_touch(screen, 0, false, Vector2(740, 350))
+	assert_eq(status.text, "Tap a tile")
+	var corner := terrain.make_canvas_position_local(Vector2.ZERO)
+	assert_almost_eq(corner, village - Vector2(384, 192), Vector2.ONE * 0.01)
+	screen.size = Vector2i(844, 390)
+	await get_tree().process_frame
+	var recenter: Button = scene.find_child("Recenter")
+	_tap(screen, recenter.get_global_rect().get_center())
+	assert_true(terrain.make_canvas_position_local(Vector2(422, 195)).is_equal_approx(village))
+	_tap(screen, Vector2(646, 307))
+	assert_eq(status.text, "Tile (2, 1)")
+
+
+func test_pinch_tracks_midpoint_and_canceled_touch_cannot_select() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(800, 360)
+	add_child_autofree(screen)
+	var scene: Node = load("res://src/main.tscn").instantiate()
+	screen.add_child(scene)
+	var status: Label = scene.find_child("Status")
+	await _wait_for_tiles(status)
+	var zoom_in: Button = scene.find_child("ZoomIn")
+	_tap(screen, zoom_in.get_global_rect().get_center())
+	var terrain: TileMapLayer = scene.find_child("Terrain")
+	var anchor := terrain.make_canvas_position_local(Vector2(460, 180))
+	_touch(screen, 0, true, Vector2(420, 180))
+	_touch(screen, 1, true, Vector2(500, 180))
+	_drag(screen, 1, Vector2(580, 180))
+	assert_true(terrain.make_canvas_position_local(Vector2(500, 180)).is_equal_approx(anchor))
+	_touch(screen, 1, false, Vector2(580, 180))
+	_touch(screen, 0, false, Vector2(420, 180))
+	assert_eq(status.text, "Tap a tile")
+	_touch(screen, 0, true)
+	var cancel := InputEventScreenTouch.new()
+	cancel.canceled = true
+	cancel.position = Vector2(400, 180)
+	screen.push_input(cancel, true)
+	_touch(screen, 0, false)
+	assert_eq(status.text, "Tap a tile")
+	_touch(screen, 0, true)
+	_touch(screen, 0, false)
+	assert_eq(status.text, "Tile (1, 1)")
+
+
+func _drag(screen: SubViewport, index: int, point: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = point
+	screen.push_input(event, true)
+
+
 func test_inspect_center_edge_and_corner() -> void:
 	var screen := SubViewport.new()
 	screen.size = Vector2i(800, 360)
