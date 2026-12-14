@@ -31,7 +31,7 @@ The opening world uses seed `Aldren`. Tap the seed, enter up to 12 characters an
 
 Tap the village at (128, 128), switch home and back, then rotate 180°. Check that selection survives both changes. Tap Close to clear it. Select a tile again and press Android Back to dismiss it. Pinch to zoom and drag to pan. Double-tap to return to the village at the same zoom without changing selection.
 
-Repeat in the other landscape orientation. Compare the nearby pines after restarting the same seed and after choosing Random. Keep signing keys and export credentials local.
+Repeat in the other landscape orientation. Compare terrain boundaries after restarting the same seed and after choosing Random. Tap low slopes (walkable foothills, elevation 1) and pointed peaks (impassable mountains, elevation 2). Flat land is elevation 0. Dark ground is rough, tufts mark brush and pines mark woodland. Keep signing keys and export credentials local.
 
 ### Project references
 
@@ -48,10 +48,13 @@ This workstation uses a local, Git-ignored `.codex/config.toml` with a pinned `g
 
 ## Artwork
 
-Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/` at the project root. Keep the licensed files outside Git. Godot imports these three textures for the opening scene and the Android preset includes them explicitly.
+Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/` at the project root. Keep the licensed files outside Git. The Android preset includes these textures explicitly.
 
 - `assets/Environment/Terrain/Main/env_terrain_main.png`
 - `assets/Environment/Buildings/Village/env_buildings_village.png`
 - `assets/Environment/Terrain/Trees/env_trees_pines.png`
+- `assets/Environment/Terrain/Grass/env_grass_a.png`
+- `assets/Environment/Terrain/Hills/env_hills_a.png`
+- `assets/Environment/Terrain/Mountains/env_mountains_a.png`
 
 Retry repeats the load in place. If the named file is absent from an APK, restore the file, reimport and rebuild. To exercise recovery offline in a test copy, temporarily set `terrain_path` to `"res://missing.png"` in `_ready()` before calling `_load_art()` and restore the original path on the Retry button’s `button_down` signal. Export, enable airplane mode and verify that Retry shows the map and the first tap selects a tile in each landscape orientation.

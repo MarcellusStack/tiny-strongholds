@@ -37,10 +37,10 @@ func test_pinch_keeps_hud_fixed_and_selects_the_zoomed_tile() -> void:
 	await get_tree().process_frame
 	assert_eq(status.get_global_rect(), hud)
 	await _tap(screen, Vector2(512, 236))
-	assert_eq(status.text, "Tile (129, 128)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 128)")
 	_pinch(screen, 128, 64)
 	await _tap(screen, Vector2(512, 180))
-	assert_eq(status.text, "Tile (129, 127)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 127)")
 
 
 func test_pan_stops_at_map_edges_and_recenter_after_rotation_keeps_zoom() -> void:
@@ -56,9 +56,9 @@ func test_pan_stops_at_map_edges_and_recenter_after_rotation_keeps_zoom() -> voi
 	assert_eq(status.text, "Tap a tile")
 	await get_tree().process_frame
 	await _tap(screen, Vector2(400, 180))
-	assert_eq(status.text, "Tile (0, 0)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (0, 0)")
 	await _tap(screen, Vector2(400, 40))
-	assert_eq(status.text, "Tile (0, 0)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (0, 0)")
 	screen.size = Vector2i(844, 390)
 	await get_tree().process_frame
 	for point: Vector2 in [Vector2(500, 220), Vector2(508, 222)]:
@@ -66,9 +66,9 @@ func test_pan_stops_at_map_edges_and_recenter_after_rotation_keeps_zoom() -> voi
 		_touch(screen, 0, false, point)
 	assert_true(terrain.make_canvas_position_local(Vector2(422, 195)).is_equal_approx(village))
 	await wait_seconds(0.3)
-	assert_eq(status.text, "Tile (0, 0)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (0, 0)")
 	await _tap(screen, Vector2(646, 307))
-	assert_eq(status.text, "Tile (129, 128)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 128)")
 
 
 func test_double_tap_preserves_selection_and_resize_cancels_pending_tap() -> void:
@@ -80,12 +80,12 @@ func test_double_tap_preserves_selection_and_resize_cancels_pending_tap() -> voi
 		_touch(screen, 0, true)
 		_touch(screen, 0, false)
 	await wait_seconds(0.3)
-	assert_eq(status.text, "Tile (129, 127)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 127)")
 	_touch(screen, 0, true)
 	_touch(screen, 0, false)
 	screen.size = Vector2i(844, 390)
 	await wait_seconds(0.3)
-	assert_eq(status.text, "Tile (129, 127)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 127)")
 
 
 func test_pinch_tracks_midpoint_and_canceled_touch_cannot_select() -> void:
@@ -112,7 +112,7 @@ func test_pinch_tracks_midpoint_and_canceled_touch_cannot_select() -> void:
 	_touch(screen, 0, true)
 	_touch(screen, 0, false)
 	await wait_seconds(0.3)
-	assert_eq(status.text, "Tile (128, 128)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (128, 128)")
 
 
 func _pinch(screen: SubViewport, start: float, finish: float) -> void:
@@ -137,13 +137,14 @@ func test_inspect_center_edge_and_corner() -> void:
 	var status: Label = scene.find_child("Status")
 	var center := Vector2(screen.size) / 2
 	await _tap(screen, center)
-	assert_eq(status.text, "Tile (128, 128)")
+	assert_string_contains(status.text, "Village · Grass\nElevation 0 · Walkable")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (128, 128)")
 	await _tap(screen, center + Vector2(56, 28))
-	assert_eq(status.text, "Tile (129, 128)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 128)")
 	await _tap(screen, center + Vector2(112, 0))
-	assert_eq(status.text, "Tile (129, 127)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 127)")
 	await _tap(screen, center + Vector2(112, 26))
-	assert_eq(status.text, "Tile (129, 127)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 127)")
 	var marker: Line2D = scene.find_child("Selection")
 	assert_true(marker.visible)
 	var marker_center := marker.get_global_transform_with_canvas().origin
@@ -179,7 +180,7 @@ func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
 	_touch(screen, 0, true)
 	_touch(screen, 0, false)
 	await wait_seconds(0.3)
-	assert_eq(status.text, "Tile (128, 128)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (128, 128)")
 
 
 func test_second_finger_on_panel_cancels_map_tap() -> void:
@@ -193,7 +194,7 @@ func test_second_finger_on_panel_cancels_map_tap() -> void:
 	_touch(screen, 0, true)
 	_touch(screen, 1, true, point)
 	_touch(screen, 0, false)
-	assert_eq(status.text, "Tile (129, 127)")
+	assert_eq(status.text.get_slice("\n", 0), "Tile (129, 127)")
 	_touch(screen, 1, false, point)
 
 
@@ -223,7 +224,7 @@ func test_missing_art_can_be_retried_in_place() -> void:
 	scene.set("terrain_path", "res://missing.png")
 	add_child_autofree(scene)
 	var status: Label = scene.find_child("Status")
-	assert_string_contains(status.text, "0/3")
+	assert_string_contains(status.text, "0/6")
 	await wait_until(func() -> bool: return retry.visible, 2)
 	assert_string_contains(status.text, "missing.png")
 	scene.set("terrain_path", terrain)
@@ -246,23 +247,23 @@ func test_selection_survives_drag_and_resize_after_reloading() -> void:
 		var center := Vector2(screen.size) / 2
 		assert_not_null(screen.get_camera_2d())
 		await _tap(screen, center)
-		assert_eq(status.text, "Tile (128, 128)")
+		assert_eq(status.text.get_slice("\n", 0), "Tile (128, 128)")
 		_send_button(screen, center, true)
 		var drag := InputEventMouseMotion.new()
 		drag.button_mask = MOUSE_BUTTON_MASK_LEFT
 		drag.position = center + Vector2(56, 28)
 		screen.push_input(drag, true)
 		_send_button(screen, drag.position, false)
-		assert_eq(status.text, "Tile (128, 128)")
+		assert_eq(status.text.get_slice("\n", 0), "Tile (128, 128)")
 		_send_button(screen, center + Vector2(112, 0), true)
 		screen.size = Vector2i(844, 390) if landscape.x == 800 else Vector2i(800, 360)
 		await get_tree().physics_frame
 		await get_tree().process_frame
 		_send_button(screen, center + Vector2(112, 0), false)
-		assert_eq(status.text, "Tile (128, 128)")
+		assert_eq(status.text.get_slice("\n", 0), "Tile (128, 128)")
 		await _tap(screen, Vector2(screen.size) / 2 + Vector2(0, 56))
 		# The drag moved the camera one tile west before the resize.
-		assert_eq(status.text, "Tile (128, 129)")
+		assert_eq(status.text.get_slice("\n", 0), "Tile (128, 129)")
 		await get_tree().process_frame
 		var close: Button = scene.find_child("Close")
 		assert_true(close.is_visible_in_tree())
@@ -278,7 +279,7 @@ func test_selection_survives_drag_and_resize_after_reloading() -> void:
 		assert_false(scene.find_child("Selection").visible)
 		await get_tree().process_frame
 		await _tap(screen, point)
-		assert_eq(status.text, "Tile (127, 128)")
+		assert_eq(status.text.get_slice("\n", 0), "Tile (127, 128)")
 		scene.free()
 
 

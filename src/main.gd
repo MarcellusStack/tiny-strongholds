@@ -7,7 +7,13 @@ const MIN_ZOOM := 0.4375
 const MAX_ZOOM := 1.75
 const MOUSE := -1
 const VILLAGE := "res://assets/Environment/Buildings/Village/env_buildings_village.png"
-const PINES := "res://assets/Environment/Terrain/Trees/env_trees_pines.png"
+const SCENERY := {
+	Hedgelands.Tile.WOODLAND: "res://assets/Environment/Terrain/Trees/env_trees_pines.png",
+	Hedgelands.Tile.BRUSH: "res://assets/Environment/Terrain/Grass/env_grass_a.png",
+	Hedgelands.Tile.FOOTHILLS: "res://assets/Environment/Terrain/Hills/env_hills_a.png",
+	Hedgelands.Tile.MOUNTAINS: "res://assets/Environment/Terrain/Mountains/env_mountains_a.png",
+}
+const LIFT := {Hedgelands.Tile.WOODLAND: 30, Hedgelands.Tile.MOUNTAINS: 64}
 
 @export_file("*.png") var terrain_path := "res://assets/Environment/Terrain/Main/env_terrain_main.png"
 @onready var safe: Control = $HUD/Safe
@@ -37,7 +43,8 @@ var world: Hedgelands
 var painted: Rect2i
 var soil: int
 var village_source_id: int
-var woods: int
+var rough: int
+var scenery_ids: Dictionary[int, int] = {}
 var keyboard_height: int
 var display_safe_area: Rect2i
 var orientation: DisplayServer.ScreenOrientation
@@ -99,32 +106,36 @@ func _dismiss() -> void:
 func _load_art() -> void:
 	retry.hide()
 	_layout()
-	status.text = "Loading terrain  0/3"
+	status.text = "Loading terrain  0/6"
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ground := _load_texture_or_show_retry(terrain_path)
 	if ground == null:
 		return
-	status.text = "Loading village  1/3"
+	status.text = "Loading village  1/6"
 	await get_tree().process_frame
 	var village := _load_texture_or_show_retry(VILLAGE)
 	if village == null:
 		return
-	status.text = "Loading pines  2/3"
-	await get_tree().process_frame
-	var pines := _load_texture_or_show_retry(PINES)
-	if pines == null:
-		return
-
 	var tiles := TileSet.new()
 	tiles.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
 	tiles.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tiles.tile_size = ground.get_size()
+	soil = _add_tile(tiles, ground)
+	rough = _add_tile(tiles, ground)
+	var source := tiles.get_source(rough) as TileSetAtlasSource
+	source.get_tile_data(Vector2i.ZERO, 0).modulate = Color(0.78, 0.78, 0.78)
+	village_source_id = _add_tile(tiles, village, 64)
+	scenery_ids.clear()
+	for tile: int in SCENERY:
+		status.text = "Loading scenery  %d/6" % (2 + scenery_ids.size())
+		await get_tree().process_frame
+		var texture := _load_texture_or_show_retry(SCENERY[tile])
+		if texture == null:
+			return
+		scenery_ids[tile] = _add_tile(tiles, texture, LIFT.get(tile, 0))
 	terrain.tile_set = tiles
 	scenery.tile_set = tiles
-	soil = _add_tile(tiles, ground)
-	village_source_id = _add_tile(tiles, village, 64)
-	woods = _add_tile(tiles, pines, 30)
 	var half := ground.get_size() / 2
 	selection.points = [Vector2(0, -half.y), Vector2(half.x, 0),
 			Vector2(0, half.y), Vector2(-half.x, 0)]
@@ -210,12 +221,12 @@ func _paint_view() -> void:
 			var cell := Vector2i(x, y)
 			if painted.has_point(cell):
 				continue
-			terrain.set_cell(cell, soil, Vector2i.ZERO)
-			match world.tile_at(cell):
-				Hedgelands.Tile.VILLAGE:
-					scenery.set_cell(cell, village_source_id, Vector2i.ZERO)
-				Hedgelands.Tile.PINES:
-					scenery.set_cell(cell, woods, Vector2i.ZERO)
+			var tile := world.tile_at(cell)
+			terrain.set_cell(cell, rough if tile == Hedgelands.Tile.ROUGH else soil, Vector2i.ZERO)
+			if cell == Hedgelands.VILLAGE:
+				scenery.set_cell(cell, village_source_id, Vector2i.ZERO)
+			elif scenery_ids.has(tile):
+				scenery.set_cell(cell, scenery_ids[tile], Vector2i.ZERO)
 	painted = next
 	grid.queue_redraw()
 
@@ -346,5 +357,10 @@ func _select_tile() -> void:
 	if Hedgelands.BOUNDS.has_point(pending_cell):
 		selection.position = terrain.map_to_local(pending_cell)
 		selection.show()
-		status.text = "Tile %s" % pending_cell
+		var description: String = Hedgelands.Tile.find_key(world.tile_at(pending_cell)).capitalize()
+		if pending_cell == Hedgelands.VILLAGE:
+			description = "Village · " + description
+		var travel := "Walkable" if world.is_traversable(pending_cell) else "Impassable"
+		status.text = "Tile %s\n%s\nElevation %d · %s" % [
+			pending_cell, description, world.elevation_at(pending_cell), travel]
 		close.show()
