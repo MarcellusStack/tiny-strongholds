@@ -36,8 +36,9 @@ var touches: Dictionary[int, Vector2] = {}
 var world: Hedgelands
 var painted: Rect2i
 var soil: int
-var keep: int
+var village_source_id: int
 var woods: int
+var keyboard_height: int
 var display_safe_area: Rect2i
 var orientation: DisplayServer.ScreenOrientation
 
@@ -61,7 +62,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# A 180-degree flip can move the cutout without resizing the viewport.
 	if (DisplayServer.get_display_safe_area() != display_safe_area
-			or DisplayServer.screen_get_orientation() != orientation):
+			or DisplayServer.screen_get_orientation() != orientation
+			or DisplayServer.virtual_keyboard_get_height() != keyboard_height):
 		_layout()
 
 
@@ -73,7 +75,11 @@ func _layout() -> void:
 	if OS.has_feature("android"):
 		orientation = DisplayServer.screen_get_orientation()
 		display_safe_area = DisplayServer.get_display_safe_area()
-		var inset := get_viewport().get_screen_transform().affine_inverse() * Rect2(display_safe_area)
+		keyboard_height = DisplayServer.virtual_keyboard_get_height()
+		var usable := Rect2(display_safe_area)
+		if keyboard_height > 0:
+			usable.end.y = minf(usable.end.y, DisplayServer.screen_get_size().y - keyboard_height)
+		var inset := get_viewport().get_screen_transform().affine_inverse() * usable
 		if bounds.intersects(inset):
 			bounds = bounds.intersection(inset)
 	safe.position = bounds.position + Vector2(12, 12)
@@ -117,7 +123,7 @@ func _load_art() -> void:
 	terrain.tile_set = tiles
 	scenery.tile_set = tiles
 	soil = _add_tile(tiles, ground)
-	keep = _add_tile(tiles, village, 64)
+	village_source_id = _add_tile(tiles, village, 64)
 	woods = _add_tile(tiles, pines, 30)
 	var half := ground.get_size() / 2
 	selection.points = [Vector2(0, -half.y), Vector2(half.x, 0),
@@ -207,7 +213,7 @@ func _paint_view() -> void:
 			terrain.set_cell(cell, soil, Vector2i.ZERO)
 			match world.tile_at(cell):
 				Hedgelands.Tile.VILLAGE:
-					scenery.set_cell(cell, keep, Vector2i.ZERO)
+					scenery.set_cell(cell, village_source_id, Vector2i.ZERO)
 				Hedgelands.Tile.PINES:
 					scenery.set_cell(cell, woods, Vector2i.ZERO)
 	painted = next
