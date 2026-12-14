@@ -11,4 +11,4 @@
 - [ ] Preview the route and highlight only eligible destinations using current terrain and movement bonuses.
 - [ ] Check intermediate tiles in order. A blocking encounter stops the move before continuing to the second tile.
 - [ ] Test mixed terrain, blocked shortcuts and a dusk route choice on a fixed map.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.

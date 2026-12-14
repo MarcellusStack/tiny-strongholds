@@ -1,5 +1,7 @@
 # Tiny Strongholds
 
+A turn-based stronghold RPG for Android. The player explores a seeded world, founds a keep and tracks a regional boss.
+
 ## Development
 
 Install the [artwork](#artwork) before opening the root `project.godot` in Godot **4.8.stable.official.6b1d9928d** (standard build, typed GDScript, Mobile renderer). Press F5. Tap a diamond to highlight it and read its coordinates.
@@ -27,6 +29,19 @@ adb install -r dist/tiny-strongholds.apk
 
 Rotate the phone to landscape to play Tiny Strongholds. Tap the center tile (1, 1), switch home and back, then rotate 180°. Check that selection survives both changes. Tap the right corner (2, 0), then outside the map. The corner should stay selected. Tap Close and check that the highlight disappears. Select a tile again and press Android Back to dismiss it. Repeat in the opposite landscape orientation. Keep signing keys and export credentials local.
 
+### Project references
+
+- [Game blueprint](docs/blueprint.md)
+- [Technical decisions and device checks](docs/tech-stack.md)
+- [Playable milestones](docs/roadmap.md)
+- [Demo specification](.scratch/hedgelands-demo/spec.md) and [implementation tickets](.scratch/hedgelands-demo/issues/)
+
+## Godot AI MCP
+
+The project enables [Godot AI](https://github.com/hi-godot/godot-ai) 4.6.1 in the editor. Install [uv](https://docs.astral.sh/uv/) on each development machine. Reopen the project after installing the add-on. The editor must be running for live scene tools.
+
+This workstation uses a local, Git-ignored `.codex/config.toml` with a pinned `godot-ai attach` command. On another machine, use the Godot AI dock's **Clients & Tools** to obtain the matching Codex command. Keep the client and add-on versions and ports in sync. Reload Codex after configuration and use `session_manage(op="list")` to confirm the project path before editing.
+
 ## Artwork
 
 Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/` at the project root. Keep the licensed files outside Git. Godot imports these three textures for the opening scene and the Android preset includes them explicitly.
@@ -36,53 +51,3 @@ Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/`
 - `assets/Environment/Terrain/Trees/env_trees_pines.png`
 
 Retry repeats the load in place. If the named file is absent from an APK, restore the file, reimport and rebuild. To exercise recovery offline in a test copy, temporarily set `terrain_path` to `"res://missing.png"` in `_ready()` before calling `_load_art()` and restore the original path on the Retry button’s `button_down` signal. Export, enable airplane mode and verify that Retry shows the patch and the first tap selects a tile in each landscape orientation.
-
-## Browser prototype
-
-Before running Vite or the browser tests, extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `src/assets/`. The artwork stays outside Git. The opening scene uses these files.
-
-- `src/assets/Environment/Terrain/Main/env_terrain_main.png`
-- `src/assets/Environment/Terrain/Main/env_terrain_water.png`
-- `src/assets/Environment/Terrain/Grass/env_grass_d.png`
-- `src/assets/Environment/Terrain/Hills/env_hills_a.png`
-- `src/assets/Environment/Terrain/Mountains/env_mountains_a.png`
-- `src/assets/Environment/Terrain/Trees/env_trees_oaks.png`
-- `src/assets/Environment/Terrain/Trees/env_trees_pines.png`
-- `src/assets/Environment/Buildings/Village/env_buildings_village.png`
-- `src/assets/Characters/Knight/chr_knight_idle.png`
-
-## React + TypeScript + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
-
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.

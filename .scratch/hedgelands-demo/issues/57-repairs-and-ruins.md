@@ -11,5 +11,5 @@
 - [ ] Repair with materials in one turn. At zero health leave ruins occupying the tile.
 - [ ] Offer salvage and clearing or discounted rebuilding. Retire lost building effects such as sight and access.
 - [ ] Test both recovery choices and ensure one ruin cannot pay out twice.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

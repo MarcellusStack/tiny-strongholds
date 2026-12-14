@@ -11,5 +11,5 @@
 - [ ] Show valid actions and visible health changes. Resolve an attack and the enemy phase for one turn.
 - [ ] Defeated actors stop acting. Preserve control after an encounter and expose player defeat for recovery.
 - [ ] Test victory, retreat, defeat and intervening encounters on two-tile moves.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

@@ -11,5 +11,5 @@
 - [ ] Run the authored encounter on the existing map and clearly signal the heavy attack one turn ahead.
 - [ ] Apply a lasting regional change and reward once. Preserve the unlock through death and reload. Keep ordinary settlement progression available before victory.
 - [ ] Test retreat and return, the warning window, repeated loading and continued play.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

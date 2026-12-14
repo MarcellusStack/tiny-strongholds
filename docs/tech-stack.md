@@ -1,68 +1,75 @@
 # Tiny Strongholds · Tech stack
 
-The first release is a single-player browser game for desktop and phones. Players can complete the entire demo with touch in landscape only. The [roadmap](roadmap.md) gives each milestone a playable acceptance check.
+Tiny Strongholds is a single-player Godot game for Android phones. Players can complete the entire demo by touch in landscape only. The [roadmap](roadmap.md) gives each milestone a playable acceptance check.
 
 ## Technology choices
 
 | Area | Choice | Responsibility |
 | --- | --- | --- |
-| Application | React | Mount the game in the browser and manage its lifetime |
-| Game engine | Phaser 4 | Isometric map, camera, input, HUD, menus, animations, and audio |
-| Simulation | TypeScript with strict mode | Seeded generation, actions, time, combat, and economy |
-| Development and build | Vite | Development server and production web bundle with relative asset paths |
-| Local saves | IndexedDB | Independent worlds, turn autosaves, and manual saves |
-| Tests | Vitest and Playwright | Simulation rules and browser journeys respectively |
-| Version control | Git and GitHub | Source, assets, and design history |
-| Distribution | itch.io | Free browser demo with comments enabled. Evaluate Electron for a later Windows release on Steam. |
+| Engine | Godot 4.8 stable, Mobile renderer | 2D scenes and Android export |
+| Simulation | Statically typed GDScript, RefCounted objects | Seeded generation, actions, time, combat and economy |
+| World | Isometric TileSet, TileMapLayer, Camera2D | Terrain, scenery, panning and zoom |
+| Animation and light | AnimatedSprite2D, AnimationPlayer, CanvasModulate, PointLight2D | Characters, construction, day/night tint and torches |
+| Interface | CanvasLayer, Control and containers | Touch input, HUD, menus and accessible controls |
+| Audio | AudioStreamPlayer, AudioStreamPlayer2D and buses | Music, ambience and positional effects |
+| Local saves | FileAccess under `user://` | Independent worlds, turn autosaves and manual saves |
+| Tests | GUT in headless Godot and Android device checks | Rule tests, scene checks and player journeys |
+| Distribution | Godot Android export preset | Debug and release APKs |
 
 ## Project layout
 
-Start from the maintainer's Vite React TypeScript project and installed dependencies. React owns the host element. Mount one Phaser game when the host is ready and destroy it and its listeners on unmount. Renders and layout changes preserve the active world. Introduce directories as their systems become playable.
+[Ticket 01](../.scratch/hedgelands-demo/issues/01-initialize-the-game.md) adds the main scene to the existing root project. Record the exact Godot 4.8 build, matching export templates and a compatible GUT version. Record the Android SDK and JDK setup, test command and export steps in the README. Track project settings, scenes, scripts and the Android preset in Git. Keep import caches, signing keys and credentials local.
+
+Introduce directories as their features arrive.
 
 ```text
+project.godot
 docs/
+assets/         Local Tiny Tiles artwork imported by Godot (see README)
 src/
-  assets/      Local Tiny Tiles artwork imported through Vite (see README)
-  main.tsx      React startup and game host wiring
-  core/         Shared clock, turn resolution, and random state
-  world/        Generation, terrain, routes, and visibility
-  characters/   Progression, inhabitants, and equipment
-  buildings/    Placement, influence, and settlement operations
-  resources/    Inventory, gathering, recipes, and trade
+  core/         Shared clock, turn resolution and random state
+  world/        Generation, terrain, routes and visibility
+  characters/   Progression, inhabitants and equipment
+  buildings/    Placement, influence and settlement operations
+  resources/    Inventory, gathering, recipes and trade
   combat/       Encounters and enemy turns
-  rendering/    Phaser scenes, camera, sprites, and animation
-  ui/           Input, HUD, panels, and accessibility settings
-  saves/        IndexedDB, migrations, import, and export
+  rendering/    World scenes, camera, sprites, lighting and effects
+  ui/           Input, HUD, panels and accessibility settings
+  saves/        World files, migrations, import and export
 tests/
 ```
 
 ## Turn resolution
 
-Map touch, mouse, and keyboard input to the same player actions. The simulation validates each action, applies its cost, and reports what changed. Phaser presents the result. A free inspection, canceled preview, or rejected action leaves the clock alone.
+Map gestures and controls to player actions. The simulation validates each action, applies its cost and reports what changed. Scenes consume those results to refresh the map and HUD. Free inspection, canceled previews and rejected actions leave the clock alone. Animation callbacks and frame time never advance the simulation.
 
-Resolve each elapsed turn through the same rules during walking, travel, sleep, and batch crafting. Check both tiles of a two-tile move before resolving the enemy phase once. Break fast travel into interruptible steps so a stop request can take effect between turns. Update HUD values when state changes.
+Resolve each elapsed turn through the same rules during walking, travel, sleep and batch crafting. Check both tiles of a two-tile move before resolving the enemy phase once. Use AStarGrid2D for route planning and revalidate each step against current movement rules and costs. Let players interrupt travel between turns.
 
-Keep world coordinates independent of screen pixels. Cull offscreen artwork and measure frame time on phones while panning a populated region. Crops, residents, and enemies outside the camera still follow the shared clock.
+Keep tile coordinates independent of screen pixels. Use tile layers for the 256 × 256 region and reserve individual scene nodes for actors and interactive effects. Cull offscreen visuals while crops, residents and enemies follow the shared clock. Measure panning and zoom on a populated region before adding chunk streaming.
+
+Apply day/night tint to the world and keep the HUD on its own canvas. Torchlight, shadows and particles are visual feedback. The simulation decides which tiles are visible, and fog must conceal undiscovered content even inside a light's radius.
 
 ## Responsive layout and controls
 
-- Size the game to its available container, including the itch.io embed. Recalculate camera bounds, input coordinates, and safe areas on resize, rotation, or browser toolbar changes. Preserve the selected tile, camera position, and open panel.
+- Size the game to its Godot viewport. Recalculate camera bounds, input coordinates, and safe areas on resize, rotation, or keyboard changes. Preserve the selected tile, camera position, and open panel.
 - On wide screens, place details beside the map. On narrow screens, use a compact status row and a collapsible bottom panel for tile actions. Let dense screens such as inventory and trade use the full viewport with scrolling and a reachable Close action.
-- Keep health, hunger, time, and travel cancellation clear of cutouts and gesture areas. Start with 44 × 44 CSS pixel touch targets for controls. Keep text readable independently of map zoom. Pair grayscale cues with shapes, labels, or icons.
-- Tap or click a highlighted destination to move. Drag to pan and pinch to zoom. Provide zoom buttons and a recenter control. Resolve taps on release and suppress the tap after a drag, pinch, or canceled gesture.
-- Make every action available without hover, right-click, or a hardware keyboard. Only the top panel receives input. Closing a panel or stopping travel consumes that gesture so it cannot also move the character.
-- On app switching, pause automatic input and cancel unfinished gestures. Resume at a completed turn boundary. Time spent outside the game costs zero turns.
+- Keep health, hunger, time, and travel cancellation clear of cutouts and gesture areas. Start with 44 × 44 logical unit touch targets for controls. Keep text readable independently of map zoom. Pair grayscale cues with shapes, labels, or icons.
+- Tap a highlighted destination to move. Drag to pan and pinch to zoom. Provide zoom buttons and a recenter control. Resolve taps on release and suppress the tap after a drag, pinch, or canceled gesture.
+- Make every action available by touch. Only the top panel receives input. Android Back closes the topmost panel first. Closing a panel or stopping travel consumes that gesture so it cannot also move the character.
+- On app switching or a Godot application pause notification, pause automatic input and cancel unfinished gestures. Resume at a completed turn boundary. Time spent outside the game costs zero turns.
 
 ## Save integrity
 
-Persist the world seed, generation and save versions, random state, turn, discoveries, changed terrain, entities, inventory, gold, and progress. Commit each completed turn's changes and its turn number together. Keep writes ordered and retain the last successful save if a write fails. Surface save failures with a retry option.
+Persist the world seed, generation and save versions, random state, turn, discoveries, changed terrain, entities, inventory, gold, and progress. Commit each completed turn's changes and its turn number together. Write a temporary snapshot per world, validate it and promote it while retaining the previous complete snapshot. On restart, recover the latest valid complete turn. Keep writes ordered and retain the last successful save if a write fails. Surface save failures with a retry option.
 
 Save progress through multi-turn actions so reloading cannot duplicate output or skip elapsed turns. Validate imported files and migrate older saves before replacing any existing data. Verify that a region update preserves settled land and that an exported world can be restored on a different device.
 
+Use an Android integration for the share sheet and document picker. Keep platform calls separate from save validation and migration.
+
 ## Verification
 
-Use Vitest for seed reproducibility, turn costs, visibility, inventory limits, and migration fixtures. Use Playwright for mouse and touch journeys at 800 × 360, 844 × 390, and 1280 × 720 CSS pixels. Check that controls stay reachable, text fits, panels scroll, and map gestures spend zero turns.
+Run GUT headlessly for seeded generation, turn costs, inventory, visibility and migration fixtures. Test interrupted writes and recovery. Exercise storage, graphics and touch on Android. Start with 800 × 360 and 844 × 390 logical units in both landscape orientations. Check safe areas, input accuracy, readable text, panels and gesture cancellation.
 
-Before release, run the embedded build on an iPhone in Safari and an Android phone in Chrome. Test rotation during placement, the on-screen keyboard during naming, app switching during travel, save reload, file export and import, and audio after a user gesture.
+Install a debug APK on a physical Android phone early. Repeat the player journeys with the release APK before distribution. Test offline launch, Android Back, rotation during placement, keyboard entry, backgrounding during travel, save reload, export through the share sheet, import with the document picker and audio interruption recovery.
 
 See the decisions on [simulation ownership](adr/0004-simulation-and-presentation.md) and [local saves](adr/0005-local-world-saves.md).

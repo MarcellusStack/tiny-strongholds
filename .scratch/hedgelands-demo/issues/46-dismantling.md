@@ -11,5 +11,5 @@
 - [ ] Preview the refund and prompt before confirming. Cancel for free.
 - [ ] Spend one turn to free the tile and return the partial refund once. Preserve overflow and update access.
 - [ ] Test cancellation, repeated removal and reuse of the cleared location.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

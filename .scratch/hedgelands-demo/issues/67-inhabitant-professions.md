@@ -11,5 +11,5 @@
 - [ ] Designate work areas remotely. Farmers plant and harvest, woodcutters gather within bounds and guards patrol at night.
 - [ ] Workers deliver goods to accessible storage, retain progress on reassignment and earn perk choices through practice.
 - [ ] Test all three jobs, full storage and changing assignments mid-schedule.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

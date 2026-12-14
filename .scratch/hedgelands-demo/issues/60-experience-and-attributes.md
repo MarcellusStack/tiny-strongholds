@@ -11,5 +11,5 @@
 - [ ] Credit first discoveries once and expose progress toward level 100. Integrate quests and victories as they become available.
 - [ ] Grant two attribute points and one skill point per level. Allow banking and allocation among the six approved attributes.
 - [ ] Test a repeated route, a level boundary and saved unspent points.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

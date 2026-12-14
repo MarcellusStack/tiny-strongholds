@@ -4,11 +4,11 @@
 
 **Blocked by:** 09 Generate settlements and landmarks
 
-**Status:** resolved
+**Status:** ready-for-agent
 
 **Milestone:** 1 · Hedgelands demo
 
-- [x] Place the character on accessible ground near the village with a clear first move and center the view.
-- [x] Show a readable character marker and starting identity over terrain.
-- [x] Verify valid spawn and visible selection across different seeds and landscape orientations.
-- [x] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Place the character on accessible ground near the village with a clear first move and center the view.
+- [ ] Show the player with an AnimatedSprite2D idle animation and a readable starting identity over terrain.
+- [ ] Verify valid spawn and visible selection across different seeds and landscape orientations.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.

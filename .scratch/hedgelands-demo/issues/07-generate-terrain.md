@@ -4,11 +4,11 @@
 
 **Blocked by:** 06 Seeded world generation
 
-**Status:** resolved
+**Status:** ready-for-agent
 
 **Milestone:** 1 · Hedgelands demo
 
-- [x] Seed determines terrain and elevation. Inspecting a tile identifies its terrain and traversal properties.
-- [x] Distinguish traversable slopes from impassable peaks in grayscale.
-- [x] Check representative seeds for terrain variety, stable boundaries and an accessible connected starting area.
-- [x] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Seed determines terrain and elevation. Inspecting a tile identifies its terrain and traversal properties.
+- [ ] Distinguish traversable slopes from impassable peaks in grayscale.
+- [ ] Check representative seeds for terrain variety, stable boundaries and an accessible connected starting area.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.

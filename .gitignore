@@ -7,7 +7,6 @@
 *.keystore
 *.jks
 
-
 logs
 *.log
 npm-debug.log*
@@ -17,6 +16,11 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.expo/
+android/
+ios/
+*.tsbuildinfo
+expo-env.d.ts
 dist
 dist-ssr
 *.local

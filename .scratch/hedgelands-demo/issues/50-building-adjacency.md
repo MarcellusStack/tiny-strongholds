@@ -11,5 +11,5 @@
 - [ ] Show faster riverside growth, increased farm yield near windmills, local sawmill benefits and decoration effects on housing.
 - [ ] Update affected buildings when a relevant neighbor changes. Make the active benefit visible before and after placement.
 - [ ] Compare otherwise identical sites and verify removing a neighbor ends its benefit.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

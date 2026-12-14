@@ -10,5 +10,5 @@
 
 - [ ] Show remembered terrain, discovered landmarks, settlements and custom markers under the same visibility rules as the main view.
 - [ ] Add, inspect and remove markers. Returning restores the previous camera and selection.
-- [ ] Test marker placement on touch and desktop, including hidden terrain and reopening the map.
-- [ ] Verify the journey with a desktop pointer and phone touch in both landscape orientations. Cover the observable outcome with Vitest or Playwright.
+- [ ] Test marker placement by touch in both landscape orientations, including hidden terrain and reopening the map.
+- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
