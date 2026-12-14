@@ -43,7 +43,7 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
     resume()
     await page.getByText('Tap the keep').waitFor()
     const ready = await canvas.screenshot()
-    // Sample the light ground left of the castle, clear of its shadow.
+    // Sample light ground to the left of the player.
     const ground = await page.evaluate(async png => {
       const image = new Image()
       image.src = 'data:image/png;base64,' + png
@@ -63,7 +63,7 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
     expect(await original.evaluate(node => node.isConnected)).toBe(true)
     expect((await canvas.screenshot()).equals(ready)).toBe(true)
     await activate(canvas)
-    await page.getByText('Signals sent: 1').waitFor()
+    await page.getByText('Aldren (Human) Waldläufer').waitFor()
     expect(await canvas.count()).toBe(1)
   },
   15000,

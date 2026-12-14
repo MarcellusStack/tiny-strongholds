@@ -1,5 +1,7 @@
 export const size = 256
 export const home = size / 2
+// The village's two-tile clearing leaves another open step beyond the player.
+export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
 
 // Interpolate between seeded samples so neighboring tiles share contours.
 function field(random: () => number) {

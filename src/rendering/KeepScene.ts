@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
-import { type generateWorld, home, size } from '../world'
+import { type generateWorld, home, size, startingPlayer as player } from '../world'
+import archer from '../assets/Characters/Archer/chr_archer_idle.png'
 
 import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
 import river from '../assets/Environment/Terrain/Main/env_terrain_water.png'
@@ -12,7 +13,7 @@ import Grass from '../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { terrain, river, Water, Bridge, village, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { terrain, river, Water, Bridge, village, archer, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -75,6 +76,18 @@ export class KeepScene extends Phaser.Scene {
 
     const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
     const camera = this.cameras.main
+    const spawn = position(player.col, player.row)
+    const startScroll = { x: spawn.x - centerX, y: spawn.y - centerY }
+    camera.setScroll(startScroll.x, startScroll.y)
+    const playerDepth = 2 * sceneryDepth + 2
+    this.add.ellipse(spawn.x, spawn.y, 100, 46, 0x22232a)
+      .setStrokeStyle(5, 0xffd675).setDepth(playerDepth)
+    this.textures.get('archer').add('idle', 0, 0, 0, 80, 80)
+    this.add.image(spawn.x, spawn.y, 'archer', 'idle').setOrigin(0.5, 0.78).setScale(2).setDepth(playerDepth)
+    const name = this.add.text(spawn.x, spawn.y - 108, player.identity, {
+      fontFamily: 'Georgia', fontStyle: 'bold', color: '#ffda85', backgroundColor: '#22232a',
+      padding: { x: 8, y: 4 },
+    }).setOrigin(0.5, 1).setDepth(playerDepth)
     const tradingVillage = this.add.image(centerX, centerY + 22, 'village')
       .setOrigin(0.5, 0.8).setScale(0.9).setDepth(sceneryDepth + centerY)
     const makeTile = () => ({
@@ -91,6 +104,8 @@ export class KeepScene extends Phaser.Scene {
       const radius = gridOffset(width, height).col
       const focus = gridOffset(camera.scrollX, camera.scrollY)
       const labelSize = Math.max(20, Math.ceil(14 * this.scale.displayScale.x))
+      if (name.style.fontSize !== labelSize + 'px') name.setFontSize(labelSize)
+      name.setScale(1 / camera.zoom).setVisible(camera.zoom >= 1)
       const first = (offset: number) => Math.max(0, Math.ceil(home + offset - radius))
       const last = (offset: number) => Math.min(size - 1, home + offset + radius)
       let used = 0
@@ -114,7 +129,7 @@ export class KeepScene extends Phaser.Scene {
           tile.ground.setTexture(wet ? 'river' : 'terrain').setPosition(x, y).setVisible(true)
             .setTint(wet ? 0x939393 : rough ? 0xbcbcbc : 0xffffff)
           tile.border.setPosition(x, y).setVisible(true)
-          tile.scenery.setVisible(!rough && (col !== home || row !== home))
+          tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (col !== player.col || row !== player.row))
           if (!rough) {
             const scale = wet ? 1 : terrain === 'Brush' ? 0.5 : 0.9
             tile.scenery.setTexture(terrain).setScale(scale).setDepth(sceneryDepth + y)
@@ -176,10 +191,16 @@ export class KeepScene extends Phaser.Scene {
     }
     const recenter = () => {
       cancel()
-      setView(camera.zoom, { x: 0, y: 0 })
+      setView(camera.zoom, startScroll)
     }
     this.game.events.on('mapZoom', zoom)
     this.game.events.on('mapCenter', recenter)
+    const archerBounds = new Phaser.Geom.Rectangle(spawn.x - 30, spawn.y - 94, 60, 94)
+    const targetAt = (pointer: Phaser.Input.Pointer) => {
+      const { worldX, worldY } = pointer
+      if (archerBounds.contains(worldX, worldY) || (name.visible && name.getBounds().contains(worldX, worldY))) return player
+      return tileAt(pointer, markers)
+    }
     this.input.on('pointerupoutside', cancel)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       const multiTouch = 'touches' in pointer.event && pointer.event.touches.length > 1
@@ -195,7 +216,7 @@ export class KeepScene extends Phaser.Scene {
         return
       }
       drag = { pointer, x: camera.scrollX, y: camera.scrollY }
-      const tile = tileAt(pointer, markers)
+      const tile = targetAt(pointer)
       pressed = tile ? { pointer, ...tile } : undefined
     })
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
@@ -209,7 +230,7 @@ export class KeepScene extends Phaser.Scene {
       setView(camera.zoom, drag, { x: pointer.x - pointer.downX, y: pointer.y - pointer.downY })
     })
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      const tile = tileAt(pointer, markers)
+      const tile = targetAt(pointer)
       const start = pressed
       cancel()
       if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
@@ -219,6 +240,7 @@ export class KeepScene extends Phaser.Scene {
       highlight.setPosition(ground.x, ground.y).setVisible(true)
       const { terrain, elevation, passable, landmark } = this.world[row][col]
       label.value = `Tile (${col}, ${row})\n${terrain} · Elevation ${elevation}\n${passable ? 'Passable' : 'Impassable'}`
+      if (col === player.col && row === player.row) label.value += '\n' + player.identity
       if (landmark === 'Riverside') label.value += '\nRiverside · Fertile soil'
       else if (landmark === 'Foothill site') label.value += '\nFoothill site · Defense'
       else if (landmark) label.value += '\n' + landmark
