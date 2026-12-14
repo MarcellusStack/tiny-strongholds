@@ -1,60 +1,77 @@
 extends GutTest
 
 
+func test_inspect_center_edge_and_corner() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(360, 800)
+	add_child_autofree(screen)
+	var scene: Node = load("res://src/main.tscn").instantiate()
+	screen.add_child(scene)
+	var status: Label = scene.find_child("Status")
+	await wait_until(func() -> bool: return status.text == "Tap a tile", 2)
+	var center := Vector2(180, 400)
+	_tap(screen, center)
+	assert_eq(status.text, "Tile (1, 1)")
+	_tap(screen, center + Vector2(56, 28))
+	assert_eq(status.text, "Tile (2, 1)")
+	_tap(screen, center + Vector2(112, 0))
+	assert_eq(status.text, "Tile (2, 0)")
+	_tap(screen, center + Vector2(112, 30))
+	assert_eq(status.text, "Tile (2, 0)")
+	var marker: Line2D = scene.find_child("Selection")
+	assert_true(marker.visible)
+	var marker_center := marker.get_global_transform_with_canvas().origin
+	assert_true(marker_center.is_equal_approx(center + Vector2(112, 0)))
+
+
+func _tap(screen: SubViewport, point: Vector2) -> void:
+	_send_button(screen, point, true)
+	_send_button(screen, point, false)
+
+
 func test_missing_art_can_be_retried_in_place() -> void:
 	var scene: Node = load("res://src/main.tscn").instantiate()
-	var target: Button = scene.find_child("Target")
-	var terrain: String = target.get("terrain_path")
-	target.set("terrain_path", "res://missing.png")
+	var retry: Button = scene.find_child("Retry")
+	var terrain: String = scene.get("terrain_path")
+	scene.set("terrain_path", "res://missing.png")
 	add_child_autofree(scene)
 	var status: Label = scene.find_child("Status")
-	assert_string_contains(status.text, "0/2")
-	await wait_until(func() -> bool: return target.text == "Retry", 2)
+	assert_string_contains(status.text, "0/3")
+	await wait_until(func() -> bool: return retry.visible, 2)
 	assert_string_contains(status.text, "missing.png")
-	target.set("terrain_path", terrain)
-	target.pressed.emit()
-	await _wait_for_keep(target)
-	assert_false(status.visible)
+	scene.set("terrain_path", terrain)
+	retry.pressed.emit()
+	await wait_until(func() -> bool: return status.text == "Tap a tile", 2)
+	assert_false(retry.visible)
+	assert_eq(status.text, "Tap a tile")
 
 
-func test_one_response_per_tap_even_after_reloading() -> void:
+func test_selection_survives_drag_and_rotation_after_reloading() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene", "")
-	assert_ne(path, "")
-	if path.is_empty():
-		return
-
 	var screen := SubViewport.new()
 	add_child_autofree(screen)
 	for launch in 2:
 		screen.size = Vector2i(360, 800)
 		var scene: Node = load(path).instantiate()
 		screen.add_child(scene)
-		var target: Button = scene.find_child("Target")
-		await _wait_for_keep(target)
+		var status: Label = scene.find_child("Status")
+		await wait_until(func() -> bool: return status.text == "Tap a tile", 2)
 		var center := Vector2(screen.size) / 2
+		_tap(screen, center)
 		_send_button(screen, center, true)
 		var drag := InputEventMouseMotion.new()
 		drag.button_mask = MOUSE_BUTTON_MASK_LEFT
-		drag.position = center + Vector2(48, 0)
+		drag.position = center + Vector2(56, 28)
 		screen.push_input(drag, true)
 		_send_button(screen, drag.position, false)
-		assert_eq(target.text, "Tap the keep")
-		for count in [1, 2]:
-			if count == 2:
-				screen.size = Vector2i(800, 360)
-				await get_tree().process_frame
-			center = Vector2(screen.size) / 2
-			_send_button(screen, center, true)
-			_send_button(screen, center, false)
-			assert_eq(target.text, "Taps  %d" % count)
+		assert_eq(status.text, "Tile (1, 1)")
+		screen.size = Vector2i(800, 360)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_eq(status.text, "Tile (1, 1)")
+		_tap(screen, Vector2(400, 236))
+		assert_eq(status.text, "Tile (2, 2)")
 		scene.free()
-
-
-func _wait_for_keep(target: Button) -> void:
-	await wait_until(func() -> bool: return target.text == "Tap the keep", 2)
-	await get_tree().process_frame
-	assert_true(target.is_visible_in_tree())
-	assert_eq(target.text, "Tap the keep")
 
 
 func _send_button(screen: SubViewport, position: Vector2, down: bool) -> void:
