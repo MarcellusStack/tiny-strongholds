@@ -106,13 +106,14 @@ func _dismiss() -> void:
 func _load_art() -> void:
 	retry.hide()
 	_layout()
-	status.text = "Loading terrain  0/6"
+	var total := 2 + SCENERY.size()
+	status.text = "Loading terrain  0/%d" % total
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ground := _load_texture_or_show_retry(terrain_path)
 	if ground == null:
 		return
-	status.text = "Loading village  1/6"
+	status.text = "Loading village  1/%d" % total
 	await get_tree().process_frame
 	var village := _load_texture_or_show_retry(VILLAGE)
 	if village == null:
@@ -128,7 +129,7 @@ func _load_art() -> void:
 	village_source_id = _add_tile(tiles, village, 64)
 	scenery_ids.clear()
 	for tile: int in SCENERY:
-		status.text = "Loading scenery  %d/6" % (2 + scenery_ids.size())
+		status.text = "Loading scenery  %d/%d" % [2 + scenery_ids.size(), total]
 		await get_tree().process_frame
 		var texture := _load_texture_or_show_retry(SCENERY[tile])
 		if texture == null:

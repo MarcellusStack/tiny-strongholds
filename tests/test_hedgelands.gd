@@ -6,11 +6,15 @@ const Hedgelands := preload("res://src/world/hedgelands.gd")
 func test_seeded_patches_and_open_village_approaches() -> void:
 	for value: String in ["Aldren", "Briar", "0"]:
 		var region := Hedgelands.new(value)
+		var replay := Hedgelands.new(value)
 		var patches := {}
 		for y in 256:
 			for x in 256:
 				var cell := Vector2i(x, y)
 				var tile := region.tile_at(cell)
+				if tile != replay.tile_at(cell):
+					fail_test("Terrain changed for %s at %s" % [value, cell])
+					return
 				if tile == region.tile_at(cell + Vector2i.RIGHT) and tile == region.tile_at(cell + Vector2i.DOWN):
 					patches[tile] = cell
 		assert_eq(patches.size(), 6, value)
