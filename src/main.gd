@@ -180,7 +180,9 @@ func _load_texture_or_show_retry(path: String) -> Texture2D:
 
 func _cancel_gesture() -> void:
 	tapping = false
-	touches.clear()
+	# Held fingers still count until release, even across a rotation.
+	for index in touches:
+		touches[index] = Vector2.INF
 
 
 func _notification(what: int) -> void:
@@ -190,6 +192,7 @@ func _notification(what: int) -> void:
 		else:
 			get_tree().quit()
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		touches.clear()
 		_cancel_gesture()
 
 
@@ -197,12 +200,13 @@ func _input(event: InputEvent) -> void:
 	# Only presses that pass through the HUD get a map position.
 	if event is InputEventScreenTouch:
 		if event.canceled:
+			touches.erase(event.index)
 			_cancel_gesture()
 		elif event.pressed:
 			touches[event.index] = Vector2.INF
 			tapping = false
-		else:
-			touches.erase(event.index)
+		elif not touches.erase(event.index):
+			tapping = false
 	elif event is InputEventScreenDrag:
 		_drag(event.index, event.position)
 	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
@@ -247,7 +251,7 @@ func _pointer(index: int, point: Vector2, down: bool) -> void:
 		touches[index] = point
 		press_position = point
 		tapping = touches.size() == 1
-	elif tapping:
+	elif tapping and touches.is_empty():
 		tapping = false
 		if point.distance_to(press_position) >= DRAG_THRESHOLD:
 			return

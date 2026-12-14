@@ -15,4 +15,4 @@
 
 ## Comments
 
-2026-12-14 — GUT passed 42 assertions including pinch anchoring and cancellation. Verified the desktop Mobile render and tested zoom buttons, edge panning, recentering and zoomed selection across both landscape orientations on the Pixel 9a emulator (SwiftShader Compatibility). Physical multitouch and phone GPU checks remain open.
+2026-12-14 — GUT passed 42 assertions including pinch anchoring and finger reuse across rotation. Verified the desktop Mobile render and tested zoom buttons, edge panning, recentering and zoomed selection across both landscape orientations on the Pixel 9a emulator (SwiftShader Compatibility). A scripted two-finger pinch zoomed without selecting a tile. Physical multitouch and phone GPU checks remain open.

@@ -2,13 +2,9 @@ extends GutTest
 
 
 func test_zoom_buttons_keep_hud_fixed_and_select_the_zoomed_tile() -> void:
-	var screen := SubViewport.new()
-	screen.size = Vector2i(800, 360)
-	add_child_autofree(screen)
-	var scene: Node = load("res://src/main.tscn").instantiate()
-	screen.add_child(scene)
+	var scene := await _loaded_scene()
+	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
-	await _wait_for_tiles(status)
 	var zoom_in: Button = scene.find_child("ZoomIn")
 	var zoom_out: Button = scene.find_child("ZoomOut")
 	var hud := status.get_global_rect()
@@ -23,13 +19,9 @@ func test_zoom_buttons_keep_hud_fixed_and_select_the_zoomed_tile() -> void:
 
 
 func test_pan_stops_at_map_edges_and_recenter_after_rotation_keeps_zoom() -> void:
-	var screen := SubViewport.new()
-	screen.size = Vector2i(800, 360)
-	add_child_autofree(screen)
-	var scene: Node = load("res://src/main.tscn").instantiate()
-	screen.add_child(scene)
+	var scene := await _loaded_scene()
+	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
-	await _wait_for_tiles(status)
 	var zoom_in: Button = scene.find_child("ZoomIn")
 	for step in 2:
 		_tap(screen, zoom_in.get_global_rect().get_center())
@@ -51,13 +43,9 @@ func test_pan_stops_at_map_edges_and_recenter_after_rotation_keeps_zoom() -> voi
 
 
 func test_pinch_tracks_midpoint_and_canceled_touch_cannot_select() -> void:
-	var screen := SubViewport.new()
-	screen.size = Vector2i(800, 360)
-	add_child_autofree(screen)
-	var scene: Node = load("res://src/main.tscn").instantiate()
-	screen.add_child(scene)
+	var scene := await _loaded_scene()
+	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
-	await _wait_for_tiles(status)
 	var zoom_in: Button = scene.find_child("ZoomIn")
 	_tap(screen, zoom_in.get_global_rect().get_center())
 	var terrain: TileMapLayer = scene.find_child("Terrain")
@@ -89,13 +77,9 @@ func _drag(screen: SubViewport, index: int, point: Vector2) -> void:
 
 
 func test_inspect_center_edge_and_corner() -> void:
-	var screen := SubViewport.new()
-	screen.size = Vector2i(800, 360)
-	add_child_autofree(screen)
-	var scene: Node = load("res://src/main.tscn").instantiate()
-	screen.add_child(scene)
+	var scene := await _loaded_scene()
+	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
-	await _wait_for_tiles(status)
 	var center := Vector2(screen.size) / 2
 	_tap(screen, center)
 	assert_eq(status.text, "Tile (1, 1)")
@@ -123,16 +107,14 @@ func _tap(screen: SubViewport, point: Vector2) -> void:
 
 
 func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
-	var screen := SubViewport.new()
-	screen.size = Vector2i(800, 360)
-	add_child_autofree(screen)
-	var scene: Node = load("res://src/main.tscn").instantiate()
-	screen.add_child(scene)
+	var scene := await _loaded_scene()
+	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
-	await _wait_for_tiles(status)
 	_touch(screen, 0, true)
 	_touch(screen, 1, true)
 	_touch(screen, 0, false)
+	screen.size = Vector2i(844, 390)
+	await get_tree().process_frame
 	_touch(screen, 0, true)
 	_touch(screen, 0, false)
 	_touch(screen, 1, false)
@@ -143,13 +125,9 @@ func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
 
 
 func test_second_finger_on_panel_cancels_map_tap() -> void:
-	var screen := SubViewport.new()
-	screen.size = Vector2i(800, 360)
-	add_child_autofree(screen)
-	var scene: Node = load("res://src/main.tscn").instantiate()
-	screen.add_child(scene)
+	var scene := await _loaded_scene()
+	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
-	await _wait_for_tiles(status)
 	_tap(screen, Vector2(screen.size) / 2 + Vector2(112, 0))
 	await get_tree().process_frame
 	var close: Button = scene.find_child("Close")
@@ -159,6 +137,17 @@ func test_second_finger_on_panel_cancels_map_tap() -> void:
 	_touch(screen, 0, false)
 	assert_eq(status.text, "Tile (2, 0)")
 	_touch(screen, 1, false, point)
+
+
+func _loaded_scene() -> Node:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(800, 360)
+	add_child_autofree(screen)
+	var scene: Node = load("res://src/main.tscn").instantiate()
+	screen.add_child(scene)
+	var status: Label = scene.find_child("Status")
+	await _wait_for_tiles(status)
+	return scene
 
 
 func _touch(screen: SubViewport, index: int, down: bool, point := Vector2.INF) -> void:
