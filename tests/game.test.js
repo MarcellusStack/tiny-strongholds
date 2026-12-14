@@ -75,7 +75,7 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
     expect((await canvas.screenshot()).equals(initial)).toBe(false)
     await activate(canvas, await canvasPosition(canvas, 512, 304))
     expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*\n.*\nPassable$/)
-    await activate(canvas, await canvasPosition(canvas, 384, 164))
+    await activate(canvas, await canvasPosition(canvas, 384, 202))
     expect(await details.innerText()).toContain('Aldren (Human) Waldläufer')
     await activate(canvas, await villagePosition(canvas))
     expect(await details.innerText()).toContain('Trading village')

@@ -55,9 +55,9 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
       const hasGold = data => data.some((red, i) => i % 4 === 0 && red - data[i + 2] > 60)
       return {
         ground: [...pixels(32, 94, 1, 1)],
-        nameplate: hasGold(pixels(80, 26, 96, 18)),
+        nameplate: hasGold(pixels(80, 33, 96, 18)),
         marker: hasGold(pixels(108, 72, 40, 18)),
-        character: pixels(120, 64, 16, 6).some(channel => channel < 110),
+        character: pixels(122, 67, 12, 6).some(channel => channel < 110),
       }
     }, ready.toString('base64'))
     expect(ground.slice(0, 3).every(channel => channel > 180)).toBe(true)

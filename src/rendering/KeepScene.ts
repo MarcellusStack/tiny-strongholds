@@ -80,11 +80,11 @@ export class KeepScene extends Phaser.Scene {
     const startScroll = { x: spawn.x - centerX, y: spawn.y - centerY }
     camera.setScroll(startScroll.x, startScroll.y)
     const playerDepth = 2 * sceneryDepth + 2
-    this.add.ellipse(spawn.x, spawn.y, 100, 46, 0x22232a)
-      .setStrokeStyle(5, 0xffd675).setDepth(playerDepth)
+    this.add.ellipse(spawn.x, spawn.y, 60, 28, 0x22232a)
+      .setStrokeStyle(4, 0xffd675).setDepth(playerDepth)
     this.textures.get('knight').add('idle', 0, 0, 0, 80, 80)
-    this.add.image(spawn.x, spawn.y, 'knight', 'idle').setOrigin(0.5, 0.75).setScale(2).setDepth(playerDepth)
-    const name = this.add.text(spawn.x, spawn.y - 108, player.identity, {
+    const knightSprite = this.add.image(spawn.x, spawn.y, 'knight', 'idle').setOrigin(0.5, 0.75).setDepth(playerDepth)
+    const name = this.add.text(spawn.x, spawn.y - 88, player.identity, {
       fontFamily: 'Georgia', fontStyle: 'bold', color: '#ffda85', backgroundColor: '#22232a',
       padding: { x: 8, y: 4 },
     }).setOrigin(0.5, 1).setDepth(playerDepth)
@@ -195,7 +195,7 @@ export class KeepScene extends Phaser.Scene {
     }
     this.game.events.on('mapZoom', zoom)
     this.game.events.on('mapCenter', recenter)
-    const playerBounds = new Phaser.Geom.Rectangle(spawn.x - 40, spawn.y - 96, 80, 96)
+    const playerBounds = knightSprite.getBounds()
     const targetAt = (pointer: Phaser.Input.Pointer) => {
       const { worldX, worldY } = pointer
       if (playerBounds.contains(worldX, worldY) || (name.visible && name.getBounds().contains(worldX, worldY))) return player
