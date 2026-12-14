@@ -1,4 +1,13 @@
 # Logs
+/.godot/
+/addons/gut/
+/assets/
+/.codex/config.toml
+/export_credentials.cfg
+*.keystore
+*.jks
+
+
 logs
 *.log
 npm-debug.log*

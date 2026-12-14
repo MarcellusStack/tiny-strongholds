@@ -1,5 +1,34 @@
 # Tiny Strongholds
 
+## Development
+
+Open the root `project.godot` in Godot **4.8.stable.official.6b1d9928d** (standard build, typed GDScript, Mobile renderer). Press F5 and tap the keep. Each tap increments the count once. The initial scene needs no licensed artwork.
+
+### Smoke test
+
+Extract only `addons/gut` from [GUT 9.6.1](https://github.com/bitwes/Gut/releases/tag/v9.6.1) into the project's `addons/gut`. With the editor closed, run these commands from the repository root. Substitute the Godot console executable for `godot` on Windows.
+
+```sh
+godot --headless --path . --import
+godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit
+```
+
+### Android debug APK
+
+1. Install the matching **4.8.stable** Android templates in **Editor → Manage Export Templates**.
+2. Install OpenJDK 17 (tested with Microsoft 17.0.17) and the [Android SDK](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html). In Android Studio's SDK Manager install Android 36, Build-Tools 36.0.0, Platform-Tools and Command-line Tools (latest). Set **Editor Settings → Export → Android** to the JDK and SDK root directories. Add the SDK's `platform-tools` to PATH.
+3. Create `dist/`, start an x86_64 emulator or connect an arm64 phone with USB debugging authorized, then run
+
+```sh
+godot --headless --path . --export-debug Android dist/tiny-strongholds.apk
+adb devices
+adb install -r dist/tiny-strongholds.apk
+```
+
+Open Tiny Strongholds. Tap once, switch home and back, then rotate. Check that the count survives both changes and the next tap adds one. Repeat in the other orientation. Keep signing keys and export credentials local.
+
+## Browser prototype
+
 Before running Vite or the browser tests, extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `src/assets/`. The artwork stays outside Git. The opening scene uses these files.
 
 - `src/assets/Environment/Terrain/Main/env_terrain_main.png`
