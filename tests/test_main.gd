@@ -9,7 +9,7 @@ func test_inspect_center_edge_and_corner() -> void:
 	screen.add_child(scene)
 	var status: Label = scene.find_child("Status")
 	await _wait_for_tiles(status)
-	var center := Vector2(400, 180)
+	var center := Vector2(screen.size) / 2
 	_tap(screen, center)
 	assert_eq(status.text, "Tile (1, 1)")
 	_tap(screen, center + Vector2(56, 28))
@@ -55,10 +55,29 @@ func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
 	assert_eq(status.text, "Tile (1, 1)")
 
 
-func _touch(screen: SubViewport, index: int, down: bool) -> void:
+func test_second_finger_on_panel_cancels_map_tap() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(800, 360)
+	add_child_autofree(screen)
+	var scene: Node = load("res://src/main.tscn").instantiate()
+	screen.add_child(scene)
+	var status: Label = scene.find_child("Status")
+	await _wait_for_tiles(status)
+	_tap(screen, Vector2(screen.size) / 2 + Vector2(112, 0))
+	await get_tree().process_frame
+	var close: Button = scene.find_child("Close")
+	var point := close.get_global_rect().get_center()
+	_touch(screen, 0, true)
+	_touch(screen, 1, true, point)
+	_touch(screen, 0, false)
+	assert_eq(status.text, "Tile (2, 0)")
+	_touch(screen, 1, false, point)
+
+
+func _touch(screen: SubViewport, index: int, down: bool, point := Vector2.INF) -> void:
 	var event := InputEventScreenTouch.new()
 	event.index = index
-	event.position = Vector2(400 + index * 64, 180)
+	event.position = Vector2(screen.size) / 2 + Vector2(index * 64, 0) if point == Vector2.INF else point
 	event.pressed = down
 	screen.push_input(event, true)
 

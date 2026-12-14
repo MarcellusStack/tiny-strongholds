@@ -19,6 +19,7 @@ var press_position: Vector2
 var tapping := false
 var touches: Dictionary[int, bool] = {}
 var display_safe_area: Rect2i
+var orientation: DisplayServer.ScreenOrientation
 
 
 func _ready() -> void:
@@ -32,7 +33,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	# A 180-degree flip can move the cutout without resizing the viewport.
-	if DisplayServer.get_display_safe_area() != display_safe_area:
+	if (DisplayServer.get_display_safe_area() != display_safe_area
+			or DisplayServer.screen_get_orientation() != orientation):
 		_layout()
 
 
@@ -40,6 +42,7 @@ func _layout() -> void:
 	_cancel_tap()
 	var bounds := get_viewport_rect()
 	if OS.has_feature("android"):
+		orientation = DisplayServer.screen_get_orientation()
 		display_safe_area = DisplayServer.get_display_safe_area()
 		var inset := get_viewport().get_screen_transform().affine_inverse() * Rect2(display_safe_area)
 		if bounds.intersects(inset):
@@ -147,9 +150,8 @@ func _notification(what: int) -> void:
 		_cancel_tap()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if terrain.tile_set == null:
-		return
+func _input(event: InputEvent) -> void:
+	# Count fingers before the HUD consumes touches over its controls.
 	if event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
 			touches[event.index] = true
@@ -157,7 +159,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			touches.erase(event.index)
 		if event.index != 0 or event.canceled or touches.size() > 1:
 			_cancel_tap()
-		else:
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if terrain.tile_set == null:
+		return
+	if event is InputEventScreenTouch:
+		if event.index == 0 and not event.canceled and touches.size() <= 1:
 			_pointer(event.position, event.pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if touches.is_empty() and event.device != InputEvent.DEVICE_ID_EMULATION and not event.canceled:

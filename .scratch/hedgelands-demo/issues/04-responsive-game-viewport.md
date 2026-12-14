@@ -15,4 +15,4 @@
 
 ## Comments
 
-2026-12-14 — GUT passed 30 assertions. Verified the 800 × 360 desktop Mobile render. On the Pixel 9a emulator, a 180° flip moved the HUD away from the cutout and preserved selection. Close and Android Back dismissed the selection. The emulator used Compatibility and logged SwiftShader shader errors. Physical phone testing remains open.
+2026-12-14 — GUT passed 31 assertions, including a second finger touching the HUD during a map tap. Verified the 800 × 360 desktop Mobile render. On the Pixel 9a emulator, a 180° flip moved the HUD away from the cutout and preserved selection. Close and Android Back dismissed the selection. The emulator used Compatibility and logged SwiftShader shader errors. Physical phone testing remains open.
