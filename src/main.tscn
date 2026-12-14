@@ -35,13 +35,51 @@ antialiased = true
 [node name="Safe" type="MarginContainer" parent="HUD"]
 mouse_filter = 2
 
-[node name="Title" type="Label" parent="HUD/Safe"]
+[node name="Heading" type="HBoxContainer" parent="HUD/Safe"]
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 0
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="HUD/Safe/Heading"]
+layout_mode = 2
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 24
 text = "Tiny Strongholds"
+
+[node name="Seed" type="Button" parent="HUD/Safe/Heading"]
+visible = false
+custom_minimum_size = Vector2(144, 48)
+layout_mode = 2
+
+[node name="SeedEditor" type="HBoxContainer" parent="HUD/Safe"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+theme_override_constants/separation = 8
+
+[node name="Entry" type="LineEdit" parent="HUD/Safe/SeedEditor"]
+custom_minimum_size = Vector2(176, 48)
+layout_mode = 2
+placeholder_text = "World seed"
+max_length = 12
+select_all_on_focus = true
+
+[node name="Start" type="Button" parent="HUD/Safe/SeedEditor"]
+custom_minimum_size = Vector2(84, 48)
+layout_mode = 2
+text = "Start"
+
+[node name="Random" type="Button" parent="HUD/Safe/SeedEditor"]
+custom_minimum_size = Vector2(100, 48)
+layout_mode = 2
+text = "Random"
+
+[node name="Cancel" type="Button" parent="HUD/Safe/SeedEditor"]
+custom_minimum_size = Vector2(84, 48)
+layout_mode = 2
+text = "Cancel"
 
 [node name="Panel" type="BoxContainer" parent="HUD/Safe"]
 layout_mode = 2

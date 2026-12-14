@@ -1,5 +1,6 @@
 extends Node2D
 
+const Hedgelands := preload("res://src/world/hedgelands.gd")
 const DRAG_THRESHOLD := 10.0
 const DOUBLE_TAP_RADIUS := 24.0
 const MIN_ZOOM := 0.4375
@@ -10,6 +11,11 @@ const PINES := "res://assets/Environment/Terrain/Trees/env_trees_pines.png"
 
 @export_file("*.png") var terrain_path := "res://assets/Environment/Terrain/Main/env_terrain_main.png"
 @onready var safe: Control = $HUD/Safe
+@onready var heading: HBoxContainer = $HUD/Safe/Heading
+@onready var seed_button: Button = $HUD/Safe/Heading/Seed
+@onready var editor: HBoxContainer = $HUD/Safe/SeedEditor
+@onready var entry: LineEdit = $HUD/Safe/SeedEditor/Entry
+@onready var start: Button = $HUD/Safe/SeedEditor/Start
 @onready var panel: BoxContainer = $HUD/Safe/Panel
 @onready var status: Label = $HUD/Safe/Panel/Status
 @onready var retry: Button = $HUD/Safe/Panel/Retry
@@ -27,12 +33,22 @@ var pending_cell: Vector2i
 var second_tap := false
 var tapping := false
 var touches: Dictionary[int, Vector2] = {}
-var map_bounds: Rect2
+var world: Hedgelands
+var painted: Rect2i
+var soil: int
+var keep: int
+var woods: int
 var display_safe_area: Rect2i
 var orientation: DisplayServer.ScreenOrientation
 
 
 func _ready() -> void:
+	seed_button.pressed.connect(_edit_seed.bind(true))
+	$HUD/Safe/SeedEditor/Cancel.pressed.connect(_edit_seed.bind(false))
+	$HUD/Safe/SeedEditor/Random.pressed.connect(_random_world)
+	entry.text_changed.connect(func(value: String) -> void: start.disabled = value.strip_edges().is_empty())
+	entry.text_submitted.connect(_start_world)
+	start.pressed.connect(func() -> void: _start_world(entry.text))
 	retry.pressed.connect(_load_art)
 	close.pressed.connect(_dismiss)
 	tap_delay.timeout.connect(_select_tile)
@@ -51,7 +67,7 @@ func _process(_delta: float) -> void:
 
 func _layout() -> void:
 	_cancel_gesture()
-	if map_bounds.has_area():
+	if world != null:
 		_move_camera(camera.position)
 	var bounds := get_viewport_rect()
 	if OS.has_feature("android"):
@@ -100,36 +116,54 @@ func _load_art() -> void:
 	tiles.tile_size = ground.get_size()
 	terrain.tile_set = tiles
 	scenery.tile_set = tiles
-	var soil := _add_tile(tiles, ground)
-	var keep := _add_tile(tiles, village, 64)
-	var woods := _add_tile(tiles, pines, 30)
-	for x in 3:
-		for y in 3:
-			terrain.set_cell(Vector2i(x, y), soil, Vector2i.ZERO)
-	scenery.set_cell(Vector2i(1, 1), keep, Vector2i.ZERO)
-	for cell: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(2, 1)]:
-		scenery.set_cell(cell, woods, Vector2i.ZERO)
-
-	var tile_size := Vector2(tiles.tile_size)
-	map_bounds = Rect2(terrain.map_to_local(Vector2i.ONE), Vector2.ZERO)
-	for cell in terrain.get_used_cells():
-		map_bounds = map_bounds.expand(terrain.map_to_local(cell))
-	map_bounds.position -= tile_size / 2
-	map_bounds.size += tile_size
-	camera.make_current()
-	camera.zoom = Vector2.ONE * MIN_ZOOM
-	_recenter()
+	soil = _add_tile(tiles, ground)
+	keep = _add_tile(tiles, village, 64)
+	woods = _add_tile(tiles, pines, 30)
 	var half := ground.get_size() / 2
 	selection.points = [Vector2(0, -half.y), Vector2(half.x, 0),
 			Vector2(0, half.y), Vector2(-half.x, 0)]
 	grid.draw.connect(_draw_grid)
-	grid.queue_redraw()
-	status.text = "Tap a tile"
+	camera.make_current()
+	_start_world("Aldren")
+
+
+func _edit_seed(open: bool) -> void:
+	_cancel_gesture()
+	heading.visible = not open
+	panel.visible = not open
+	editor.visible = open
+	if open:
+		entry.text = world.world_seed
+		start.disabled = false
+	else:
+		entry.release_focus()
+
+
+func _random_world() -> void:
+	var value := str(randi())
+	if value == world.world_seed:
+		value += "0"
+	_start_world(value)
+
+
+func _start_world(value: String) -> void:
+	value = value.strip_edges()
+	if value.is_empty():
+		return
+	world = Hedgelands.new(value)
+	seed_button.text = "Seed  " + value
+	seed_button.show()
+	_edit_seed(false)
+	_dismiss()
+	terrain.clear()
+	scenery.clear()
+	painted = Rect2i()
+	_move_camera(terrain.map_to_local(Hedgelands.VILLAGE), Vector2.ONE * MIN_ZOOM)
 
 
 func _recenter() -> void:
 	_cancel_gesture()
-	_move_camera(terrain.map_to_local(Vector2i.ONE))
+	_move_camera(terrain.map_to_local(Hedgelands.VILLAGE))
 
 
 func _zoom_at(factor: float, previous: Vector2, point: Vector2) -> void:
@@ -139,15 +173,45 @@ func _zoom_at(factor: float, previous: Vector2, point: Vector2) -> void:
 
 
 func _move_camera(point: Vector2, zoom: Vector2 = camera.zoom) -> void:
-	var center := map_bounds.get_center()
-	var travel := (map_bounds.size - get_viewport_rect().size / zoom).max(Vector2.ZERO) / 2
-	var target := point.clamp(center - travel, center + travel)
-	if camera.zoom == zoom and camera.position == target:
-		return
-	if camera.zoom != zoom:
-		camera.zoom = zoom
-	camera.position = target
+	# Clamp in fractional tile coordinates so the camera follows the diamond edges.
+	var origin := terrain.map_to_local(Vector2i.ZERO)
+	var offset := (point - origin) / Vector2(terrain.tile_set.tile_size)
+	var limit := float(Hedgelands.SIZE - 1)
+	var x := clampf(offset.y + offset.x, 0, limit)
+	var y := clampf(offset.y - offset.x, 0, limit)
+	camera.position = origin + Vector2(x - y, x + y) * Vector2(terrain.tile_set.tile_size) / 2
+	camera.zoom = zoom
 	camera.force_update_scroll()
+	_paint_view()
+
+
+func _paint_view() -> void:
+	var view := get_viewport_rect()
+	var visible_cells := Rect2i(terrain.local_to_map(camera.position), Vector2i.ONE)
+	for corner: Vector2 in [view.position, view.end, Vector2(view.end.x, 0), Vector2(0, view.end.y)]:
+		var cell := terrain.local_to_map(terrain.make_canvas_position_local(corner))
+		visible_cells = visible_cells.merge(Rect2i(cell, Vector2i.ONE))
+	# Keep tall sprites beyond the edge and spare rows for the next drag.
+	if painted.encloses(visible_cells.grow(2).intersection(Hedgelands.BOUNDS)):
+		return
+	var next := visible_cells.grow(4).intersection(Hedgelands.BOUNDS)
+	for cell in terrain.get_used_cells():
+		if not next.has_point(cell):
+			terrain.erase_cell(cell)
+			scenery.erase_cell(cell)
+	for y in range(next.position.y, next.end.y):
+		for x in range(next.position.x, next.end.x):
+			var cell := Vector2i(x, y)
+			if painted.has_point(cell):
+				continue
+			terrain.set_cell(cell, soil, Vector2i.ZERO)
+			match world.tile_at(cell):
+				Hedgelands.Tile.VILLAGE:
+					scenery.set_cell(cell, keep, Vector2i.ZERO)
+				Hedgelands.Tile.PINES:
+					scenery.set_cell(cell, woods, Vector2i.ZERO)
+	painted = next
+	grid.queue_redraw()
 
 
 func _draw_grid() -> void:
@@ -189,7 +253,9 @@ func _cancel_gesture() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
-		if close.visible:
+		if editor.visible:
+			_edit_seed(false)
+		elif close.visible:
 			_dismiss()
 		else:
 			get_tree().quit()
@@ -221,7 +287,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if terrain.tile_set == null:
+	if world == null or editor.visible:
 		return
 	if event is InputEventScreenTouch and not event.canceled:
 		_pointer(event.index, event.position, event.pressed)
@@ -271,7 +337,7 @@ func _pointer(index: int, point: Vector2, down: bool) -> void:
 
 
 func _select_tile() -> void:
-	if terrain.get_cell_tile_data(pending_cell) != null:
+	if Hedgelands.BOUNDS.has_point(pending_cell):
 		selection.position = terrain.map_to_local(pending_cell)
 		selection.show()
 		status.text = "Tile %s" % pending_cell

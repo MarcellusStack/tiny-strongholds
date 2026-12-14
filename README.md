@@ -27,9 +27,11 @@ adb devices
 adb install -r dist/tiny-strongholds.apk
 ```
 
-Rotate the phone to landscape to play Tiny Strongholds. Tap the center tile (1, 1), switch home and back, then rotate 180°. Check that selection survives both changes. Tap the right corner (2, 0), then outside the map. The corner should stay selected. Tap Close and check that the highlight disappears. Select a tile again and press Android Back to dismiss it. Repeat in the opposite landscape orientation. Keep signing keys and export credentials local.
+The opening world uses seed `Aldren`. Tap the seed, enter up to 12 characters and tap Start. Leave it unchanged to restart, or tap Random for a fresh seed. Seeds are case-sensitive and reproduce the starting layout within this release. Record the seed to replay it after quitting.
 
-Pinch to zoom in until the map extends beyond the screen. Drag to pan, then quickly double-tap the map to return to the village. Zoom and selection should stay unchanged.
+Tap the village at (128, 128), switch home and back, then rotate 180°. Check that selection survives both changes. Tap Close to clear it. Select a tile again and press Android Back to dismiss it. Pinch to zoom and drag to pan. Double-tap to return to the village at the same zoom without changing selection.
+
+Repeat in the other landscape orientation. Compare the nearby pines after restarting the same seed and after choosing Random. Keep signing keys and export credentials local.
 
 ### Project references
 
@@ -52,4 +54,4 @@ Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/`
 - `assets/Environment/Buildings/Village/env_buildings_village.png`
 - `assets/Environment/Terrain/Trees/env_trees_pines.png`
 
-Retry repeats the load in place. If the named file is absent from an APK, restore the file, reimport and rebuild. To exercise recovery offline in a test copy, temporarily set `terrain_path` to `"res://missing.png"` in `_ready()` before calling `_load_art()` and restore the original path on the Retry button’s `button_down` signal. Export, enable airplane mode and verify that Retry shows the patch and the first tap selects a tile in each landscape orientation.
+Retry repeats the load in place. If the named file is absent from an APK, restore the file, reimport and rebuild. To exercise recovery offline in a test copy, temporarily set `terrain_path` to `"res://missing.png"` in `_ready()` before calling `_load_art()` and restore the original path on the Retry button’s `button_down` signal. Export, enable airplane mode and verify that Retry shows the map and the first tap selects a tile in each landscape orientation.
