@@ -1,6 +1,22 @@
 extends GutTest
 
 
+func test_missing_art_can_be_retried_in_place() -> void:
+	var scene: Node = load("res://src/main.tscn").instantiate()
+	var target: Button = scene.find_child("Target")
+	var terrain: String = target.get("terrain_path")
+	target.set("terrain_path", "res://missing.png")
+	add_child_autofree(scene)
+	var status: Label = scene.find_child("Status")
+	assert_string_contains(status.text, "0/2")
+	await wait_until(func() -> bool: return target.text == "Retry", 2)
+	assert_string_contains(status.text, "missing.png")
+	target.set("terrain_path", terrain)
+	target.pressed.emit()
+	await wait_until(func() -> bool: return target.text == "Tap the keep", 2)
+	assert_false(status.visible)
+
+
 func test_one_response_per_tap_even_after_reloading() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene", "")
 	assert_ne(path, "")
@@ -13,8 +29,9 @@ func test_one_response_per_tap_even_after_reloading() -> void:
 		screen.size = Vector2i(360, 800)
 		var scene: Node = load(path).instantiate()
 		screen.add_child(scene)
-		await get_tree().process_frame
 		var target: Button = scene.find_child("Target")
+		await wait_until(func() -> bool: return target.text == "Tap the keep", 2)
+		await get_tree().process_frame
 		assert_eq(target.text, "Tap the keep")
 		var center := Vector2(screen.size) / 2
 		_send_button(screen, center, true)

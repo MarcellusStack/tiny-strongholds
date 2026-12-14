@@ -2,7 +2,7 @@
 
 ## Development
 
-Open the root `project.godot` in Godot **4.8.stable.official.6b1d9928d** (standard build, typed GDScript, Mobile renderer). Press F5 and tap the keep. Each tap increments the count once. The initial scene needs no licensed artwork.
+Install the [artwork](#artwork) before opening the root `project.godot` in Godot **4.8.stable.official.6b1d9928d** (standard build, typed GDScript, Mobile renderer). Press F5. Once the terrain and village load, tap the keep. Each tap increments the count once.
 
 ### Smoke test
 
@@ -26,6 +26,15 @@ adb install -r dist/tiny-strongholds.apk
 ```
 
 Open Tiny Strongholds. Tap once, switch home and back, then rotate. Check that the count survives both changes and the next tap adds one. Repeat in the other orientation. Keep signing keys and export credentials local.
+
+## Artwork
+
+Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/` at the project root. Keep the licensed files outside Git. Godot imports these two textures for the opening scene and the Android preset includes them explicitly.
+
+- `assets/Environment/Terrain/Main/env_terrain_main.png`
+- `assets/Environment/Buildings/Village/env_buildings_village.png`
+
+Retry repeats the load in place. If the named file is absent from an APK, restore the file, reimport and rebuild. To exercise recovery offline in a test copy, temporarily set `terrain_path` to `"res://missing.png"` in `_ready()` before calling `_load_art()` and restore the original path in the retry handler. Export, enable airplane mode and verify that Retry shows the keep and the first tap counts once in each orientation.
 
 ## Browser prototype
 
