@@ -44,7 +44,7 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
     await page.getByText('Tap the keep').waitFor()
     const ready = await canvas.screenshot()
     // Sample light ground to the left of the player.
-    const { ground, nameplate, marker, archer } = await page.evaluate(async png => {
+    const { ground, nameplate, marker, character } = await page.evaluate(async png => {
       const image = new Image()
       image.src = 'data:image/png;base64,' + png
       await image.decode()
@@ -57,11 +57,11 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
         ground: [...pixels(32, 94, 1, 1)],
         nameplate: hasGold(pixels(80, 26, 96, 18)),
         marker: hasGold(pixels(108, 72, 40, 18)),
-        archer: pixels(120, 64, 16, 6).some(channel => channel < 110),
+        character: pixels(120, 64, 16, 6).some(channel => channel < 110),
       }
     }, ready.toString('base64'))
     expect(ground.slice(0, 3).every(channel => channel > 180)).toBe(true)
-    expect({ nameplate, marker, archer }).toEqual({ nameplate: true, marker: true, archer: true })
+    expect({ nameplate, marker, character }).toEqual({ nameplate: true, marker: true, character: true })
     await page.route(terrain, route => route.fulfill({ status: 404 }))
     await page.reload()
     await page.getByText('Could not load terrain').waitFor()

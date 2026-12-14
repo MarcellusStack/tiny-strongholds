@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { type generateWorld, home, size, startingPlayer as player } from '../world'
-import archer from '../assets/Characters/Archer/chr_archer_idle.png'
+import knight from '../assets/Characters/Knight/chr_knight_idle.png'
 
 import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
 import river from '../assets/Environment/Terrain/Main/env_terrain_water.png'
@@ -13,7 +13,7 @@ import Grass from '../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { terrain, river, Water, Bridge, village, archer, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { terrain, river, Water, Bridge, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -82,8 +82,8 @@ export class KeepScene extends Phaser.Scene {
     const playerDepth = 2 * sceneryDepth + 2
     this.add.ellipse(spawn.x, spawn.y, 100, 46, 0x22232a)
       .setStrokeStyle(5, 0xffd675).setDepth(playerDepth)
-    this.textures.get('archer').add('idle', 0, 0, 0, 80, 80)
-    this.add.image(spawn.x, spawn.y, 'archer', 'idle').setOrigin(0.5, 0.78).setScale(2).setDepth(playerDepth)
+    this.textures.get('knight').add('idle', 0, 0, 0, 80, 80)
+    this.add.image(spawn.x, spawn.y, 'knight', 'idle').setOrigin(0.5, 0.75).setScale(2).setDepth(playerDepth)
     const name = this.add.text(spawn.x, spawn.y - 108, player.identity, {
       fontFamily: 'Georgia', fontStyle: 'bold', color: '#ffda85', backgroundColor: '#22232a',
       padding: { x: 8, y: 4 },
@@ -195,10 +195,10 @@ export class KeepScene extends Phaser.Scene {
     }
     this.game.events.on('mapZoom', zoom)
     this.game.events.on('mapCenter', recenter)
-    const archerBounds = new Phaser.Geom.Rectangle(spawn.x - 30, spawn.y - 94, 60, 94)
+    const playerBounds = new Phaser.Geom.Rectangle(spawn.x - 40, spawn.y - 96, 80, 96)
     const targetAt = (pointer: Phaser.Input.Pointer) => {
       const { worldX, worldY } = pointer
-      if (archerBounds.contains(worldX, worldY) || (name.visible && name.getBounds().contains(worldX, worldY))) return player
+      if (playerBounds.contains(worldX, worldY) || (name.visible && name.getBounds().contains(worldX, worldY))) return player
       return tileAt(pointer, markers)
     }
     this.input.on('pointerupoutside', cancel)

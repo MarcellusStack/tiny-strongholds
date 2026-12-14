@@ -10,7 +10,7 @@ Before running Vite or the browser tests, extract [Tiny Tiles by Odiurd](https:/
 - `src/assets/Environment/Terrain/Trees/env_trees_oaks.png`
 - `src/assets/Environment/Terrain/Trees/env_trees_pines.png`
 - `src/assets/Environment/Buildings/Village/env_buildings_village.png`
-- `src/assets/Characters/Archer/chr_archer_idle.png`
+- `src/assets/Characters/Knight/chr_knight_idle.png`
 
 ## React + TypeScript + Vite
 
