@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { canStand, type generateWorld, home, move, size, startingPlayer } from '../world'
+import { canStand, destinations, type generateWorld, home, move, size, startingPlayer } from '../world'
 import knight from '../assets/Characters/Knight/chr_knight_idle.png'
 
 import terrain from '../assets/Environment/Terrain/Main/env_terrain_main.png'
@@ -86,22 +86,19 @@ export class KeepScene extends Phaser.Scene {
       fontFamily: 'Georgia', fontStyle: 'bold', color: '#ffda85', backgroundColor: '#22232a',
       padding: { x: 8, y: 4 },
     }).setOrigin(0.5, 1).setDepth(playerDepth)
-    const destinations = Array.from({ length: 8 }, () =>
-      this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
-        .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1))
+    const highlights: Phaser.GameObjects.Polygon[] = []
     const showPlayer = () => {
       const point = position(player.col, player.row)
       knightSprite.setPosition(point.x, point.y)
       name.setPosition(point.x, point.y - 3 * halfHeight - 2)
-      let index = 0
-      for (let row = player.row - 1; row <= player.row + 1; row++) {
-        for (let col = player.col - 1; col <= player.col + 1; col++) {
-          if (move(this.world, player, col, row) === player) continue
-          const { x, y } = position(col, row)
-          destinations[index++].setPosition(x, y).setVisible(true)
-        }
+      const steps = destinations(this.world, player)
+      for (const [index, step] of steps.entries()) {
+        const tile = highlights[index] ??= this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
+          .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1)
+        const { x, y } = position(step.col, step.row)
+        tile.setPosition(x, y).setVisible(true)
       }
-      for (const tile of destinations.slice(index)) tile.setVisible(false)
+      for (const tile of highlights.slice(steps.length)) tile.setVisible(false)
     }
     showPlayer()
     const tradingVillage = this.add.image(centerX, centerY + 22, 'village')
@@ -250,10 +247,12 @@ export class KeepScene extends Phaser.Scene {
       if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
       if (tile?.col !== start.col || tile.row !== start.row) return
       const { col, row } = tile
-      const next = move(this.world, player, col, row)
+      const inspectOnly = pointer.getDuration() >= 500
+      const next = inspectOnly ? player : move(this.world, player, col, row)
       if (next !== player) {
         player = next
         showPlayer()
+        draw()
       }
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y).setVisible(true)
@@ -265,7 +264,7 @@ export class KeepScene extends Phaser.Scene {
       else if (landmark === 'Foothill site') label.value += '\nFoothill site · Defense'
       else if (landmark) label.value += '\n' + landmark
       close.hidden = false
-      if (col === home && row === home) send()
+      if (!inspectOnly && col === home && row === home) send()
     })
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)

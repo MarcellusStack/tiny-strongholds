@@ -10,8 +10,8 @@ test('walk across a bridge but never onto or diagonally past a blocker', () => {
     { ...grass, landmark: 'Trading village' },
   ]) {
     const world = [[grass, obstacle], [bridge, grass]]
-    expect(move(world, player, 1, 0)).toEqual(player)
-    expect(move(world, player, 1, 1)).toEqual(player)
+    expect(move(world, player, 1, 0)).toBe(player)
+    expect(move(world, player, 1, 1)).toBe(player)
     const across = move(world, player, 0, 1)
     expect(across).toMatchObject({ col: 0, row: 1 })
     expect(move(world, across, 1, 1)).toMatchObject({ col: 1, row: 1 })
@@ -27,7 +27,7 @@ test('walk to each of the eight neighbors, staying inside the map', () => {
   }
   const corner = move(world, player, 0, 0)
   for (const [col, row] of [[-1, 0], [0, -1], [2, 1], [0, 0]]) {
-    expect(move(world, corner, col, row)).toEqual(corner)
+    expect(move(world, corner, col, row)).toBe(corner)
   }
 })
 

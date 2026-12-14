@@ -15,6 +15,17 @@ export function move(world: Tile[][], player: typeof startingPlayer, col: number
   return { ...player, col, row }
 }
 
+export function destinations(world: Tile[][], player: typeof startingPlayer) {
+  const steps = []
+  for (let row = player.row - 1; row <= player.row + 1; row++) {
+    for (let col = player.col - 1; col <= player.col + 1; col++) {
+      const next = move(world, player, col, row)
+      if (next !== player) steps.push(next)
+    }
+  }
+  return steps
+}
+
 // Interpolate between seeded samples so neighboring tiles share contours.
 function field(random: () => number) {
   const step = 4

@@ -63,6 +63,16 @@ test.each(devices)('walk once per destination and recenter at %i × %i', async (
   const { page, canvas, activate } = await openMap(width, height, hasTouch)
   const details = page.locator('.inspection output')
   const step = await canvasPosition(canvas, 512, 304)
+  const box = await canvas.boundingBox()
+  if (hasTouch) {
+    const touch = await touchInput(page)
+    await touch('touchStart', { x: box.x + step.x, y: box.y + step.y })
+    await page.waitForTimeout(600)
+    await touch('touchEnd')
+  } else {
+    await canvas.click({ position: step, delay: 600 })
+  }
+  expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*Passable$/s)
   for (let tap = 0; tap < 3; tap++) await activate(canvas, step)
   expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*Waldläufer/s)
   await activate(canvas, await canvasPosition(canvas, 128, 240))
@@ -72,7 +82,7 @@ test.each(devices)('walk once per destination and recenter at %i × %i', async (
   expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*Waldläufer/s)
   await activate(canvas, await canvasPosition(canvas, 384, 112))
   expect(await details.innerText()).toMatch(/^Tile \(129, 127\).*Waldläufer/s)
-})
+}, 15000)
 
 test.each(devices)('restart and share a seeded map at %i × %i', async (width, height, hasTouch) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch)
