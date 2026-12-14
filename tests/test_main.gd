@@ -8,7 +8,7 @@ func test_inspect_center_edge_and_corner() -> void:
 	var scene: Node = load("res://src/main.tscn").instantiate()
 	screen.add_child(scene)
 	var status: Label = scene.find_child("Status")
-	await wait_until(func() -> bool: return status.text == "Tap a tile", 2)
+	await _wait_for_tiles(status)
 	var center := Vector2(180, 400)
 	_tap(screen, center)
 	assert_eq(status.text, "Tile (1, 1)")
@@ -24,9 +24,43 @@ func test_inspect_center_edge_and_corner() -> void:
 	assert_true(marker_center.is_equal_approx(center + Vector2(112, 0)))
 
 
+func _wait_for_tiles(status: Label) -> void:
+	await wait_until(func() -> bool: return status.text == "Tap a tile", 2)
+	await get_tree().physics_frame
+	await get_tree().process_frame
+
+
 func _tap(screen: SubViewport, point: Vector2) -> void:
 	_send_button(screen, point, true)
 	_send_button(screen, point, false)
+
+
+func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(360, 800)
+	add_child_autofree(screen)
+	var scene: Node = load("res://src/main.tscn").instantiate()
+	screen.add_child(scene)
+	var status: Label = scene.find_child("Status")
+	await _wait_for_tiles(status)
+	_touch(screen, 0, true)
+	_touch(screen, 1, true)
+	_touch(screen, 0, false)
+	_touch(screen, 0, true)
+	_touch(screen, 0, false)
+	_touch(screen, 1, false)
+	assert_eq(status.text, "Tap a tile")
+	_touch(screen, 0, true)
+	_touch(screen, 0, false)
+	assert_eq(status.text, "Tile (1, 1)")
+
+
+func _touch(screen: SubViewport, index: int, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = Vector2(180 + index * 64, 400)
+	event.pressed = down
+	screen.push_input(event, true)
 
 
 func test_missing_art_can_be_retried_in_place() -> void:
@@ -41,7 +75,7 @@ func test_missing_art_can_be_retried_in_place() -> void:
 	assert_string_contains(status.text, "missing.png")
 	scene.set("terrain_path", terrain)
 	retry.pressed.emit()
-	await wait_until(func() -> bool: return status.text == "Tap a tile", 2)
+	await _wait_for_tiles(status)
 	assert_false(retry.visible)
 	assert_eq(status.text, "Tap a tile")
 
@@ -50,12 +84,12 @@ func test_selection_survives_drag_and_rotation_after_reloading() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene", "")
 	var screen := SubViewport.new()
 	add_child_autofree(screen)
-	for launch in 2:
-		screen.size = Vector2i(360, 800)
+	for portrait: Vector2i in [Vector2i(360, 800), Vector2i(390, 844)]:
+		screen.size = portrait
 		var scene: Node = load(path).instantiate()
 		screen.add_child(scene)
 		var status: Label = scene.find_child("Status")
-		await wait_until(func() -> bool: return status.text == "Tap a tile", 2)
+		await _wait_for_tiles(status)
 		var center := Vector2(screen.size) / 2
 		_tap(screen, center)
 		_send_button(screen, center, true)
@@ -65,11 +99,11 @@ func test_selection_survives_drag_and_rotation_after_reloading() -> void:
 		screen.push_input(drag, true)
 		_send_button(screen, drag.position, false)
 		assert_eq(status.text, "Tile (1, 1)")
-		screen.size = Vector2i(800, 360)
-		await get_tree().process_frame
+		screen.size = Vector2i(portrait.y, portrait.x)
+		await get_tree().physics_frame
 		await get_tree().process_frame
 		assert_eq(status.text, "Tile (1, 1)")
-		_tap(screen, Vector2(400, 236))
+		_tap(screen, Vector2(screen.size) / 2 + Vector2(0, 56))
 		assert_eq(status.text, "Tile (2, 2)")
 		scene.free()
 

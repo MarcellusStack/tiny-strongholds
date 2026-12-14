@@ -14,6 +14,7 @@ const PINES := "res://assets/Environment/Terrain/Trees/env_trees_pines.png"
 
 var press_position: Vector2
 var tapping := false
+var touches: Dictionary[int, bool] = {}
 
 
 func _ready() -> void:
@@ -103,6 +104,7 @@ func _cancel_tap() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		touches.clear()
 		_cancel_tap()
 
 
@@ -110,12 +112,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if terrain.tile_set == null:
 		return
 	if event is InputEventScreenTouch:
-		if event.index != 0 or event.canceled:
+		if event.pressed and not event.canceled:
+			touches[event.index] = true
+		else:
+			touches.erase(event.index)
+		if event.index != 0 or event.canceled or touches.size() > 1:
 			_cancel_tap()
 		else:
 			_pointer(event.position, event.pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.device != InputEvent.DEVICE_ID_EMULATION and not event.canceled:
+		if touches.is_empty() and event.device != InputEvent.DEVICE_ID_EMULATION and not event.canceled:
 			_pointer(event.position, event.pressed)
 		elif event.canceled:
 			_cancel_tap()
