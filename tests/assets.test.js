@@ -44,7 +44,7 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
     await page.getByText('Tap the keep').waitFor()
     const ready = await canvas.screenshot()
     // Sample light ground to the left of the player.
-    const { ground, nameplate, marker, character } = await page.evaluate(async png => {
+    const { ground, pine, nameplate, marker, character } = await page.evaluate(async png => {
       const image = new Image()
       image.src = 'data:image/png;base64,' + png
       await image.decode()
@@ -54,14 +54,16 @@ test.each([[1280, 720], [360, 800], [390, 844], [800, 360], [844, 390]])(
       // Gold stands out from the grayscale map at every display scale.
       const hasGold = data => data.some((red, i) => i % 4 === 0 && red - data[i + 2] > 60)
       return {
-        ground: [...pixels(32, 94, 1, 1)],
+        ground: [...pixels(110, 80, 1, 1)],
+        pine: pixels(32, 94, 1, 1)[0],
         nameplate: hasGold(pixels(80, 33, 96, 18)),
         marker: hasGold(pixels(108, 72, 40, 18)),
         character: pixels(122, 67, 12, 6).some(channel => channel < 110),
       }
     }, ready.toString('base64'))
     expect(ground.slice(0, 3).every(channel => channel > 180)).toBe(true)
-    expect({ nameplate, marker, character }).toEqual({ nameplate: true, marker: true, character: true })
+    expect(pine).toBeLessThan(180)
+    expect({ nameplate, marker, character }).toEqual({ nameplate: true, marker: false, character: true })
     await page.route(terrain, route => route.fulfill({ status: 404 }))
     await page.reload()
     await page.getByText('Could not load terrain').waitFor()

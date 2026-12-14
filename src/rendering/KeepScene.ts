@@ -80,8 +80,6 @@ export class KeepScene extends Phaser.Scene {
     const startScroll = { x: spawn.x - centerX, y: spawn.y - centerY }
     camera.setScroll(startScroll.x, startScroll.y)
     const playerDepth = 2 * sceneryDepth + 2
-    this.add.ellipse(spawn.x, spawn.y, 60, 28, 0x22232a)
-      .setStrokeStyle(4, 0xffd675).setDepth(playerDepth)
     this.textures.get('knight').add('idle', 0, 0, 0, 80, 80)
     const knightSprite = this.add.image(spawn.x, spawn.y, 'knight', 'idle').setOrigin(0.5, 0.75).setDepth(playerDepth)
     const name = this.add.text(spawn.x, spawn.y - 88, player.identity, {
@@ -131,7 +129,7 @@ export class KeepScene extends Phaser.Scene {
           tile.border.setPosition(x, y).setVisible(true)
           tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (col !== player.col || row !== player.row))
           if (!rough) {
-            const scale = wet ? 1 : terrain === 'Brush' ? 0.5 : 0.9
+            const scale = wet || terrain === 'Brush' || terrain === 'Woodland' ? 1 : 0.9
             tile.scenery.setTexture(terrain).setScale(scale).setDepth(sceneryDepth + y)
               .setPosition(x, y - (tile.scenery.height / 2 - halfHeight) * scale)
           }
