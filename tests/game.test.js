@@ -33,10 +33,12 @@ async function openMap(width, height, hasTouch, query = '') {
   return { page, canvas: page.locator('canvas'), activate }
 }
 
-async function villagePosition(canvas) {
+async function canvasPosition(canvas, x, y) {
   const scale = (await canvas.boundingBox()).width / 768
-  return { x: 256 * scale, y: 176 * scale }
+  return { x: x * scale, y: y * scale }
 }
+
+const villagePosition = canvas => canvasPosition(canvas, 256, 176)
 
 async function touchInput(page) {
   const session = await page.context().newCDPSession(page)
@@ -71,10 +73,9 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
     const details = page.locator('.inspection output')
     expect(await details.innerText()).toContain('Passable\nAldren (Human) Waldläufer')
     expect((await canvas.screenshot()).equals(initial)).toBe(false)
-    const scale = (await canvas.boundingBox()).width / 768
-    await activate(canvas, { x: 512 * scale, y: 304 * scale })
+    await activate(canvas, await canvasPosition(canvas, 512, 304))
     expect(await details.innerText()).toMatch(/^Tile \(130, 128\).*\n.*\nPassable$/)
-    await activate(canvas, { x: 384 * scale, y: 164 * scale })
+    await activate(canvas, await canvasPosition(canvas, 384, 164))
     expect(await details.innerText()).toContain('Aldren (Human) Waldläufer')
     await activate(canvas, await villagePosition(canvas))
     expect(await details.innerText()).toContain('Trading village')
@@ -101,8 +102,10 @@ test.each(devices)('scout the Hedgelands at %i × %i', async (width, height, has
     await button('Recenter')
     await button('Zoom out')
     await button('Zoom out')
-    const dx = (col - row - 1) * 32 * scale
-    const dy = (col + row - 257) * 16 * scale
+    const columns = col - 129
+    const rows = row - 128
+    const dx = (columns - rows) * 32 * scale
+    const dy = (columns + rows) * 16 * scale
     const steps = Math.ceil(Math.max(Math.abs(dx) / (600 * scale), Math.abs(dy) / (360 * scale)))
     const x = box.x + box.width / 2 + dx / steps / 2
     const y = box.y + box.height / 2 + dy / steps / 2
