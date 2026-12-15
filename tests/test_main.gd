@@ -1,6 +1,9 @@
 extends GutTest
 
 
+const PLAYER_IDENTITY := "Aldren (Human) · Waldläufer"
+
+
 func test_enter_restart_and_randomize_world_seed() -> void:
 	var scene := await _loaded_scene()
 	var screen := scene.get_viewport() as SubViewport
@@ -20,14 +23,14 @@ func test_enter_restart_and_randomize_world_seed() -> void:
 		var start: Button = scene.find_child("Start")
 		await _tap(screen, start.get_global_rect().get_center())
 		assert_eq(seed_button.text, "Seed  Briar")
-		assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+		assert_string_contains(status.text, PLAYER_IDENTITY)
 	await _tap(screen, seed_button.get_global_rect().get_center())
 	var random: Button = scene.find_child("Random")
 	await _tap(screen, random.get_global_rect().get_center())
 	assert_ne(seed_button.text, "Seed  Briar")
 	assert_true(seed_button.visible)
 	assert_eq(_tile_heading(status), "Tile (129, 128)")
-	assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+	assert_string_contains(status.text, PLAYER_IDENTITY)
 
 
 func test_pinch_keeps_hud_fixed_and_selects_the_zoomed_tile() -> void:
@@ -49,13 +52,14 @@ func test_pan_stops_at_map_edges_and_recenter_after_rotation_keeps_zoom() -> voi
 	var scene := await _loaded_scene()
 	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
+	var initial_selection := status.text
 	_pinch(screen, 64, 256)
 	var terrain: TileMapLayer = scene.find_child("Terrain")
 	var player := terrain.map_to_local(Vector2i(129, 128))
 	_touch(screen, 0, true)
 	_drag(screen, 0, Vector2(400, 50000))
 	_touch(screen, 0, false, Vector2(400, 50000))
-	assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+	assert_eq(status.text, initial_selection)
 	await get_tree().process_frame
 	await _tap(screen, Vector2(400, 180))
 	assert_eq(_tile_heading(status), "Tile (0, 0)")
@@ -94,6 +98,7 @@ func test_pinch_tracks_midpoint_and_canceled_touch_cannot_select() -> void:
 	var scene := await _loaded_scene()
 	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
+	var initial_selection := status.text
 	_pinch(screen, 64, 128)
 	var terrain: TileMapLayer = scene.find_child("Terrain")
 	var anchor := terrain.make_canvas_position_local(Vector2(460, 180))
@@ -103,14 +108,14 @@ func test_pinch_tracks_midpoint_and_canceled_touch_cannot_select() -> void:
 	assert_true(terrain.make_canvas_position_local(Vector2(500, 180)).is_equal_approx(anchor))
 	_touch(screen, 1, false, Vector2(580, 180))
 	_touch(screen, 0, false, Vector2(420, 180))
-	assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+	assert_eq(status.text, initial_selection)
 	_touch(screen, 0, true)
 	var cancel := InputEventScreenTouch.new()
 	cancel.canceled = true
 	cancel.position = Vector2(400, 180)
 	screen.push_input(cancel, true)
 	_touch(screen, 0, false)
-	assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+	assert_eq(status.text, initial_selection)
 	var neighbor := terrain.get_global_transform_with_canvas() * terrain.map_to_local(Vector2i(129, 129))
 	_touch(screen, 0, true, neighbor)
 	_touch(screen, 0, false, neighbor)
@@ -140,7 +145,7 @@ func test_inspect_center_edge_and_corner() -> void:
 	var status: Label = scene.find_child("Status")
 	var center := Vector2(screen.size) / 2
 	await _tap(screen, center)
-	assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+	assert_string_contains(status.text, PLAYER_IDENTITY)
 	assert_eq(_tile_heading(status), "Tile (129, 128)")
 	await _tap(screen, center - Vector2(56, 28))
 	assert_string_contains(status.text, "Trading Village · Grass\nElevation 0 · Walkable")
@@ -177,6 +182,7 @@ func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
 	var scene := await _loaded_scene()
 	var screen := scene.get_viewport() as SubViewport
 	var status: Label = scene.find_child("Status")
+	var initial_selection := status.text
 	_touch(screen, 0, true)
 	_touch(screen, 1, true)
 	_touch(screen, 0, false)
@@ -186,7 +192,7 @@ func test_reusing_a_finger_during_a_pinch_does_not_select() -> void:
 	_touch(screen, 0, false)
 	_touch(screen, 1, false)
 	await wait_seconds(0.3)
-	assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+	assert_eq(status.text, initial_selection)
 	_touch(screen, 0, true, Vector2(366, 167))
 	_touch(screen, 0, false, Vector2(366, 167))
 	await wait_seconds(0.3)
@@ -241,7 +247,7 @@ func test_missing_art_can_be_retried_in_place() -> void:
 	retry.pressed.emit()
 	await _wait_for_tiles(status)
 	assert_false(retry.visible)
-	assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+	assert_string_contains(status.text, PLAYER_IDENTITY)
 
 
 func test_selection_survives_drag_and_resize_after_reloading() -> void:
@@ -259,7 +265,7 @@ func test_selection_survives_drag_and_resize_after_reloading() -> void:
 		var marker: Line2D = scene.find_child("Selection")
 		assert_true(marker.is_visible_in_tree())
 		assert_true(marker.get_global_transform_with_canvas().origin.is_equal_approx(center))
-		assert_string_contains(status.text, "Aldren (Human) · Waldläufer")
+		assert_string_contains(status.text, PLAYER_IDENTITY)
 		await _tap(screen, center)
 		assert_eq(_tile_heading(status), "Tile (129, 128)")
 		_send_button(screen, center, true)
