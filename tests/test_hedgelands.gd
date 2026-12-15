@@ -2,10 +2,11 @@ extends GutTest
 
 const Hedgelands := preload("res://src/world/hedgelands.gd")
 const RIVER := [Hedgelands.Tile.WATER, Hedgelands.Tile.BRIDGE]
+const RIVER_SEEDS := ["Aldren", "Briar", "0", "Oak", "Delta"]
 
 
 func test_rivers_run_edge_to_edge_without_gaps_or_forks() -> void:
-	for value: String in ["Aldren", "Briar", "0", "Oak", "Delta"]:
+	for value: String in RIVER_SEEDS:
 		var region := Hedgelands.new(value)
 		var ends := Vector2i.ZERO
 		for y in Hedgelands.SIZE:
@@ -26,7 +27,7 @@ func test_rivers_run_edge_to_edge_without_gaps_or_forks() -> void:
 
 
 func test_rivers_split_the_region_until_crossed_by_bridge() -> void:
-	for value: String in ["Aldren", "Briar", "0", "Oak", "Delta"]:
+	for value: String in RIVER_SEEDS:
 		var region := Hedgelands.new(value)
 		var routes := AStarGrid2D.new()
 		routes.region = Hedgelands.BOUNDS
