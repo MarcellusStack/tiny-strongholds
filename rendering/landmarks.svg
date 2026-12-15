@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1344" height="160" viewBox="0 0 1344 160">
+  <g stroke="#383838" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="#fafafa">
+    <!-- Riverside pennant -->
+    <path fill="#aaa" d="M37 110l49-24 64 29-52 25z"/>
+    <path d="M77 115V17q38-19 79 4l-22 16 21 24q-44-21-78-2Z"/>
+    <path fill="none" d="M91 33q9-8 26 0m-26 11q9-8 26 0"/>
+    <!-- Foothill standard -->
+    <g transform="translate(192)">
+      <path fill="#bbb" d="M17 111l39-52 16 10 16-8 33 51-51 22Z"/>
+      <path d="M72 69l14-17 25 8 21 27 14-2 27 31-52 23Z"/>
+      <path fill="#444" d="M82 95V15h67v43l-33 17-34-17Z"/>
+      <path stroke="#fff" fill="none" d="M96 51l17-21 19 21"/>
+    </g>
+    <!-- Hunt tracks -->
+    <g transform="translate(384)" fill="#444" stroke="#fafafa">
+      <path d="M43 108Q44 95 78 71Q97 55 116 73L149 105Q162 144 116 129Q97 120 74 131Q36 142 43 108Z"/>
+      <ellipse cx="39" cy="73" rx="15" ry="21"/><ellipse cx="76" cy="42" rx="16" ry="24"/>
+      <ellipse cx="116" cy="42" rx="16" ry="24"/><ellipse cx="153" cy="73" rx="15" ry="21"/>
+    </g>
+    <!-- Surface vein -->
+    <g transform="translate(576)">
+      <path fill="#888" d="M19 110l18-37 47-15 42 17 26-3 22 42-50 24-48-7Z"/>
+      <path d="M62 88L53 49l16-15 20 19 2 47ZM95 96l9-59 21-19 15 29-22 59Z"/>
+      <path fill="none" d="M69 34l9 54m47-70-11 38-9 37m-68-20 21 30 18 28m76-59-23 42-5 24"/>
+    </g>
+    <!-- Broken masonry -->
+    <g transform="translate(768)">
+      <path fill="#999" d="M31 109V40l29-14 25 12v41l39-20 33 17v37l-60 29Z"/>
+      <path d="M31 40l28 14v23l20 9v20l18 9v27l-66-33Zm28 14 26-16m12 77 60-29m-126-7 28 14v28m58-16v24"/>
+      <path d="M128 121V84l26-13 18 9v35l-25 13Z"/>
+    </g>
+    <!-- Wayside shrine -->
+    <g transform="translate(960)">
+      <path fill="#999" d="M28 110l68-33 68 33v9l-68 33-68-33Z"/>
+      <path d="M28 110l68-33 68 33-68 33Zm37-3 6-68 25-27 25 27 6 68-31 16Z"/>
+      <path fill="#555" d="M96 39l13 22-13 21-13-21Z"/>
+    </g>
+    <!-- Abandoned tent -->
+    <g transform="translate(1152)">
+      <path fill="#bbb" d="M14 105l50-83 70 30 44 59-66 31Z"/>
+      <path d="M14 105l50-83 48 120Z"/>
+      <path fill="#444" d="M38 115l24-47 20 62Z"/>
+      <path d="M56 10l15 23m2-24L57 34m38 24 48 65"/>
+    </g>
+  </g>
+</svg>

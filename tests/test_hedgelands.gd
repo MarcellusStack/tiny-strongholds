@@ -5,6 +5,47 @@ const RIVER := [Hedgelands.Tile.WATER, Hedgelands.Tile.BRIDGE]
 const RIVER_SEEDS := ["Aldren", "Briar", "0", "Oak", "Delta"]
 
 
+func test_settlements_and_hunt_replay_across_rivers() -> void:
+	for value: String in RIVER_SEEDS:
+		var region := Hedgelands.new(value)
+		var places := region.landmarks
+		assert_eq(places, Hedgelands.new(value).landmarks, value)
+		assert_eq(places[Hedgelands.VILLAGE], "Trading Village")
+		var river: Vector2i = places.find_key("Riverside site")
+		var hills: Vector2i = places.find_key("Foothill site")
+		assert_gte(river.distance_to(hills), 50.0)
+		assert_eq(region.tile_at(river), Hedgelands.Tile.GRASS)
+		assert_eq(region.tile_at(river + Vector2i.LEFT), Hedgelands.Tile.WATER)
+		assert_eq(region.elevation_at(hills), 1)
+		assert_has(places.values(), "Hunt area")
+		for site: Vector2i in [river, hills]:
+			var woods := false
+			var ore := false
+			for y in range(-5, 6):
+				for x in range(-5, 6):
+					var cell := site + Vector2i(x, y)
+					woods = woods or region.tile_at(cell) == Hedgelands.Tile.WOODLAND
+					ore = ore or places.get(cell, "") == "Surface ore"
+			assert_true(woods, value)
+			assert_true(ore, value)
+
+
+func test_discoveries_are_spread_across_the_region() -> void:
+	for value: String in RIVER_SEEDS:
+		var places := Hedgelands.new(value).landmarks
+		for kind: String in ["Ruins", "Shrine", "Abandoned camp"]:
+			assert_has(places.values(), kind)
+		var spaced := 0
+		for cell: Vector2i in places:
+			var nearest := INF
+			for other: Vector2i in places:
+				if other != cell:
+					nearest = minf(nearest, cell.distance_to(other))
+			if nearest >= 15 and nearest <= 25:
+				spaced += 1
+		assert_gt(spaced, 100, value)
+
+
 func test_rivers_run_edge_to_edge_without_gaps_or_forks() -> void:
 	for value: String in RIVER_SEEDS:
 		var region := Hedgelands.new(value)
@@ -44,12 +85,17 @@ func test_rivers_split_the_region_until_crossed_by_bridge() -> void:
 				elif region.tile_at(cell) == Hedgelands.Tile.BRIDGE:
 					bridges.append(cell)
 		assert_false(bridges.is_empty(), value)
+		for cell: Vector2i in region.landmarks:
+			assert_false(routes.get_id_path(Hedgelands.VILLAGE, cell).is_empty(), str(cell))
+			assert_false(region.tile_at(cell) in RIVER)
 		for bridge in bridges:
 			assert_false(routes.get_id_path(Hedgelands.VILLAGE, bridge).is_empty(), str(bridge))
 			assert_true(region.is_traversable(bridge + Vector2i.LEFT))
 			assert_true(region.is_traversable(bridge + Vector2i.RIGHT))
 		for bridge in bridges:
 			routes.set_point_solid(bridge)
+		for destination: String in ["Riverside site", "Foothill site", "Hunt area"]:
+			assert_true(routes.get_id_path(Hedgelands.VILLAGE, region.landmarks.find_key(destination)).is_empty())
 		for bridge in bridges:
 			assert_true(routes.get_id_path(bridge + Vector2i.LEFT, bridge + Vector2i.RIGHT).is_empty())
 

@@ -8,6 +8,8 @@ const MAX_ZOOM := 1.75
 const MOUSE := -1
 const VILLAGE := "res://assets/Environment/Buildings/Village/env_buildings_village.png"
 const WATER := "res://assets/Environment/Terrain/Main/env_terrain_water.png"
+const MARKERS := ["Riverside site", "Foothill site", "Hunt area", "Surface ore",
+		"Ruins", "Shrine", "Abandoned camp"]
 const SCENERY := {
 	Hedgelands.Tile.WATER: "res://rendering/ripples.svg",
 	Hedgelands.Tile.BRIDGE: "res://rendering/bridge.svg",
@@ -46,6 +48,7 @@ var world: Hedgelands
 var painted: Rect2i
 var soil: int
 var village_source_id: int
+var marker_source_id: int
 var rough: int
 var water: int
 var scenery_ids: Dictionary[int, int] = {}
@@ -110,7 +113,7 @@ func _dismiss() -> void:
 func _load_art() -> void:
 	retry.hide()
 	_layout()
-	var total := 3 + SCENERY.size()
+	var total := 4 + SCENERY.size()
 	status.text = "Loading terrain  0/%d" % total
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -143,6 +146,18 @@ func _load_art() -> void:
 		if texture == null:
 			return
 		scenery_ids[tile] = _add_tile(tiles, texture, LIFT.get(tile, 0))
+	status.text = "Loading landmarks  %d/%d" % [total - 1, total]
+	await get_tree().process_frame
+	var sheet := _load_texture_or_show_retry("res://rendering/landmarks.svg")
+	if sheet == null:
+		return
+	var atlas := TileSetAtlasSource.new()
+	atlas.texture = sheet
+	atlas.texture_region_size = Vector2i(192, 160)
+	marker_source_id = tiles.add_source(atlas)
+	for i in MARKERS.size():
+		atlas.create_tile(Vector2i(i, 0))
+		atlas.get_tile_data(Vector2i(i, 0), 0).texture_origin = Vector2i(0, 32)
 	terrain.tile_set = tiles
 	scenery.tile_set = tiles
 	var half := ground.get_size() / 2
@@ -239,6 +254,9 @@ func _paint_view() -> void:
 			terrain.set_cell(cell, base, Vector2i.ZERO)
 			if cell == Hedgelands.VILLAGE:
 				scenery.set_cell(cell, village_source_id, Vector2i.ZERO)
+			elif world.landmarks.has(cell):
+				var marker := MARKERS.find(world.landmarks[cell])
+				scenery.set_cell(cell, marker_source_id, Vector2i(marker, 0))
 			elif scenery_ids.has(tile):
 				scenery.set_cell(cell, scenery_ids[tile], Vector2i.ZERO)
 	painted = next
@@ -374,8 +392,8 @@ func _select_tile() -> void:
 		selection.position = terrain.map_to_local(pending_cell)
 		selection.show()
 		var description: String = Hedgelands.Tile.find_key(world.tile_at(pending_cell)).capitalize()
-		if pending_cell == Hedgelands.VILLAGE:
-			description = "Village · " + description
+		if world.landmarks.has(pending_cell):
+			description = world.landmarks[pending_cell] + " · " + description
 		var travel := "Walkable" if world.is_traversable(pending_cell) else "Impassable"
 		status.text = "Tile %s\n%s\nElevation %d · %s" % [
 			pending_cell, description, world.elevation_at(pending_cell), travel]

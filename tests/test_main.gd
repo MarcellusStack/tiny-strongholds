@@ -137,7 +137,7 @@ func test_inspect_center_edge_and_corner() -> void:
 	var status: Label = scene.find_child("Status")
 	var center := Vector2(screen.size) / 2
 	await _tap(screen, center)
-	assert_string_contains(status.text, "Village · Grass\nElevation 0 · Walkable")
+	assert_string_contains(status.text, "Trading Village · Grass\nElevation 0 · Walkable")
 	assert_eq(_tile_heading(status), "Tile (128, 128)")
 	await _tap(screen, center + Vector2(56, 28))
 	assert_eq(_tile_heading(status), "Tile (129, 128)")
@@ -228,7 +228,7 @@ func test_missing_art_can_be_retried_in_place() -> void:
 	scene.set("terrain_path", "res://missing.png")
 	add_child_autofree(scene)
 	var status: Label = scene.find_child("Status")
-	assert_string_contains(status.text, "0/9")
+	assert_string_contains(status.text, "0/10")
 	await wait_until(func() -> bool: return retry.visible, 2)
 	assert_string_contains(status.text, "missing.png")
 	scene.set("terrain_path", terrain)

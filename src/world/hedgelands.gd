@@ -7,6 +7,7 @@ const VILLAGE := Vector2i(128, 128)
 enum Tile { GRASS, ROUGH, WOODLAND, BRUSH, FOOTHILLS, MOUNTAINS, WATER, BRIDGE }
 
 var world_seed: String
+var landmarks: Dictionary[Vector2i, String] = {VILLAGE: "Trading Village"}
 var _tiles := PackedByteArray()
 
 
@@ -49,9 +50,65 @@ func _init(value: String) -> void:
 	for center: int in [west, east]:
 		for direction: int in [-1, 1]:
 			_carve_river(rng, center, direction)
-	# Keep the village connected to both crossings.
-	for x in range(west, east + 1):
+	rng.seed = seeds.decode_s64(16)
+	var hills := Vector2i(west - rng.randi_range(10, 18), VILLAGE.y)
+	var hunt := Vector2i(rng.randi_range(196, 236), VILLAGE.y)
+	# Keep the village connected through both crossings.
+	for x in range(hills.x, hunt.x + 1):
 		_lower_peak(Vector2i(x, VILLAGE.y))
+	landmarks[hunt] = "Hunt area"
+	landmarks[hills] = "Foothill site"
+
+	# The outer bank connects to the bridge even around bends.
+	var offset := rng.randi_range(16, 22)
+	var direction := 1 if rng.randf() < 0.5 else -1
+	var river: Vector2i
+	for distance in range(offset, offset + 5):
+		var row := VILLAGE.y + direction * distance
+		river = Vector2i(_tiles.rfind(Tile.WATER, (row + 1) * SIZE - 1) % SIZE + 1, row)
+		if tile_at(river + Vector2i.UP) != Tile.WATER and tile_at(river + Vector2i.DOWN) != Tile.WATER:
+			break
+	landmarks[river] = "Riverside site"
+	for site: Vector2i in [river, hills]:
+		var ground := Tile.GRASS if site == river else Tile.FOOTHILLS
+		var index := site.y * SIZE + site.x
+		for dy in range(-1, 2):
+			_tiles[index + dy * SIZE] = ground
+		_tiles[index + 1] = ground
+		_tiles[index + 2] = Tile.WOODLAND
+		_tiles[index + 3] = Tile.WOODLAND
+		_tiles[index + 4] = Tile.ROUGH
+		landmarks[site + Vector2i(4, 0)] = "Surface ore"
+	_scatter_discoveries(rng)
+
+
+func _scatter_discoveries(rng: RandomNumberGenerator) -> void:
+	var routes := AStarGrid2D.new()
+	routes.region = BOUNDS
+	routes.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	routes.jumping_enabled = true
+	routes.update()
+	for y in SIZE:
+		for x in SIZE:
+			var cell := Vector2i(x, y)
+			if not is_traversable(cell):
+				routes.set_point_solid(cell)
+
+	const KINDS := ["Ruins", "Shrine", "Abandoned camp", "Surface ore"]
+	var count := 0
+	for y in range(8, SIZE, 20):
+		for x in range(8, SIZE, 20):
+			for attempt in 6:
+				var cell := Vector2i(x + rng.randi_range(-4, 4), y + rng.randi_range(-4, 4))
+				if tile_at(cell) in [Tile.WOODLAND, Tile.BRIDGE] or routes.is_point_solid(cell):
+					continue
+				if landmarks.keys().any(func(point: Vector2i) -> bool: return cell.distance_to(point) < 15):
+					continue
+				if routes.get_id_path(VILLAGE, cell).is_empty():
+					continue
+				landmarks[cell] = KINDS[count] if count < KINDS.size() else KINDS[rng.randi_range(0, 3)]
+				count += 1
+				break
 
 
 func _carve_river(rng: RandomNumberGenerator, center: int, direction: int) -> void:
