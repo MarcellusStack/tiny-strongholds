@@ -29,7 +29,7 @@ adb install -r dist/tiny-strongholds.apk
 
 The opening world uses seed `Aldren`. Tap the seed, enter up to 12 characters and tap Start. Leave it unchanged to restart, or tap Random for a fresh seed. Seeds are case-sensitive and reproduce the starting layout within this release. Record the seed to replay it after quitting.
 
-Tap the village at (128, 128), switch home and back, then rotate 180°. Check that selection survives both changes. Tap Close to clear it. Select a tile again and press Android Back to dismiss it. Pinch to zoom and drag to pan. Double-tap to return to the village at the same zoom without changing selection.
+Check that the idle knight starts selected at (129, 128) as an Aldren (Human) Waldläufer. Tap the village at (128, 128), switch home and back, then rotate 180°. Check that selection survives both changes. Tap Close to clear it. Select a tile again and press Android Back to dismiss it. Pinch to zoom and drag to pan. Double-tap to return to the player at the same zoom without changing selection.
 
 Repeat in the other landscape orientation. Compare terrain boundaries after restarting the same seed and after choosing Random. Tap low slopes (walkable foothills, elevation 1) and pointed peaks (impassable mountains, elevation 2). Flat land is elevation 0. Dark ground is rough, tufts mark brush and pines mark woodland. Keep signing keys and export credentials local.
 
@@ -52,6 +52,7 @@ This workstation uses a local, Git-ignored `.codex/config.toml` with a pinned `g
 
 Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/` at the project root. Keep the licensed files outside Git. The Android preset includes these textures explicitly.
 
+- `assets/Characters/Knight/chr_knight_idle.png`
 - `assets/Environment/Terrain/Main/env_terrain_main.png`
 - `assets/Environment/Terrain/Main/env_terrain_water.png`
 - `assets/Environment/Buildings/Village/env_buildings_village.png`

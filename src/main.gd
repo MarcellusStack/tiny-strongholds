@@ -8,6 +8,7 @@ const MAX_ZOOM := 1.75
 const MOUSE := -1
 const VILLAGE := "res://assets/Environment/Buildings/Village/env_buildings_village.png"
 const WATER := "res://assets/Environment/Terrain/Main/env_terrain_water.png"
+const KNIGHT := "res://assets/Characters/Knight/chr_knight_idle.png"
 const Landmark := Hedgelands.Landmark
 const LABELS := {
 	Landmark.TRADING_VILLAGE: "Trading Village",
@@ -44,6 +45,7 @@ const LIFT := {Hedgelands.Tile.WOODLAND: 30, Hedgelands.Tile.MOUNTAINS: 64}
 @onready var grid: Node2D = $Grid
 @onready var scenery: TileMapLayer = $Scenery
 @onready var selection: Line2D = $Selection
+@onready var player: AnimatedSprite2D = $Player
 @onready var camera: Camera2D = $Camera2D
 @onready var tap_delay: Timer = $TapDelay
 
@@ -122,7 +124,7 @@ func _dismiss() -> void:
 func _load_art() -> void:
 	retry.hide()
 	_layout()
-	var total := 4 + SCENERY.size()
+	var total := 5 + SCENERY.size()
 	status.text = "Loading terrain  0/%d" % total
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -155,7 +157,7 @@ func _load_art() -> void:
 		if texture == null:
 			return
 		scenery_ids[tile] = _add_tile(tiles, texture, LIFT.get(tile, 0))
-	status.text = "Loading landmarks  %d/%d" % [total - 1, total]
+	status.text = "Loading landmarks  %d/%d" % [total - 2, total]
 	await get_tree().process_frame
 	var sheet := _load_texture_or_show_retry("res://src/rendering/landmarks.svg")
 	if sheet == null:
@@ -167,6 +169,20 @@ func _load_art() -> void:
 	for i in atlas.get_atlas_grid_size().x:
 		atlas.create_tile(Vector2i(i, 0))
 		atlas.get_tile_data(Vector2i(i, 0), 0).texture_origin = Vector2i(0, 32)
+	status.text = "Loading player  %d/%d" % [total - 1, total]
+	await get_tree().process_frame
+	var knight := _load_texture_or_show_retry(KNIGHT)
+	if knight == null:
+		return
+	var frames := SpriteFrames.new()
+	frames.rename_animation(&"default", &"idle")
+	for i in 4:
+		var frame := AtlasTexture.new()
+		frame.atlas = knight
+		frame.region = Rect2(i * 80, 0, 80, 80)
+		frames.add_frame(&"idle", frame)
+	player.sprite_frames = frames
+	player.play(&"idle")
 	terrain.tile_set = tiles
 	scenery.tile_set = tiles
 	var half := ground.get_size() / 2
@@ -204,16 +220,18 @@ func _start_world(value: String) -> void:
 	seed_button.text = "Seed  " + value
 	seed_button.show()
 	_edit_seed(false)
-	_dismiss()
 	terrain.clear()
 	scenery.clear()
 	painted = Rect2i()
-	_move_camera(terrain.map_to_local(Hedgelands.VILLAGE), Vector2.ONE * MIN_ZOOM)
+	player.position = terrain.map_to_local(world.player_cell)
+	_move_camera(player.position, Vector2.ONE * MIN_ZOOM)
+	pending_cell = world.player_cell
+	_select_tile()
 
 
 func _recenter() -> void:
 	_cancel_gesture()
-	_move_camera(terrain.map_to_local(Hedgelands.VILLAGE))
+	_move_camera(player.position)
 
 
 func _zoom_at(factor: float, previous: Vector2, point: Vector2) -> void:
@@ -401,6 +419,8 @@ func _select_tile() -> void:
 		selection.position = terrain.map_to_local(pending_cell)
 		selection.show()
 		var description: String = Hedgelands.Tile.find_key(world.tile_at(pending_cell)).capitalize()
+		if pending_cell == world.player_cell:
+			description = "Aldren (Human) · Waldläufer\n" + description
 		if world.landmarks.has(pending_cell):
 			description = LABELS[world.landmarks[pending_cell]] + " · " + description
 		var travel := "Walkable" if world.is_traversable(pending_cell) else "Impassable"

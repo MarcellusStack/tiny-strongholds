@@ -6,6 +6,16 @@ const RIVER := [Hedgelands.Tile.WATER, Hedgelands.Tile.BRIDGE]
 const RIVER_SEEDS := ["Aldren", "Briar", "0", "Oak", "Delta"]
 
 
+func test_player_starts_beside_village_with_an_open_step() -> void:
+	for value: String in RIVER_SEEDS:
+		var region := Hedgelands.new(value)
+		var spawn: Vector2i = region.player_cell
+		assert_eq(spawn.distance_to(Hedgelands.VILLAGE), 1.0, value)
+		for cell: Vector2i in [spawn, spawn + Vector2i.DOWN]:
+			assert_true(region.is_traversable(cell), value)
+			assert_false(region.landmarks.has(cell), value)
+
+
 func test_settlements_and_hunt_replay_across_rivers() -> void:
 	for value: String in RIVER_SEEDS:
 		var region := Hedgelands.new(value)

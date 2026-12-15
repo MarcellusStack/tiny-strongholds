@@ -10,6 +10,7 @@ enum Landmark { RIVERSIDE_SITE, FOOTHILL_SITE, HUNT_AREA, SURFACE_ORE, RUINS, SH
 		ABANDONED_CAMP, TRADING_VILLAGE }
 
 var world_seed: String
+var player_cell := VILLAGE + Vector2i.RIGHT
 var landmarks: Dictionary[Vector2i, Landmark] = {VILLAGE: Landmark.TRADING_VILLAGE}
 var _tiles := PackedByteArray()
 
