@@ -7,7 +7,10 @@ const MIN_ZOOM := 0.4375
 const MAX_ZOOM := 1.75
 const MOUSE := -1
 const VILLAGE := "res://assets/Environment/Buildings/Village/env_buildings_village.png"
+const WATER := "res://assets/Environment/Terrain/Main/env_terrain_water.png"
 const SCENERY := {
+	Hedgelands.Tile.WATER: "res://rendering/ripples.svg",
+	Hedgelands.Tile.BRIDGE: "res://rendering/bridge.svg",
 	Hedgelands.Tile.WOODLAND: "res://assets/Environment/Terrain/Trees/env_trees_pines.png",
 	Hedgelands.Tile.BRUSH: "res://assets/Environment/Terrain/Grass/env_grass_a.png",
 	Hedgelands.Tile.FOOTHILLS: "res://assets/Environment/Terrain/Hills/env_hills_a.png",
@@ -44,6 +47,7 @@ var painted: Rect2i
 var soil: int
 var village_source_id: int
 var rough: int
+var water: int
 var scenery_ids: Dictionary[int, int] = {}
 var keyboard_height: int
 var display_safe_area: Rect2i
@@ -106,7 +110,7 @@ func _dismiss() -> void:
 func _load_art() -> void:
 	retry.hide()
 	_layout()
-	var total := 2 + SCENERY.size()
+	var total := 3 + SCENERY.size()
 	status.text = "Loading terrain  0/%d" % total
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -118,18 +122,22 @@ func _load_art() -> void:
 	var village := _load_texture_or_show_retry(VILLAGE)
 	if village == null:
 		return
+	status.text = "Loading water  2/%d" % total
+	await get_tree().process_frame
+	var river := _load_texture_or_show_retry(WATER)
+	if river == null:
+		return
 	var tiles := TileSet.new()
 	tiles.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
 	tiles.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
 	tiles.tile_size = ground.get_size()
 	soil = _add_tile(tiles, ground)
-	rough = _add_tile(tiles, ground)
-	var source := tiles.get_source(rough) as TileSetAtlasSource
-	source.get_tile_data(Vector2i.ZERO, 0).modulate = Color(0.78, 0.78, 0.78)
+	rough = _add_tile(tiles, ground, 0, Color(0.78, 0.78, 0.78))
+	water = _add_tile(tiles, river, 0, Color(0.63, 0.63, 0.63))
 	village_source_id = _add_tile(tiles, village, 64)
 	scenery_ids.clear()
 	for tile: int in SCENERY:
-		status.text = "Loading scenery  %d/%d" % [2 + scenery_ids.size(), total]
+		status.text = "Loading scenery  %d/%d" % [3 + scenery_ids.size(), total]
 		await get_tree().process_frame
 		var texture := _load_texture_or_show_retry(SCENERY[tile])
 		if texture == null:
@@ -223,7 +231,12 @@ func _paint_view() -> void:
 			if painted.has_point(cell):
 				continue
 			var tile := world.tile_at(cell)
-			terrain.set_cell(cell, rough if tile == Hedgelands.Tile.ROUGH else soil, Vector2i.ZERO)
+			var base := soil
+			if tile == Hedgelands.Tile.ROUGH:
+				base = rough
+			elif tile in [Hedgelands.Tile.WATER, Hedgelands.Tile.BRIDGE]:
+				base = water
+			terrain.set_cell(cell, base, Vector2i.ZERO)
 			if cell == Hedgelands.VILLAGE:
 				scenery.set_cell(cell, village_source_id, Vector2i.ZERO)
 			elif scenery_ids.has(tile):
@@ -240,13 +253,15 @@ func _draw_grid() -> void:
 		grid.draw_polyline(outline, Color(0, 0, 0, 0.12), 2.0, true)
 
 
-func _add_tile(tiles: TileSet, texture: Texture2D, lift: int = 0) -> int:
+func _add_tile(tiles: TileSet, texture: Texture2D, lift: int = 0, tint := Color.WHITE) -> int:
 	var atlas := TileSetAtlasSource.new()
 	atlas.texture = texture
 	atlas.texture_region_size = texture.get_size()
 	var id := tiles.add_source(atlas)
 	atlas.create_tile(Vector2i.ZERO)
-	atlas.get_tile_data(Vector2i.ZERO, 0).texture_origin = Vector2i(0, lift)
+	var data := atlas.get_tile_data(Vector2i.ZERO, 0)
+	data.texture_origin = Vector2i(0, lift)
+	data.modulate = tint
 	return id
 
 

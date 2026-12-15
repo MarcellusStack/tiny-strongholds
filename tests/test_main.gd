@@ -228,7 +228,7 @@ func test_missing_art_can_be_retried_in_place() -> void:
 	scene.set("terrain_path", "res://missing.png")
 	add_child_autofree(scene)
 	var status: Label = scene.find_child("Status")
-	assert_string_contains(status.text, "0/6")
+	assert_string_contains(status.text, "0/9")
 	await wait_until(func() -> bool: return retry.visible, 2)
 	assert_string_contains(status.text, "missing.png")
 	scene.set("terrain_path", terrain)

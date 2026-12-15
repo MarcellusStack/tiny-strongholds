@@ -1,6 +1,56 @@
 extends GutTest
 
 const Hedgelands := preload("res://src/world/hedgelands.gd")
+const RIVER := [Hedgelands.Tile.WATER, Hedgelands.Tile.BRIDGE]
+
+
+func test_rivers_run_edge_to_edge_without_gaps_or_forks() -> void:
+	for value: String in ["Aldren", "Briar", "0", "Oak", "Delta"]:
+		var region := Hedgelands.new(value)
+		var ends := Vector2i.ZERO
+		for y in Hedgelands.SIZE:
+			for x in Hedgelands.SIZE:
+				var cell := Vector2i(x, y)
+				if region.tile_at(cell) not in RIVER:
+					continue
+				var neighbors := 0
+				for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					if region.tile_at(cell + step) in RIVER:
+						neighbors += 1
+				if y == 0:
+					ends.x += 1
+				elif y == Hedgelands.SIZE - 1:
+					ends.y += 1
+				assert_eq(neighbors, 1 if y in [0, Hedgelands.SIZE - 1] else 2, str(cell))
+		assert_eq(ends, Vector2i(2, 2), value)
+
+
+func test_rivers_split_the_region_until_crossed_by_bridge() -> void:
+	for value: String in ["Aldren", "Briar", "0", "Oak", "Delta"]:
+		var region := Hedgelands.new(value)
+		var routes := AStarGrid2D.new()
+		routes.region = Hedgelands.BOUNDS
+		routes.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+		routes.update()
+		var bridges: Array[Vector2i] = []
+		for y in Hedgelands.SIZE:
+			for x in Hedgelands.SIZE:
+				var cell := Vector2i(x, y)
+				if not region.is_traversable(cell):
+					routes.set_point_solid(cell)
+				if region.tile_at(cell) == Hedgelands.Tile.WATER:
+					assert_true(routes.is_point_solid(cell))
+				elif region.tile_at(cell) == Hedgelands.Tile.BRIDGE:
+					bridges.append(cell)
+		assert_false(bridges.is_empty(), value)
+		for bridge in bridges:
+			assert_false(routes.get_id_path(Hedgelands.VILLAGE, bridge).is_empty(), str(bridge))
+			assert_true(region.is_traversable(bridge + Vector2i.LEFT))
+			assert_true(region.is_traversable(bridge + Vector2i.RIGHT))
+		for bridge in bridges:
+			routes.set_point_solid(bridge)
+		for bridge in bridges:
+			assert_true(routes.get_id_path(bridge + Vector2i.LEFT, bridge + Vector2i.RIGHT).is_empty())
 
 
 func test_seeded_patches_and_open_village_approaches() -> void:
@@ -15,6 +65,8 @@ func test_seeded_patches_and_open_village_approaches() -> void:
 				if tile != replay.tile_at(cell):
 					fail_test("Terrain changed for %s at %s" % [value, cell])
 					return
+				if tile in RIVER:
+					continue
 				if tile == region.tile_at(cell + Vector2i.RIGHT) and tile == region.tile_at(cell + Vector2i.DOWN):
 					patches[tile] = cell
 		assert_eq(patches.size(), 6, value)

@@ -33,6 +33,8 @@ Tap the village at (128, 128), switch home and back, then rotate 180°. Check th
 
 Repeat in the other landscape orientation. Compare terrain boundaries after restarting the same seed and after choosing Random. Tap low slopes (walkable foothills, elevation 1) and pointed peaks (impassable mountains, elevation 2). Flat land is elevation 0. Dark ground is rough, tufts mark brush and pines mark woodland. Keep signing keys and export credentials local.
 
+On seed `Aldren`, pan southeast from the village to (139, 128). Tap the bridge and both banks to check that each is walkable. Tap the ripples at (139, 127) to check that water is impassable. Rotate 180° and repeat.
+
 ### Project references
 
 - [Game blueprint](docs/blueprint.md)
@@ -51,6 +53,7 @@ This workstation uses a local, Git-ignored `.codex/config.toml` with a pinned `g
 Extract [Tiny Tiles by Odiurd](https://odiurd.itch.io/tiny-tiles) into `assets/` at the project root. Keep the licensed files outside Git. The Android preset includes these textures explicitly.
 
 - `assets/Environment/Terrain/Main/env_terrain_main.png`
+- `assets/Environment/Terrain/Main/env_terrain_water.png`
 - `assets/Environment/Buildings/Village/env_buildings_village.png`
 - `assets/Environment/Terrain/Trees/env_trees_pines.png`
 - `assets/Environment/Terrain/Grass/env_grass_a.png`

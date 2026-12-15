@@ -4,7 +4,7 @@ const SIZE := 256
 const BOUNDS := Rect2i(0, 0, SIZE, SIZE)
 const VILLAGE := Vector2i(128, 128)
 
-enum Tile { GRASS, ROUGH, WOODLAND, BRUSH, FOOTHILLS, MOUNTAINS }
+enum Tile { GRASS, ROUGH, WOODLAND, BRUSH, FOOTHILLS, MOUNTAINS, WATER, BRIDGE }
 
 var world_seed: String
 var _tiles := PackedByteArray()
@@ -42,6 +42,45 @@ func _init(value: String) -> void:
 			elif growth < -0.32:
 				tile = Tile.ROUGH
 			_tiles[y * SIZE + x] = tile
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seeds.decode_s64(8)
+	var east := VILLAGE.x + rng.randi_range(8, 11)
+	var west := rng.randi_range(54, 74)
+	for center: int in [west, east]:
+		for direction: int in [-1, 1]:
+			_carve_river(rng, center, direction)
+	# Keep the village connected to both crossings.
+	for x in range(west, east + 1):
+		_lower_peak(Vector2i(x, VILLAGE.y))
+
+
+func _carve_river(rng: RandomNumberGenerator, center: int, direction: int) -> void:
+	var x := center
+	var bend := rng.randi_range(8, 12)
+	var crossing := 0
+	for distance in range(VILLAGE.y + 1):
+		var y := VILLAGE.y + direction * distance
+		if y >= SIZE:
+			break
+		var previous := x
+		if distance == bend and y > 0 and y < SIZE - 1:
+			x = clampi(x + rng.randi_range(-5, 5), center - 18, center + 18)
+			bend += rng.randi_range(4, 9)
+		for column in range(mini(previous, x), maxi(previous, x) + 1):
+			var cell := Vector2i(column, y)
+			_tiles[y * SIZE + column] = Tile.WATER
+			# Leave both banks connected even around the outside of a bend.
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					_lower_peak(cell + Vector2i(dx, dy))
+		if distance >= crossing and previous == x and bend > distance + 1 and y > 0 and y < SIZE - 1:
+			_tiles[y * SIZE + x] = Tile.BRIDGE
+			crossing = distance + rng.randi_range(30, 48)
+
+
+func _lower_peak(cell: Vector2i) -> void:
+	if tile_at(cell) == Tile.MOUNTAINS:
+		_tiles[cell.y * SIZE + cell.x] = Tile.FOOTHILLS
 
 
 func tile_at(cell: Vector2i) -> int:
@@ -62,4 +101,4 @@ func elevation_at(cell: Vector2i) -> int:
 
 
 func is_traversable(cell: Vector2i) -> bool:
-	return BOUNDS.has_point(cell) and tile_at(cell) != Tile.MOUNTAINS
+	return tile_at(cell) not in [-1, Tile.MOUNTAINS, Tile.WATER]
