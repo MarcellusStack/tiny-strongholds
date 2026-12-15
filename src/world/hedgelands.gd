@@ -6,8 +6,11 @@ const VILLAGE := Vector2i(128, 128)
 
 enum Tile { GRASS, ROUGH, WOODLAND, BRUSH, FOOTHILLS, MOUNTAINS, WATER, BRIDGE }
 
+enum Landmark { RIVERSIDE_SITE, FOOTHILL_SITE, HUNT_AREA, SURFACE_ORE, RUINS, SHRINE,
+		ABANDONED_CAMP, TRADING_VILLAGE }
+
 var world_seed: String
-var landmarks: Dictionary[Vector2i, String] = {VILLAGE: "Trading Village"}
+var landmarks: Dictionary[Vector2i, Landmark] = {VILLAGE: Landmark.TRADING_VILLAGE}
 var _tiles := PackedByteArray()
 
 
@@ -56,8 +59,8 @@ func _init(value: String) -> void:
 	# Keep the village connected through both crossings.
 	for x in range(hills.x, hunt.x + 1):
 		_lower_peak(Vector2i(x, VILLAGE.y))
-	landmarks[hunt] = "Hunt area"
-	landmarks[hills] = "Foothill site"
+	landmarks[hunt] = Landmark.HUNT_AREA
+	landmarks[hills] = Landmark.FOOTHILL_SITE
 
 	# The outer bank connects to the bridge even around bends.
 	var offset := rng.randi_range(16, 22)
@@ -68,7 +71,7 @@ func _init(value: String) -> void:
 		river = Vector2i(_tiles.rfind(Tile.WATER, (row + 1) * SIZE - 1) % SIZE + 1, row)
 		if tile_at(river + Vector2i.UP) != Tile.WATER and tile_at(river + Vector2i.DOWN) != Tile.WATER:
 			break
-	landmarks[river] = "Riverside site"
+	landmarks[river] = Landmark.RIVERSIDE_SITE
 	for site: Vector2i in [river, hills]:
 		var ground := Tile.GRASS if site == river else Tile.FOOTHILLS
 		var index := site.y * SIZE + site.x
@@ -78,7 +81,7 @@ func _init(value: String) -> void:
 		_tiles[index + 2] = Tile.WOODLAND
 		_tiles[index + 3] = Tile.WOODLAND
 		_tiles[index + 4] = Tile.ROUGH
-		landmarks[site + Vector2i(4, 0)] = "Surface ore"
+		landmarks[site + Vector2i(4, 0)] = Landmark.SURFACE_ORE
 	_scatter_discoveries(rng)
 
 
@@ -94,7 +97,7 @@ func _scatter_discoveries(rng: RandomNumberGenerator) -> void:
 			if not is_traversable(cell):
 				routes.set_point_solid(cell)
 
-	const KINDS := ["Ruins", "Shrine", "Abandoned camp", "Surface ore"]
+	const KINDS := [Landmark.RUINS, Landmark.SHRINE, Landmark.ABANDONED_CAMP, Landmark.SURFACE_ORE]
 	var count := 0
 	for y in range(8, SIZE, 20):
 		for x in range(8, SIZE, 20):

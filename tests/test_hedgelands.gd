@@ -1,6 +1,7 @@
 extends GutTest
 
 const Hedgelands := preload("res://src/world/hedgelands.gd")
+const Landmark := Hedgelands.Landmark
 const RIVER := [Hedgelands.Tile.WATER, Hedgelands.Tile.BRIDGE]
 const RIVER_SEEDS := ["Aldren", "Briar", "0", "Oak", "Delta"]
 
@@ -10,14 +11,14 @@ func test_settlements_and_hunt_replay_across_rivers() -> void:
 		var region := Hedgelands.new(value)
 		var places := region.landmarks
 		assert_eq(places, Hedgelands.new(value).landmarks, value)
-		assert_eq(places[Hedgelands.VILLAGE], "Trading Village")
-		var river: Vector2i = places.find_key("Riverside site")
-		var hills: Vector2i = places.find_key("Foothill site")
+		assert_eq(places[Hedgelands.VILLAGE], Landmark.TRADING_VILLAGE)
+		var river: Vector2i = places.find_key(Landmark.RIVERSIDE_SITE)
+		var hills: Vector2i = places.find_key(Landmark.FOOTHILL_SITE)
 		assert_gte(river.distance_to(hills), 50.0)
 		assert_eq(region.tile_at(river), Hedgelands.Tile.GRASS)
 		assert_eq(region.tile_at(river + Vector2i.LEFT), Hedgelands.Tile.WATER)
 		assert_eq(region.elevation_at(hills), 1)
-		assert_has(places.values(), "Hunt area")
+		assert_has(places.values(), Landmark.HUNT_AREA)
 		for site: Vector2i in [river, hills]:
 			var woods := false
 			var ore := false
@@ -25,22 +26,24 @@ func test_settlements_and_hunt_replay_across_rivers() -> void:
 				for x in range(-5, 6):
 					var cell := site + Vector2i(x, y)
 					woods = woods or region.tile_at(cell) == Hedgelands.Tile.WOODLAND
-					ore = ore or places.get(cell, "") == "Surface ore"
+					ore = ore or places.get(cell, -1) == Landmark.SURFACE_ORE
 			assert_true(woods, value)
 			assert_true(ore, value)
 
 
 func test_discoveries_are_spread_across_the_region() -> void:
 	for value: String in RIVER_SEEDS:
-		var places := Hedgelands.new(value).landmarks
-		for kind: String in ["Ruins", "Shrine", "Abandoned camp"]:
+		var region := Hedgelands.new(value)
+		var places := region.landmarks
+		var routes := _walking_routes(region)
+		for kind: int in [Landmark.RUINS, Landmark.SHRINE, Landmark.ABANDONED_CAMP]:
 			assert_has(places.values(), kind)
 		var spaced := 0
 		for cell: Vector2i in places:
-			var nearest := INF
+			var nearest := 26
 			for other: Vector2i in places:
-				if other != cell:
-					nearest = minf(nearest, cell.distance_to(other))
+				if other != cell and cell.distance_to(other) < nearest:
+					nearest = mini(nearest, routes.get_id_path(cell, other).size() - 1)
 			if nearest >= 15 and nearest <= 25:
 				spaced += 1
 		assert_gt(spaced, 100, value)
@@ -67,19 +70,28 @@ func test_rivers_run_edge_to_edge_without_gaps_or_forks() -> void:
 		assert_eq(ends, Vector2i(2, 2), value)
 
 
+func _walking_routes(region: Hedgelands) -> AStarGrid2D:
+	var routes := AStarGrid2D.new()
+	routes.region = Hedgelands.BOUNDS
+	routes.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	routes.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	routes.update()
+	for y in Hedgelands.SIZE:
+		for x in Hedgelands.SIZE:
+			var cell := Vector2i(x, y)
+			if not region.is_traversable(cell):
+				routes.set_point_solid(cell)
+	return routes
+
+
 func test_rivers_split_the_region_until_crossed_by_bridge() -> void:
 	for value: String in RIVER_SEEDS:
 		var region := Hedgelands.new(value)
-		var routes := AStarGrid2D.new()
-		routes.region = Hedgelands.BOUNDS
-		routes.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-		routes.update()
+		var routes := _walking_routes(region)
 		var bridges: Array[Vector2i] = []
 		for y in Hedgelands.SIZE:
 			for x in Hedgelands.SIZE:
 				var cell := Vector2i(x, y)
-				if not region.is_traversable(cell):
-					routes.set_point_solid(cell)
 				if region.tile_at(cell) == Hedgelands.Tile.WATER:
 					assert_true(routes.is_point_solid(cell))
 				elif region.tile_at(cell) == Hedgelands.Tile.BRIDGE:
@@ -94,7 +106,7 @@ func test_rivers_split_the_region_until_crossed_by_bridge() -> void:
 			assert_true(region.is_traversable(bridge + Vector2i.RIGHT))
 		for bridge in bridges:
 			routes.set_point_solid(bridge)
-		for destination: String in ["Riverside site", "Foothill site", "Hunt area"]:
+		for destination: int in [Landmark.RIVERSIDE_SITE, Landmark.FOOTHILL_SITE, Landmark.HUNT_AREA]:
 			assert_true(routes.get_id_path(Hedgelands.VILLAGE, region.landmarks.find_key(destination)).is_empty())
 		for bridge in bridges:
 			assert_true(routes.get_id_path(bridge + Vector2i.LEFT, bridge + Vector2i.RIGHT).is_empty())
