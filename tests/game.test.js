@@ -105,18 +105,31 @@ test.each(devices)('wait through dusk and dawn with a tile selected at %i × %i'
   const advance = turns => wait.evaluate((button, count) => {
     for (let i = 0; i < count; i++) button.click()
   }, turns)
+  // Sample the adjacent tile, which stays in sight even at night.
+  const brightness = async () => page.evaluate(async png => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + png
+    await image.decode()
+    const context = document.createElement('canvas').getContext('2d')
+    context.drawImage(image, image.width * 7 / 12 - 5, image.height * 17 / 30 - 5, 10, 10, 0, 0, 1, 1)
+    return context.getImageData(0, 0, 1, 1).data[0]
+  }, (await canvas.screenshot()).toString('base64'))
+  const daylightLevel = await brightness()
   await advance(39)
   await page.getByText('1 turn to dusk').waitFor()
+  const dusk = await brightness()
+  expect(dusk).toBeLessThan(daylightLevel)
   await activate(wait)
   await page.getByText('20 turns to dawn').waitFor()
   expect(await details.innerText()).toContain('Remembered')
-  const night = await canvas.screenshot()
+  const night = await brightness()
+  expect(night).toBeLessThan(dusk)
   await advance(19)
   await page.getByText('1 turn to dawn').waitFor()
   await activate(wait)
   await page.getByText('Day 2 · Turn 1 · Daylight').waitFor()
   expect(await details.innerText()).toBe(daylight)
-  expect((await canvas.screenshot()).equals(night)).toBe(false)
+  expect(await brightness()).toBe(daylightLevel)
 }, 20000)
 
 test.each([16, 100])('displaying a frame every %i ms leaves action costs unchanged', async frameMs => {
