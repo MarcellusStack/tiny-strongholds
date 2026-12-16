@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
-import { openAdventure, type Adventure } from './saves/autosave'
+import { worldTime } from './core/clock'
+import { openAdventure, type Adventure, type SaveStatus, type WorldSummary } from './saves/autosave'
 
 const seed = new URLSearchParams(location.search).get('seed')?.replace(/[\r\n]/g, '') || 'Hedgelands'
 const worldId = new URLSearchParams(location.search).get('world') ?? ''
@@ -14,8 +15,21 @@ export default function App() {
   const [signals, setSignals] = useState(0)
   const inspection = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState<Loading>(0)
-  const [saveError, setSaveError] = useState<'failed' | 'conflict' | null>(null)
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saving')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [worlds, setWorlds] = useState<WorldSummary[] | null>()
   const adventure = useRef<Adventure | null>(null)
+
+  async function showWorlds() {
+    if (!adventure.current) return
+    gameRef.current?.events.emit('cancelGesture')
+    dialog.current?.showModal()
+    try {
+      setWorlds(await adventure.current.list())
+    } catch {
+      setWorlds(null)
+    }
+  }
 
   useEffect(() => {
     let game: Phaser.Game | undefined
@@ -25,7 +39,7 @@ export default function App() {
     let disposed = false
     const frame = requestAnimationFrame(async () => {
       try {
-        const session = await openAdventure(seed, worldId, setSaveError)
+        const session = await openAdventure(seed, worldId, setSaveStatus)
         if (disposed) return session.close()
         adventure.current = session
       } catch {
@@ -64,14 +78,34 @@ export default function App() {
         <form>
           <label htmlFor="seed">Seed</label>
           <input id="seed" name="seed" defaultValue={seed} required autoComplete="off" />
-          <button name="world" value={nextWorldId}>Start</button>
+          <button name="world" value={nextWorldId} disabled={saveStatus !== null}>Start</button>
         </form>
-        <output>Signals sent: {signals}</output>
+        <div className="world-controls">
+          <button disabled={saveStatus !== null} onClick={showWorlds}>Worlds</button>
+          <output>Signals sent: {signals}</output>
+        </div>
+        <dialog ref={dialog} aria-label="Worlds" onClose={() => setWorlds(undefined)}>
+          <div className="world-controls">
+            <h2>Worlds</h2>
+            <button onClick={() => dialog.current?.close()}>Close</button>
+          </div>
+          <div className="world-list">
+            {worlds?.map(({ seed: name, id, elapsed, player }) => {
+              const { day, turn } = worldTime(elapsed)
+              const current = name === seed && id === worldId
+              const query = new URLSearchParams({ seed: name, world: id })
+              return <a key={query.toString()} href={current ? undefined : '?' + query} aria-current={current || undefined}>
+                <strong>{name}</strong> · {id ? '#' + id.slice(-6) : 'Original'}{current && ' · Current'}
+                <br />Day {day} · Turn {turn} · ({player.col}, {player.row})
+              </a>
+            }) ?? <p role="status">{worlds === null ? 'Could not list worlds. Close and try again.' : 'Loading worlds…'}</p>}
+          </div>
+        </dialog>
       </header>
       <div className="game">
         <div ref={host} className="canvas-host" />
-        {saveError && <div className="save-error" role="alert">
-          {saveError === 'conflict'
+        {(saveStatus === 'failed' || saveStatus === 'conflict') && <div className="save-error" role="alert">
+          {saveStatus === 'conflict'
             ? <>Saved elsewhere. <button onClick={() => location.reload()}>Load latest</button></>
             : <>Autosave failed. <button onClick={() => adventure.current?.save()}>Retry save</button></>}
         </div>}

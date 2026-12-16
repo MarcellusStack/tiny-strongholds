@@ -459,6 +459,7 @@ export class KeepScene extends Phaser.Scene {
     window.addEventListener('blur', pause, { signal: listeners.signal })
     document.addEventListener('visibilitychange', pause, options)
     this.game.events.on('blur', cancel)
+    this.game.events.on('cancelGesture', cancel)
     this.scale.on('resize', cancel)
     this.scale.on('resize', draw)
     this.events.once('shutdown', () => {
@@ -466,6 +467,7 @@ export class KeepScene extends Phaser.Scene {
       listeners.abort()
       panel.unmount()
       this.game.events.off('blur', cancel)
+      this.game.events.off('cancelGesture', cancel)
       this.game.events.off('mapZoom', zoom)
       this.game.events.off('mapCenter', recenter)
       this.scale.off('resize', cancel)

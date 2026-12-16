@@ -339,6 +339,37 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
   expect((await restart('Aldren')).equals(initial)).toBe(false)
 }, 30000)
 
+test.each(devices)('switch independent worlds with the same seed at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch)
+  const button = name => page.getByRole('button', { name, exact: true })
+  const visit = async target => {
+    await Promise.all([page.waitForEvent('load'), activate(target)])
+    await page.getByText('No tile selected').waitFor()
+  }
+  const village = async () => {
+    await activate(button('World map'))
+    await activate(canvas, await canvasPosition(canvas, 352, 224))
+  }
+  await village()
+  await activate(button('Add marker'))
+  await visit(button('Start'))
+  await activate(button('Wait 1 turn'))
+  await activate(button('Worlds'))
+  const dialog = page.getByRole('dialog', { name: 'Worlds' })
+  if (hasTouch) await page.setViewportSize({ width: height, height: width })
+  await visit(dialog.getByRole('link', { name: /Hedgelands.*Day 1 · Turn 1/ }))
+  await page.reload()
+  await page.getByText('Day 1 · Turn 1 ·').waitFor()
+  await village()
+  await button('Remove marker').waitFor()
+  await activate(button('Worlds'))
+  await visit(dialog.getByRole('link', { name: /Hedgelands.*Day 1 · Turn 2/ }))
+  await page.reload()
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await village()
+  await button('Add marker').waitFor()
+}, 30000)
+
 test('a stale tab cannot replace newer progress', async () => {
   const context = await browser.newContext()
   onTestFinished(() => context.close())

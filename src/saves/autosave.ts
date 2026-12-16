@@ -8,11 +8,33 @@ type Save = ReturnType<typeof newProgress> & typeof versions & {
   randomState: number
 }
 
-export function openAdventure(seed: string, id: string, report: (error: 'failed' | 'conflict' | null) => void) {
+export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
+export type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player'> & { id: string }
+
+function listWorlds(db: IDBDatabase) {
+  return new Promise<WorldSummary[]>((resolve, reject) => {
+    const worlds: WorldSummary[] = []
+    const tx = db.transaction('worlds')
+    const request = tx.objectStore('worlds').openCursor()
+    request.onsuccess = () => {
+      const cursor = request.result
+      if (!cursor) return
+      const [, id] = cursor.key as [string, string]
+      const { seed, elapsed, player }: Save = cursor.value
+      worlds.push({ seed, id, elapsed, player })
+      cursor.continue()
+    }
+    tx.oncomplete = () => resolve(worlds)
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
+export function openAdventure(seed: string, id: string, report: (status: SaveStatus) => void) {
   return new Promise<{
     world: ReturnType<typeof generateRegion>['world']
     progress: Save
     save: () => void
+    list: () => Promise<WorldSummary[]>
     close: () => void
   }>((resolve, reject) => {
     const request = indexedDB.open('tiny-strongholds', 1)
@@ -40,6 +62,7 @@ export function openAdventure(seed: string, id: string, report: (error: 'failed'
         const progress: Save = saved ?? { ...newProgress(), seed, ...versions, randomState, revision: 0 }
         let latest = 0
         function save() {
+          report('saving')
           const attempt = ++latest
           try {
             // Snapshot before yielding. IndexedDB serializes the revision check and write.
@@ -66,7 +89,9 @@ export function openAdventure(seed: string, id: string, report: (error: 'failed'
             report('failed')
           }
         }
-        resolve({ world, progress, save, close })
+        if (!saved) save()
+        else report(null)
+        resolve({ world, progress, save, close, list: () => listWorlds(db) })
       }
     }
   })
