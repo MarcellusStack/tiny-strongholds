@@ -14,7 +14,7 @@ export default function App() {
   const [signals, setSignals] = useState(0)
   const inspection = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState<Loading>(0)
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [saveError, setSaveError] = useState<'failed' | 'conflict' | null>(null)
   const adventure = useRef<Adventure | null>(null)
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export default function App() {
     let disposed = false
     const frame = requestAnimationFrame(async () => {
       try {
-        const session = await openAdventure(seed, worldId, setSaveFailed)
+        const session = await openAdventure(seed, worldId, setSaveError)
         if (disposed) return session.close()
         adventure.current = session
       } catch {
@@ -70,8 +70,10 @@ export default function App() {
       </header>
       <div className="game">
         <div ref={host} className="canvas-host" />
-        {saveFailed && <div className="save-error" role="alert">
-          Autosave failed. <button onClick={() => adventure.current?.save()}>Retry save</button>
+        {saveError && <div className="save-error" role="alert">
+          {saveError === 'conflict'
+            ? <>Saved elsewhere. <button onClick={() => location.reload()}>Load latest</button></>
+            : <>Autosave failed. <button onClick={() => adventure.current?.save()}>Retry save</button></>}
         </div>}
         {loading !== null && (
           <div className="loading" role="status">

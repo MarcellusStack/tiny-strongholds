@@ -91,7 +91,11 @@ export class KeepScene extends Phaser.Scene {
     const { progress, save } = this.adventure
     const { pins } = progress
     let player = progress.player
-    const trip = resume(this.world, progress, save)
+    let journey: typeof progress.journey
+    const trip = resume(this.world, progress, () => {
+      progress.journey = journey
+      save()
+    })
     const spawn = position(player.col, player.row)
     camera.setScroll(spawn.x - centerX, spawn.y - centerY)
     const playerDepth = 2 * sceneryDepth + 2
@@ -226,10 +230,15 @@ export class KeepScene extends Phaser.Scene {
     const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
       .setOrigin(0).setStrokeStyle(6, 0x22232a).setDepth(2 * sceneryDepth).setVisible(false)
     let timer: number | undefined
-    function stop(reason = 'Travel stopped') {
+    function stop(reason = 'Travel stopped', paused = false) {
       if (timer === undefined) return
       clearTimeout(timer)
       timer = undefined
+      journey = undefined
+      if (progress.journey && !paused) {
+        delete progress.journey
+        save()
+      }
       cancel()
       panel.show(reason + `\nTile (${player.col}, ${player.row})`)
     }
@@ -242,6 +251,7 @@ export class KeepScene extends Phaser.Scene {
         return
       }
       const zoom = savedExploration.zoom
+      journey = { col, row, fast }
       savedExploration = undefined
       selection = undefined
       highlight.setVisible(false)
@@ -283,7 +293,7 @@ export class KeepScene extends Phaser.Scene {
         if (selection?.via) previewRoute(selection)
       } else {
         savedExploration = { x: camera.scrollX, y: camera.scrollY, zoom: camera.zoom, selection }
-        selection = undefined
+        selection = progress.journey && { ...progress.journey, via: '' }
         for (const tile of highlights) tile.setVisible(false)
         setView(0.25, { x: knightSprite.x - centerX, y: knightSprite.y - centerY })
       }
@@ -296,6 +306,9 @@ export class KeepScene extends Phaser.Scene {
       draw()
       showSelection()
     }, travel, stop)
+    if (progress.journey) {
+      panel.show(`${progress.journey.fast ? 'Fast travel' : 'Travel'} paused\nOpen Map to continue`)
+    }
     this.report(null)
     const send = () => {
       this.signal()
@@ -432,7 +445,7 @@ export class KeepScene extends Phaser.Scene {
       if (savedExploration && marked) details += '\nCustom marker'
       panel.show(details, !!savedExploration, marked)
     }
-    const pause = () => stop('Travel paused · App switched')
+    const pause = () => stop('Travel paused · App switched', true)
     const interrupt = (event: MouseEvent | KeyboardEvent) => {
       if (timer === undefined || event.target === this.game.canvas || (event instanceof KeyboardEvent && event.key !== 'Escape')) return
       event.preventDefault()

@@ -62,14 +62,14 @@ test.each(['Travel', 'Fast travel'])('%s reaches the woodland in three turns', a
 }, 15000)
 
 test('resuming after one travel step reaches the same woodland on turn 4', async () => {
-  const { page, canvas, activate, button } = await planJourney(1280, 720, false)
+  const { page, activate, button } = await planJourney(1280, 720, false)
   await activate(button('Travel'))
   await page.clock.runFor(1000)
   await page.clock.resume()
   await page.reload()
   await page.getByText('Day 1 · Turn 2 ·').waitFor()
   await activate(button('World map'))
-  await activate(canvas, await canvasPosition(canvas, 320, 272))
+  await page.getByText('Tile (129, 132)', { exact: false }).waitFor()
   await activate(button('Travel'))
   await page.getByText('Arrived').waitFor()
   expect(await page.locator('.inspection output').innerText()).toContain('Tile (129, 132)')
@@ -329,12 +329,33 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
   const initial = await restart('Pine & Oak')
   await page.getByText('Signals sent: 1').waitFor()
   expect((await restart('Pine & Oak')).equals(initial)).toBe(true)
+  const clock = await page.locator('.clock').innerText()
   await page.reload()
   await page.getByText('Signals sent: 0').waitFor()
   await page.getByText('No tile selected').waitFor()
-  expect((await canvas.screenshot()).equals(initial)).toBe(true)
+  expect(await page.locator('.clock').innerText()).toBe(clock)
+  await activate(canvas)
+  expect(await page.locator('.inspection output').innerText()).toMatch(/^Tile \(129, 128\).*Waldläufer/s)
   expect((await restart('Aldren')).equals(initial)).toBe(false)
 }, 30000)
+
+test('a stale tab cannot replace newer progress', async () => {
+  const context = await browser.newContext()
+  onTestFinished(() => context.close())
+  const page = await context.newPage()
+  await page.goto(url)
+  await page.getByText('No tile selected').waitFor()
+  const stale = await context.newPage()
+  await stale.goto(url)
+  await stale.getByText('No tile selected').waitFor()
+  const wait = page.getByRole('button', { name: 'Wait 1 turn' })
+  await wait.click()
+  await wait.click()
+  await stale.getByRole('button', { name: 'Wait 1 turn' }).click()
+  await stale.getByRole('alert').waitFor({ timeout: 4000 })
+  await page.reload()
+  await page.getByText('Day 1 · Turn 3 ·').waitFor()
+}, 20000)
 
 test('rapid turns survive an aborted write and retry saves the latest turn', async () => {
   const { page, activate } = await openMap(1280, 720, false)
@@ -344,9 +365,11 @@ test('rapid turns survive an aborted write and retry saves the latest turn', asy
     await page.evaluate(() => {
       const put = IDBObjectStore.prototype.put
       IDBObjectStore.prototype.put = function (...args) {
-        IDBObjectStore.prototype.put = put
         const request = put.apply(this, args)
-        request.onsuccess = () => this.transaction.abort()
+        if (args[0].elapsed === 41) {
+          IDBObjectStore.prototype.put = put
+          request.onsuccess = () => this.transaction.abort()
+        }
         return request
       }
     })
