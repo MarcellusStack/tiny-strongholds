@@ -40,36 +40,35 @@ async function canvasPosition(canvas, x, y) {
 
 const villagePosition = canvas => canvasPosition(canvas, 256, 176)
 
-test.each(['Travel', 'Fast travel'])('%s reaches a road destination in one turn', async mode => {
-  const { page, canvas, activate } = await openMap(1280, 720, false)
-  await activate(page.getByRole('button', { name: 'World map' }))
-  await activate(canvas, await canvasPosition(canvas, 320, 272))
+async function planJourney(width, height, hasTouch) {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch)
   const button = name => page.getByRole('button', { name, exact: true })
+  await activate(button('World map'))
+  await activate(canvas, await canvasPosition(canvas, 256, 304))
+  const time = new Date('2026-01-01T12:00:00Z')
+  await page.clock.install({ time })
+  await page.clock.pauseAt(new Date(time.getTime() + 10000))
+  return { page, canvas, activate, button }
+}
+
+test.each(['Travel', 'Fast travel'])('%s reaches the woodland in three turns', async mode => {
+  const { page, activate, button } = await planJourney(1280, 720, false)
   await activate(button(mode))
-  if (mode === 'Fast travel') {
-    await page.getByRole('dialog').getByText(/several turns/i).waitFor()
-    await activate(button('Cancel'))
-    await activate(button(mode))
-    await activate(button('Confirm'))
-  }
+  if (mode === 'Fast travel') await activate(button('Confirm'))
+  await page.clock.runFor(mode === 'Fast travel' ? 750 : 3000)
   await page.getByText('Arrived').waitFor()
-  expect(await page.locator('.inspection output').innerText()).toContain('Tile (129, 130)')
-  expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 2 ·')
+  expect(await page.locator('.inspection output').innerText()).toContain('Tile (129, 132)')
+  expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 4 ·')
 }, 15000)
 
 const journeys = devices.flatMap(device => ['Travel', 'Fast travel'].map(mode => [...device, mode]))
 
 test.each(journeys)('stop at %i × %i (touch %s) during %s', async (width, height, hasTouch, mode) => {
-  const { page, canvas, activate } = await openMap(width, height, hasTouch)
-  const button = name => page.getByRole('button', { name, exact: true })
-  await activate(button('World map'))
-  await activate(canvas, await canvasPosition(canvas, 256, 304))
+  const { page, canvas, activate, button } = await planJourney(width, height, hasTouch)
   const fast = mode === 'Fast travel'
-  const time = new Date('2026-01-01T12:00:00Z')
-  await page.clock.install({ time })
-  await page.clock.pauseAt(new Date(time.getTime() + 10000))
   await activate(button(mode))
   if (fast) {
+    await page.getByRole('dialog').getByText(/several turns/i).waitFor()
     await activate(button('Cancel'))
     await page.clock.runFor(1000)
     await activate(button(mode))
