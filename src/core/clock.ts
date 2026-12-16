@@ -7,5 +7,6 @@ export function worldTime(elapsed: number) {
     day: Math.floor(elapsed / turnsPerDay) + 1,
     turn,
     phase: turn <= daylight ? 'Daylight' : 'Night',
+    remaining: (turn <= daylight ? daylight : turnsPerDay) - turn + 1,
   }
 }

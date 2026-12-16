@@ -9,18 +9,36 @@ const field = { terrain: 'Grass', passable: true }
 
 test('walking and waiting share 40 daylight turns and 20 night turns', () => {
   const trip = explore([[field, road, road, field]], ranger)
-  expect(trip.clock).toEqual({ day: 1, turn: 1, phase: 'Daylight' })
+  expect(trip.clock).toEqual({ day: 1, turn: 1, phase: 'Daylight', remaining: 40 })
   for (let i = 0; i < 38; i++) trip.wait()
   trip.walk(2, 0)
   trip.inspect(3, 0)
   trip.walk(4, 0)
-  expect(trip.clock).toEqual({ day: 1, turn: 40, phase: 'Daylight' })
+  expect(trip.clock).toEqual({ day: 1, turn: 40, phase: 'Daylight', remaining: 1 })
   trip.walk(3, 0)
-  expect(trip.clock).toEqual({ day: 1, turn: 41, phase: 'Night' })
+  expect(trip.clock).toEqual({ day: 1, turn: 41, phase: 'Night', remaining: 20 })
   for (let i = 0; i < 19; i++) trip.wait()
-  expect(trip.clock).toEqual({ day: 1, turn: 60, phase: 'Night' })
+  expect(trip.clock).toEqual({ day: 1, turn: 60, phase: 'Night', remaining: 1 })
   expect(trip.wait().turns).toBe(1)
-  expect(trip.clock).toEqual({ day: 2, turn: 1, phase: 'Daylight' })
+  expect(trip.clock).toEqual({ day: 2, turn: 1, phase: 'Daylight', remaining: 40 })
+})
+
+test.each([[0, 4], [1, 8]])('waiting through dusk and dawn preserves memory and cover at elevation %i', (elevation, range) => {
+  const row = Array(13).fill(field)
+  row[0] = { ...field, elevation }
+  row[range + 1] = { ...field, landmark: 'Surface ore', encounter: 'Wolf' }
+  const trip = explore([row, [woods], [field]], ranger)
+  for (let i = 0; i < 39; i++) trip.wait()
+  expect(trip.inspect(range + 1, 0).visible).toBe(true)
+  trip.wait()
+  expect(trip.inspect(range, 0).visible).toBe(true)
+  const memory = trip.inspect(range + 1, 0)
+  expect(memory).toMatchObject({ visible: false, tile: field })
+  expect(memory.tile.encounter).toBeUndefined()
+  expect(memory.tile.landmark).toBeUndefined()
+  expect(trip.inspect(0, 2)).toBeUndefined()
+  for (let i = 0; i < 20; i++) trip.wait()
+  expect(trip.inspect(range + 1, 0)).toEqual({ visible: true, tile: row[range + 1] })
 })
 
 test('daylight reaches seven tiles on open ground and eleven from a ridge', () => {

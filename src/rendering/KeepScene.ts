@@ -130,7 +130,12 @@ export class KeepScene extends Phaser.Scene {
     })
     const pool: ReturnType<typeof makeTile>[] = []
     const markers: Phaser.GameObjects.Text[] = []
+    const twilight = this.add.rectangle(centerX, centerY, camera.width, camera.height, 0x10183f)
+      .setScrollFactor(0).setDepth(2 * sceneryDepth - 2)
     const draw = () => {
+      const { phase, remaining } = trip.clock
+      const shade = phase === 'Night' ? Math.min(1, remaining / 5) : Math.max(0, 1 - remaining / 5)
+      twilight.setScale(1 / camera.zoom).setAlpha(0.48 * shade)
       const villageView = trip.inspect(home, home)
       tradingVillage.setVisible(villageView?.tile.landmark === 'Trading village').setAlpha(villageView?.visible ? 1 : 0.55)
       // Include peaks rooted below the viewport.
@@ -189,10 +194,14 @@ export class KeepScene extends Phaser.Scene {
     draw()
     const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
       .setOrigin(0).setStrokeStyle(6, 0x22232a).setDepth(2 * sceneryDepth).setVisible(false)
+    let selection: { col: number, row: number, via: string } | undefined
     const panel = mountInspection(this.inspection, () => trip.clock, () => {
       cancel()
       trip.wait()
+      draw()
+      showSelection()
     }, () => {
+      selection = undefined
       preview.clear()
       highlight.setVisible(false)
       panel.show()
@@ -286,12 +295,19 @@ export class KeepScene extends Phaser.Scene {
         draw()
       }
       const { col, row } = moved ? player : tile
+      const via = inspectOnly && route?.via ? `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn` : ''
+      selection = { col, row, via }
+      showSelection()
+      if (!inspectOnly && col === home && row === home) send()
+    })
+    function showSelection() {
+      if (!selection) return panel.show()
+      const { col, row, via } = selection
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y).setVisible(true)
       const view = trip.inspect(col, row)
       highlight.setStrokeStyle(6, view?.visible ? 0x22232a : 0xebe9df)
       let details = `Tile (${col}, ${row})\n`
-      const via = inspectOnly && route?.via ? `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn` : ''
       if (!view) return panel.show(details + 'Unexplored' + via)
       const { terrain, elevation, landmark } = view.tile
       if (!view.visible) details += 'Remembered\n'
@@ -303,8 +319,7 @@ export class KeepScene extends Phaser.Scene {
       details += via
       if (view.tile.encounter) details += '\nEncounter'
       panel.show(details)
-      if (!inspectOnly && col === home && row === home) send()
-    })
+    }
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)
     this.scale.on('resize', draw)

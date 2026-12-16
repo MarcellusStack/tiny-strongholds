@@ -60,8 +60,11 @@ export function explore(world: Tile[][], player = startingPlayer) {
   const memory = new Map<number, Tile>()
   let elapsed = 0
 
-  function resolve<T extends { turns: number }>(action: T) {
+  let radius = sightRadius(player)
+
+  function resolve<T extends { turns: number, player: typeof startingPlayer }>(action: T) {
     elapsed += action.turns
+    if (action.turns) enter(action.player)
     return action
   }
 
@@ -70,7 +73,8 @@ export function explore(world: Tile[][], player = startingPlayer) {
   }
 
   function sightRadius(from: Point) {
-    return world[from.row][from.col].elevation > 0 ? 11 : 7
+    const base = worldTime(elapsed).phase === 'Night' ? 4 : 7
+    return base + (world[from.row][from.col].elevation > 0 ? 4 : 0)
   }
 
   function blocksSight(x: number, y: number) {
@@ -78,10 +82,10 @@ export function explore(world: Tile[][], player = startingPlayer) {
     return tile.terrain === 'Mountains' || tile.terrain === 'Woodland' || tile.landmark === 'Trading village'
   }
 
-  function inSight(col: number, row: number, from = player) {
+  function inSight(col: number, row: number, from = player, range = radius) {
     const dx = col - from.col
     const dy = row - from.row
-    if (dx ** 2 + dy ** 2 > sightRadius(from) ** 2) return false
+    if (dx ** 2 + dy ** 2 > range ** 2) return false
 
     // Trace between tile centers. Only paired blockers close a corner.
     const stepX = Math.sign(dx)
@@ -101,15 +105,17 @@ export function explore(world: Tile[][], player = startingPlayer) {
   }
 
   function enter(next: Point) {
-    if (next.col === player.col && next.row === player.row) return
+    const nextRadius = sightRadius(next)
+    if (next.col === player.col && next.row === player.row && nextRadius === radius) return
     // Record only ground and landmarks as they leave sight.
     const previous = player
-    const radius = sightRadius(previous)
+    const previousRadius = radius
+    radius = nextRadius
     player = { ...player, ...next }
-    for (let row = previous.row - radius; row <= previous.row + radius; row++) {
-      for (let col = previous.col - radius; col <= previous.col + radius; col++) {
+    for (let row = previous.row - previousRadius; row <= previous.row + previousRadius; row++) {
+      for (let col = previous.col - previousRadius; col <= previous.col + previousRadius; col++) {
         const tile = world[row]?.[col]
-        if (!tile || inSight(col, row) || !inSight(col, row, previous)) continue
+        if (!tile || inSight(col, row) || !inSight(col, row, previous, previousRadius)) continue
         const { terrain, elevation, passable, landmark } = tile
         memory.set(row * size + col, { terrain, elevation, passable, landmark: landmark === 'Surface ore' ? undefined : landmark })
       }
@@ -118,10 +124,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 
   function walk(col: number, row: number) {
     const route = move(world, player, col, row)
-    if (route.turns) {
-      if (route.via) enter(route.via)
-      enter(route.player)
-    }
+    if (route.via) enter(route.via)
     return resolve(route)
   }
 

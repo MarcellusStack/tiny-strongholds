@@ -94,6 +94,31 @@ test.each(devices)('preview a woodland shortcut and take the village road at %i 
   await page.getByText('Day 1 · Turn 2 · Daylight').waitFor()
 }, 25000)
 
+test.each(devices)('wait through dusk and dawn with a tile selected at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch, '?seed=Aldren')
+  await activate(page.getByRole('button', { name: 'Zoom out' }))
+  await activate(canvas, await canvasPosition(canvas, 64, 400))
+  const details = page.locator('.inspection output')
+  await page.getByText('Tile (129, 133)').waitFor()
+  const daylight = await details.innerText()
+  const wait = page.getByRole('button', { name: 'Wait 1 turn' })
+  const advance = turns => wait.evaluate((button, count) => {
+    for (let i = 0; i < count; i++) button.click()
+  }, turns)
+  await advance(39)
+  await page.getByText('1 turn to dusk').waitFor()
+  await activate(wait)
+  await page.getByText('20 turns to dawn').waitFor()
+  expect(await details.innerText()).toContain('Remembered')
+  const night = await canvas.screenshot()
+  await advance(19)
+  await page.getByText('1 turn to dawn').waitFor()
+  await activate(wait)
+  await page.getByText('Day 2 · Turn 1 · Daylight').waitFor()
+  expect(await details.innerText()).toBe(daylight)
+  expect((await canvas.screenshot()).equals(night)).toBe(false)
+}, 20000)
+
 test.each([16, 100])('displaying a frame every %i ms leaves action costs unchanged', async frameMs => {
   const page = await openPage(1280, 720, false)
   await page.addInitScript(ms => {
