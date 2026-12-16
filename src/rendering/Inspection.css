@@ -19,7 +19,7 @@ footer .inspection {
   padding-inline: 0.5rem;
 }
 
-footer:has(.clock strong) p {
+footer:has(.clock strong, .traveling) p {
   display: none;
 }
 
@@ -31,7 +31,7 @@ footer:has(.clock strong) p {
   main:has(.inspection) {
     grid-template-rows: minmax(0, 180px) minmax(0, 300px);
   }
-  footer:has(.inspection .clock):not(:has(.selection button, .clock strong)) p {
+  footer:has(.inspection .clock):not(:has(.selection button, .clock strong, .traveling)) p {
     display: block;
     font-size: 0.875rem;
   }

@@ -25,7 +25,7 @@ function neighbors(world: Tile[][], from: Point) {
   return steps
 }
 
-export function destinations(world: Tile[][], player: typeof startingPlayer) {
+export function destinations(world: Tile[][], player: typeof startingPlayer, plannedVia?: Point) {
   const steps: Destination[] = neighbors(world, player)
   function bonus({ col, row }: Point) {
     const { terrain } = world[row][col]
@@ -37,6 +37,7 @@ export function destinations(world: Tile[][], player: typeof startingPlayer) {
     return (world[row][col].encounter ? 2 : 0) + (col === player.col || row === player.row ? 0 : 1)
   }
   for (const via of steps.toSorted((a, b) => priority(a) - priority(b))) {
+    if (plannedVia && (via.col !== plannedVia.col || via.row !== plannedVia.row)) continue
     const kind = bonus(via)
     if (!kind) continue
     for (const target of neighbors(world, via)) {
@@ -48,9 +49,8 @@ export function destinations(world: Tile[][], player: typeof startingPlayer) {
   return steps
 }
 
-export function move(world: Tile[][], player: typeof startingPlayer, col: number, row: number, planned?: Destination) {
-  const route = destinations(world, player).find(step => step.col === col && step.row === row &&
-    (!planned || step.via?.col === planned.via?.col && step.via?.row === planned.via?.row))
+export function move(world: Tile[][], player: typeof startingPlayer, col: number, row: number, plannedVia?: Point) {
+  const route = destinations(world, player, plannedVia).find(step => step.col === col && step.row === row)
   if (!route) return { player, turns: 0 }
   const { via } = route
   const stop = via && world[via.row][via.col].encounter ? via : { col, row }
@@ -123,8 +123,8 @@ export function explore(world: Tile[][], player = startingPlayer) {
     }
   }
 
-  function walk(col: number, row: number, planned?: Destination) {
-    const route = move(world, player, col, row, planned)
+  function walk(col: number, row: number, plannedVia?: Point) {
+    const route = move(world, player, col, row, plannedVia)
     if (route.via) enter(route.via)
     return resolve(route)
   }
@@ -179,7 +179,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
       reason ??= danger()
       if (reason) return { player, reason }
       const next = path.pop()!
-      const result = walk(next.col, next.row, next)
+      const result = walk(next.col, next.row, next.via)
       if (!result.turns) reason = 'Route blocked'
       else if (result.encounter) reason = 'Encounter · ' + result.encounter
       else reason = danger() ?? (path.length ? undefined : 'Arrived')

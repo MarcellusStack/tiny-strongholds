@@ -9,7 +9,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   function show(details?: string, map = false, marked?: boolean, traveling = false) {
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
-      <div className="clock">
+      <div className={traveling ? 'clock traveling' : 'clock'}>
         {map ? <strong>World map</strong> : <span role="status">
           Day {day} · Turn {turn} · {phase}<br />
           {remaining} {remaining === 1 ? 'turn' : 'turns'} to {phase === 'Night' ? 'dawn' : 'dusk'}

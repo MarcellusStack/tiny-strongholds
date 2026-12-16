@@ -61,9 +61,19 @@ test.each(devices)('stop travel without acting at %i × %i', async (width, heigh
   const box = await stop.boundingBox()
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
   expect(box.y + box.height).toBeLessThanOrEqual(height)
+  if (hasTouch) {
+    const touch = await touchInput(page)
+    const bounds = await canvas.boundingBox()
+    await touch('touchStart', { x: bounds.x + 80, y: bounds.y + 80 })
+    await touch('touchCancel')
+    expect(await stop.isVisible()).toBe(true)
+  }
   await page.getByText('Day 1 · Turn 2 ·').waitFor()
   if (width === 360) await activate(stop)
-  else if (width === 390) await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  else if (width === 390) await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
   else if (width === 800) await page.keyboard.press('Escape')
   else await activate(canvas, await canvasPosition(canvas, 256, 304))
   await page.getByText(/Travel (stopped|paused)/).waitFor()

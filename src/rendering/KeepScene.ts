@@ -244,7 +244,7 @@ export class KeepScene extends Phaser.Scene {
       showPlayer()
       setView(zoom, { x: knightSprite.x - centerX, y: knightSprite.y - centerY })
       const schedule = () => {
-        panel.show(`Traveling to (${col}, ${row})`, false, undefined, true)
+        panel.show(`Traveling to (${col}, ${row})\nTap anywhere to stop`, false, undefined, true)
         timer = window.setTimeout(() => {
           if (document.hidden) return pause()
           const result = step()
@@ -304,7 +304,9 @@ export class KeepScene extends Phaser.Scene {
     })
     const span = () => Math.hypot(pointer1.x - pointer2.x, pointer1.y - pointer2.y)
     let pinch: { x: number, y: number, scale: number } | undefined
+    let stopTap: Phaser.Input.Pointer | undefined
     const cancel = () => {
+      stopTap = undefined
       preview.clear()
       pressed = undefined
       drag = undefined
@@ -338,8 +340,11 @@ export class KeepScene extends Phaser.Scene {
     }
     this.input.on('pointerupoutside', cancel)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (timer !== undefined) return stop()
       const multiTouch = 'touches' in pointer.event && pointer.event.touches.length > 1
+      if (timer !== undefined) {
+        stopTap = multiTouch ? undefined : pointer
+        return
+      }
       if (multiTouch) {
         cancel()
         if (!pointer1.isDown || !pointer2.isDown || !span()) return
@@ -357,6 +362,7 @@ export class KeepScene extends Phaser.Scene {
       if (tile && !savedExploration) previewRoute(tile)
     })
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (pointer === stopTap && pointer.getDistance() >= dragThreshold) stopTap = undefined
       if (pinch) {
         setView(pinch.scale * span(), pinch, midpointOffset())
         return
@@ -368,6 +374,11 @@ export class KeepScene extends Phaser.Scene {
       setView(camera.zoom, drag, { x: pointer.x - pointer.downX, y: pointer.y - pointer.downY })
     })
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (timer !== undefined) {
+        if (pointer === stopTap && !pointer.wasCanceled && pointer.getDistance() < dragThreshold) stop()
+        stopTap = undefined
+        return
+      }
       const tile = targetAt(pointer)
       const start = pressed
       cancel()
@@ -417,7 +428,7 @@ export class KeepScene extends Phaser.Scene {
     }
     const pause = () => stop('Travel paused · App switched')
     const interrupt = (event: MouseEvent | KeyboardEvent) => {
-      if (timer === undefined || (event instanceof KeyboardEvent && event.key !== 'Escape')) return
+      if (timer === undefined || event.target === this.game.canvas || (event instanceof KeyboardEvent && event.key !== 'Escape')) return
       event.preventDefault()
       event.stopImmediatePropagation()
       stop()

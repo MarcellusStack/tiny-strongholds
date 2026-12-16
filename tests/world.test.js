@@ -7,6 +7,15 @@ const brush = { terrain: 'Brush', passable: true }
 const woods = { terrain: 'Woodland', passable: true }
 const field = { terrain: 'Grass', passable: true }
 
+test('a new encounter on the planned road stops travel even with another shortcut', () => {
+  const row = [field, road, road]
+  const trip = explore([row, [field, road, field]], ranger)
+  const step = trip.travel(2, 0)
+  row[1] = { ...road, encounter: 'Wolf' }
+  expect(step()).toMatchObject({ player: { col: 1, row: 0 }, reason: 'Encounter · Wolf' })
+  expect(trip.clock.turn).toBe(2)
+})
+
 test('travel halts at an intermediate encounter or a visible threat', () => {
   const row = [field, { ...road, encounter: 'Wolf' }, road, field]
   const trip = explore([row], ranger)
