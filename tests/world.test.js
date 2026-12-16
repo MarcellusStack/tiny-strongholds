@@ -1,11 +1,42 @@
 import { expect, test } from 'vitest'
-import { destinations, generateWorld, move, startingPlayer } from '../src/world'
+import { destinations, explore, generateWorld, move, startingPlayer } from '../src/world'
 
 const ranger = { ...startingPlayer, col: 0, row: 0 }
 const road = { terrain: 'Road', passable: true }
 const brush = { terrain: 'Brush', passable: true }
 const woods = { terrain: 'Woodland', passable: true }
 const field = { terrain: 'Grass', passable: true }
+
+test('walking remembers a structure without tracking enemies or unseen changes', () => {
+  const ruins = { ...field, landmark: 'Ruins', encounter: 'Wolf' }
+  const world = [[ruins, ...Array(15).fill(field)]]
+  const trip = explore(world, { ...ranger, col: 7 })
+  expect(trip.inspect(0, 0).tile.encounter).toBe('Wolf')
+  expect(trip.inspect(15, 0)).toBeUndefined()
+  trip.walk(8, 0)
+  Object.assign(ruins, { ...woods, landmark: 'Shrine', encounter: 'Bear' })
+  const memory = trip.inspect(0, 0)
+  expect(memory).toMatchObject({ visible: false, tile: { terrain: 'Grass', landmark: 'Ruins' } })
+  expect(memory.tile.encounter).toBeUndefined()
+  expect(trip.inspect(15, 0).visible).toBe(true)
+  trip.walk(7, 0)
+  expect(trip.inspect(0, 0)).toMatchObject({ visible: true, tile: ruins })
+})
+
+test('only entered road tiles reveal ground and ore is live only', () => {
+  const world = Array.from({ length: 8 }, () => [road, road, road])
+  world[7][1] = { ...field, landmark: 'Surface ore' }
+  const trip = explore(world, ranger)
+  expect(trip.walk(3, 0).turns).toBe(0)
+  expect(trip.inspect(1, 7)).toBeUndefined()
+  trip.walk(2, 0)
+  expect(trip.inspect(1, 7).tile.terrain).toBe('Grass')
+  expect(trip.inspect(1, 7).tile.landmark).toBeUndefined()
+  world[0][1] = { ...road, encounter: 'Wolf' }
+  trip.walk(0, 0)
+  expect(trip.inspect(1, 7).tile.landmark).toBe('Surface ore')
+  expect(trip.inspect(0, 7).visible).toBe(false)
+})
 
 test('only the ranger can combine brush and woods, while anyone can follow a road', () => {
   const world = [[field, road, road], [brush, field, field], [field, woods, woods]]

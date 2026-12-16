@@ -144,14 +144,36 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
   expect((await restart('Aldren')).equals(initial)).toBe(false)
 }, 30000)
 
-test.each(devices)('scout the Hedgelands at %i × %i', async (width, height, hasTouch) => {
+test.each(devices)('discover, remember and revisit ground at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch)
+  const inspect = async (x, y) => {
+    await activate(canvas, await canvasPosition(canvas, x, y))
+    return page.locator('.inspection output').innerText()
+  }
+  const zoom = page.getByRole('button', { name: 'Zoom out' })
+  await activate(zoom)
+  await activate(zoom)
+  expect(await inspect(640, 368)).toBe('Tile (137, 128)\nUnexplored')
+  expect(await inspect(416, 256)).toContain('Waldläufer')
+  const live = await inspect(640, 368)
+  expect(live).toContain('Elevation')
+  // At minimum zoom the village label covers the starting tile on phones.
+  await activate(page.getByRole('button', { name: 'Zoom in' }))
+  expect(await inspect(384, 240)).toContain('Waldläufer')
+  await activate(zoom)
+  expect(await inspect(640, 368)).toContain('Remembered')
+  expect(await inspect(416, 256)).toContain('Waldläufer')
+  expect(await inspect(640, 368)).toBe(live)
+}, 25000)
+
+test.each(devices)('panning cannot reveal distant landmarks at %i × %i', async (width, height, hasTouch) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch)
   await activate(canvas, await villagePosition(canvas))
   expect(await page.locator('.inspection output').innerText()).toContain('Trading village')
   const box = await canvas.boundingBox()
   const scale = box.width / 768
   const button = name => activate(page.getByRole('button', { name }))
-  for (const [col, row, name] of [[135, 103, 'Riverside · Fertile soil'], [114, 153, 'Foothill site · Defense'], [108, 106, 'Ruins']]) {
+  for (const [col, row] of [[135, 103], [114, 153], [108, 106]]) {
     await button('Recenter')
     await button('Zoom out')
     await button('Zoom out')
@@ -165,14 +187,12 @@ test.each(devices)('scout the Hedgelands at %i × %i', async (width, height, has
     for (let i = 0; i < steps; i++) {
       await dragAcrossMap(page, hasTouch, x, x - dx / steps, y, y - dy / steps)
     }
-    if (name.startsWith('Foothill')) {
-      await activate(canvas, { x: 424 * scale, y: 240 * scale })
-      expect(await page.locator('.inspection output').innerText()).toContain(name)
-    }
+    await activate(canvas)
+    expect(await page.locator('.inspection output').innerText()).toContain('Unexplored')
     await button('Zoom in')
     await button('Zoom in')
     await activate(canvas)
-    expect(await page.locator('.inspection output').innerText()).toContain(name)
+    expect(await page.locator('.inspection output').innerText()).toBe(`Tile (${col}, ${row})\nUnexplored`)
     const details = await page.locator('.inspection output').boundingBox()
     expect(details.y + details.height).toBeLessThanOrEqual(height)
   }

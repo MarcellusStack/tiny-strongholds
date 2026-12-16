@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { canStand, destinations, type generateWorld, home, move, size, startingPlayer } from '../world'
+import { canStand, destinations, explore, type generateWorld, home, move, size, startingPlayer } from '../world'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
 
 import terrain from '../../assets/Environment/Terrain/Main/env_terrain_main.png'
@@ -78,6 +78,7 @@ export class KeepScene extends Phaser.Scene {
     const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
     const camera = this.cameras.main
     let player = startingPlayer
+    const trip = explore(this.world, player)
     const spawn = position(player.col, player.row)
     camera.setScroll(spawn.x - centerX, spawn.y - centerY)
     const playerDepth = 2 * sceneryDepth + 2
@@ -129,6 +130,8 @@ export class KeepScene extends Phaser.Scene {
     const pool: ReturnType<typeof makeTile>[] = []
     const markers: Phaser.GameObjects.Text[] = []
     const draw = () => {
+      const villageView = trip.inspect(home, home)
+      tradingVillage.setVisible(villageView?.tile.landmark === 'Trading village').setAlpha(villageView?.visible ? 1 : 0.55)
       // Include peaks rooted below the viewport.
       const width = centerX / camera.zoom + halfWidth
       const height = centerY / camera.zoom + halfHeight * 3
@@ -146,24 +149,31 @@ export class KeepScene extends Phaser.Scene {
           const { x, y } = position(col, row)
           if (Math.abs(x - centerX - camera.scrollX) > width || Math.abs(y - centerY - camera.scrollY) > height) continue
           const tile = pool[used++] ??= makeTile()
-          const { terrain, landmark } = this.world[row][col]
+          const view = trip.inspect(col, row)
+          tile.border.setPosition(x, y).setVisible(true).setFillStyle(0x30313b, view ? 0 : 1)
+          if (!view) {
+            tile.ground.setVisible(false)
+            tile.scenery.setVisible(false)
+            continue
+          }
+          const { terrain, landmark } = view.tile
+          const light = view.visible ? 1 : 0.55
           if (landmark && (landmark !== 'Trading village' || camera.zoom < 1)) {
             const marker = markers[marked++] ??= this.add.text(0, 0, '', {
               fontFamily: 'Georgia', fontStyle: 'bold', color: '#ebe9df', backgroundColor: '#22232a',
               padding: { x: 8, y: 4 },
             }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
             if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
-            marker.setText(landmark).setPosition(x, y).setScale(1 / camera.zoom).setVisible(true)
+            marker.setText(landmark).setPosition(x, y).setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
           }
           const rough = terrain === 'Rough ground'
           const wet = terrain === 'Water' || terrain === 'Bridge'
           tile.ground.setTexture(wet ? 'river' : 'terrain').setPosition(x, y).setVisible(true)
-            .setTint(wet ? 0x939393 : rough ? 0xbcbcbc : 0xffffff)
-          tile.border.setPosition(x, y).setVisible(true)
+            .setTint(wet ? 0x939393 : rough ? 0xbcbcbc : 0xffffff).setAlpha(light)
           tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (terrain === 'Road' || col !== player.col || row !== player.row))
           if (!rough) {
             const scale = wet || terrain === 'Road' || terrain === 'Brush' || terrain === 'Woodland' ? 1 : 0.9
-            tile.scenery.setTexture(terrain).setScale(scale).setDepth(sceneryDepth + y)
+            tile.scenery.setTexture(terrain).setScale(scale).setDepth(sceneryDepth + y).setAlpha(light)
               .setPosition(x, y - (tile.scenery.height / 2 - halfHeight) * scale)
           }
         }
@@ -269,7 +279,7 @@ export class KeepScene extends Phaser.Scene {
       if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
       if (tile?.col !== start.col || tile.row !== start.row) return
       const inspectOnly = pointer.getDuration() >= 500
-      const route = inspectOnly ? previewRoute(tile) : move(this.world, player, tile.col, tile.row)
+      const route = inspectOnly ? previewRoute(tile) : trip.walk(tile.col, tile.row)
       const moved = !inspectOnly && route?.turns
       if (moved) {
         player = route.player
@@ -279,16 +289,23 @@ export class KeepScene extends Phaser.Scene {
       const { col, row } = moved ? player : tile
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y).setVisible(true)
-      const { terrain, elevation, landmark } = this.world[row][col]
-      const passable = canStand(this.world[row][col])
-      label.value = `Tile (${col}, ${row})\n${terrain} · Elevation ${elevation}\n${passable ? 'Passable' : 'Impassable'}`
+      const view = trip.inspect(col, row)
+      highlight.setStrokeStyle(6, view?.visible ? 0x22232a : 0xebe9df)
+      close.hidden = false
+      label.value = `Tile (${col}, ${row})\n`
+      if (!view) {
+        label.value += 'Unexplored'
+        return
+      }
+      const { terrain, elevation, landmark } = view.tile
+      if (!view.visible) label.value += 'Remembered\n'
+      label.value += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`
       if (col === player.col && row === player.row) label.value += '\n' + player.identity
       if (landmark === 'Riverside') label.value += '\nRiverside · Fertile soil'
       else if (landmark === 'Foothill site') label.value += '\nFoothill site · Defense'
       else if (landmark) label.value += '\n' + landmark
       if (inspectOnly && route?.via) label.value += `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn`
-      if (moved && route.encounter) label.value += '\nEncounter'
-      close.hidden = false
+      if (view.tile.encounter) label.value += '\nEncounter'
       if (!inspectOnly && col === home && row === home) send()
     })
     this.game.events.on('blur', cancel)

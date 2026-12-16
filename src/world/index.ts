@@ -54,6 +54,45 @@ export function move(world: Tile[][], player: typeof startingPlayer, col: number
   return { player: { ...player, ...stop }, turns: 1, via, encounter: world[stop.row][stop.col].encounter }
 }
 
+export function explore(world: Tile[][], player = startingPlayer) {
+  const radius = 7
+  const memory = new Map<number, Tile>()
+  function inSight(col: number, row: number, from = player) {
+    return (col - from.col) ** 2 + (row - from.row) ** 2 <= radius ** 2
+  }
+
+  function enter(next: Point) {
+    // Record only ground and landmarks as they leave sight.
+    const previous = player
+    player = { ...player, ...next }
+    for (let row = previous.row - radius; row <= previous.row + radius; row++) {
+      for (let col = previous.col - radius; col <= previous.col + radius; col++) {
+        const tile = world[row]?.[col]
+        if (!tile || inSight(col, row) || !inSight(col, row, previous)) continue
+        const { terrain, elevation, passable, landmark } = tile
+        memory.set(row * size + col, { terrain, elevation, passable, landmark: landmark === 'Surface ore' ? undefined : landmark })
+      }
+    }
+  }
+
+  function walk(col: number, row: number) {
+    const route = move(world, player, col, row)
+    if (route.turns) {
+      if (route.via && !world[route.via.row][route.via.col].encounter) enter(route.via)
+      enter(route.player)
+    }
+    return route
+  }
+
+  function inspect(col: number, row: number) {
+    if (!world[row]?.[col]) return
+    if (inSight(col, row)) return { visible: true, tile: world[row][col] }
+    const tile = memory.get(row * size + col)
+    if (tile) return { visible: false, tile }
+  }
+  return { walk, inspect }
+}
+
 // Interpolate between seeded samples so neighboring tiles share contours.
 function field(random: () => number) {
   const step = 4
