@@ -23,6 +23,10 @@ const centerY = 240
 const sceneryDepth = size * halfHeight + 1
 const dragThreshold = 24
 
+function tileKey(col: number, row: number) {
+  return row * size + col
+}
+
 function gridOffset(x: number, y: number) {
   const across = x / halfWidth
   const down = y / halfHeight
@@ -79,7 +83,7 @@ export class KeepScene extends Phaser.Scene {
     const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
     const camera = this.cameras.main
     let selection: { col: number, row: number, via: string } | undefined
-    let previous: { x: number, y: number, zoom: number, selection: typeof selection } | undefined
+    let savedExploration: { x: number, y: number, zoom: number, selection: typeof selection } | undefined
     const pins = new Set<number>()
     let player = startingPlayer
     const trip = explore(this.world, player)
@@ -134,16 +138,18 @@ export class KeepScene extends Phaser.Scene {
     const pool: ReturnType<typeof makeTile>[] = []
     const markers: Phaser.GameObjects.Text[] = []
     const flags = this.add.graphics().setDepth(playerDepth + 1)
+    const flagTargets: { col: number, row: number, bounds: Phaser.Geom.Rectangle }[] = []
     const twilight = this.add.rectangle(centerX, centerY, camera.width, camera.height, 0x10183f)
       .setScrollFactor(0).setDepth(2 * sceneryDepth - 2)
     const draw = () => {
       flags.clear()
+      flagTargets.length = 0
       const unit = 8 * this.scale.displayScale.x / camera.zoom
-      if (previous && camera.zoom < 1) {
+      if (savedExploration && camera.zoom < 1) {
         flags.lineStyle(unit * 0.6, 0x22232a).strokeCircle(knightSprite.x, knightSprite.y, unit)
         flags.lineStyle(unit * 0.3, 0xffda85).strokeCircle(knightSprite.x, knightSprite.y, unit)
       }
-      const overview = previous && camera.zoom < 0.25
+      const overview = savedExploration && camera.zoom < 0.25
       const { phase, remaining } = trip.clock
       const shade = phase === 'Night' ? Math.min(1, remaining / 5) : Math.max(0, 1 - remaining / 5)
       twilight.setScale(1 / camera.zoom).setAlpha(0.48 * shade)
@@ -156,7 +162,7 @@ export class KeepScene extends Phaser.Scene {
       const focus = gridOffset(camera.scrollX, camera.scrollY)
       const labelSize = Math.max(20, Math.ceil(14 * this.scale.displayScale.x))
       if (name.style.fontSize !== labelSize + 'px') name.setFontSize(labelSize)
-      name.setScale(1 / camera.zoom).setVisible(!previous && camera.zoom >= 1)
+      name.setScale(1 / camera.zoom).setVisible(!savedExploration && camera.zoom >= 1)
       const first = (offset: number) => Math.max(0, Math.ceil(home + offset - radius))
       const last = (offset: number) => Math.min(size - 1, home + offset + radius)
       let used = 0
@@ -176,10 +182,12 @@ export class KeepScene extends Phaser.Scene {
           }
           const { terrain, landmark } = view.tile
           const light = view.visible ? 1 : 0.55
-          if (previous && pins.has(row * size + col)) {
+          if (savedExploration && pins.has(tileKey(col, row))) {
             flags.lineStyle(unit * 0.5, 0x22232a).lineBetween(x, y, x, y - 3 * unit)
             flags.lineStyle(unit * 0.2, 0xffda85).lineBetween(x, y, x, y - 3 * unit)
             flags.fillStyle(0xffb43d).fillTriangle(x, y - 3 * unit, x + 1.6 * unit, y - 2.4 * unit, x, y - 1.8 * unit)
+            const bounds = new Phaser.Geom.Rectangle(x - unit / 2, y - 3.25 * unit, 2.25 * unit, 1.75 * unit)
+            flagTargets.push({ col, row, bounds })
           }
           if (landmark && (landmark !== 'Trading village' || camera.zoom < 1)) {
             const marker = markers[marked++] ??= this.add.text(0, 0, '', {
@@ -187,7 +195,7 @@ export class KeepScene extends Phaser.Scene {
               padding: { x: 8, y: 4 },
             }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
             if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
-            const label = previous && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : landmark
+            const label = savedExploration && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : landmark
             marker.setText(label).setPosition(x, y).setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
           }
           const rough = terrain === 'Rough ground'
@@ -224,23 +232,23 @@ export class KeepScene extends Phaser.Scene {
       panel.show()
     }, () => {
       cancel()
-      if (previous) {
-        const saved = previous
-        previous = undefined
+      if (savedExploration) {
+        const saved = savedExploration
+        savedExploration = undefined
         selection = saved.selection
         showPlayer()
         setView(saved.zoom, saved)
         if (selection?.via) previewRoute(selection)
       } else {
-        previous = { x: camera.scrollX, y: camera.scrollY, zoom: camera.zoom, selection }
+        savedExploration = { x: camera.scrollX, y: camera.scrollY, zoom: camera.zoom, selection }
         selection = undefined
         for (const tile of highlights) tile.setVisible(false)
         setView(0.25, { x: knightSprite.x - centerX, y: knightSprite.y - centerY })
       }
       showSelection()
     }, () => {
-      if (!previous || !selection || !trip.inspect(selection.col, selection.row)) return
-      const key = selection.row * size + selection.col
+      if (!savedExploration || !selection || !trip.inspect(selection.col, selection.row)) return
+      const key = tileKey(selection.col, selection.row)
       if (!pins.delete(key)) pins.add(key)
       draw()
       showSelection()
@@ -266,7 +274,7 @@ export class KeepScene extends Phaser.Scene {
       pinch = undefined
     }
     const setView = (level: number, anchor: Phaser.Types.Math.Vector2Like, offset = { x: 0, y: 0 }) => {
-      camera.setZoom(Phaser.Math.Clamp(level, previous ? camera.width / (size * 2 * halfWidth) : 0.25, 4))
+      camera.setZoom(Phaser.Math.Clamp(level, savedExploration ? camera.width / (size * 2 * halfWidth) : 0.25, 4))
       const focus = gridOffset(anchor.x - offset.x / camera.zoom, anchor.y - offset.y / camera.zoom)
       const clamp = (value: number) => Phaser.Math.Clamp(home + value, 0, size - 1)
       const point = position(clamp(focus.col), clamp(focus.row))
@@ -286,6 +294,8 @@ export class KeepScene extends Phaser.Scene {
     this.game.events.on('mapZoom', zoom)
     this.game.events.on('mapCenter', recenter)
     const targetAt = (pointer: Phaser.Input.Pointer) => {
+      const flag = flagTargets.findLast(item => item.bounds.contains(pointer.worldX, pointer.worldY))
+      if (flag) return flag
       if (name.visible && name.getBounds().contains(pointer.worldX, pointer.worldY)) return player
       return tileAt(pointer, markers)
     }
@@ -306,7 +316,7 @@ export class KeepScene extends Phaser.Scene {
       drag = { pointer, x: camera.scrollX, y: camera.scrollY }
       const tile = targetAt(pointer)
       pressed = tile ? { pointer, ...tile } : undefined
-      if (tile && !previous) previewRoute(tile)
+      if (tile && !savedExploration) previewRoute(tile)
     })
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (pinch) {
@@ -325,7 +335,7 @@ export class KeepScene extends Phaser.Scene {
       cancel()
       if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
       if (tile?.col !== start.col || tile.row !== start.row) return
-      if (previous) {
+      if (savedExploration) {
         selection = { col: tile.col, row: tile.row, via: '' }
         showSelection()
         return
@@ -346,14 +356,14 @@ export class KeepScene extends Phaser.Scene {
     })
     function showSelection() {
       highlight.setVisible(!!selection)
-      if (!selection) return panel.show(undefined, !!previous)
+      if (!selection) return panel.show(undefined, !!savedExploration)
       const { col, row, via } = selection
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y)
       const view = trip.inspect(col, row)
       highlight.setStrokeStyle(6, view?.visible ? 0x22232a : 0xebe9df)
       let details = `Tile (${col}, ${row})\n`
-      if (!view) return panel.show(details + 'Unexplored' + via, !!previous)
+      if (!view) return panel.show(details + 'Unexplored' + via, !!savedExploration)
       const { terrain, elevation, landmark } = view.tile
       if (!view.visible) details += 'Remembered\n'
       details += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`
@@ -363,9 +373,9 @@ export class KeepScene extends Phaser.Scene {
       else if (landmark) details += '\n' + landmark
       details += via
       if (view.tile.encounter) details += '\nEncounter'
-      const marked = pins.has(row * size + col)
-      if (previous && marked) details += '\nCustom marker'
-      panel.show(details, !!previous, marked)
+      const marked = pins.has(tileKey(col, row))
+      if (savedExploration && marked) details += '\nCustom marker'
+      panel.show(details, !!savedExploration, marked)
     }
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)
@@ -379,7 +389,7 @@ export class KeepScene extends Phaser.Scene {
       this.scale.off('resize', draw)
     })
     this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
-      if (!previous && !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) send()
+      if (!savedExploration && !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) send()
     })
   }
 }
