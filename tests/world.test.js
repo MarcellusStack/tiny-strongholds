@@ -7,6 +7,36 @@ const brush = { terrain: 'Brush', passable: true }
 const woods = { terrain: 'Woodland', passable: true }
 const field = { terrain: 'Grass', passable: true }
 
+test('daylight reaches seven tiles on open ground and eleven from a ridge', () => {
+  const world = [Array(14).fill(field)]
+  world[0][1] = { terrain: 'Foothills', elevation: 1, passable: true }
+  const trip = explore(world, ranger)
+  expect(trip.inspect(7, 0).visible).toBe(true)
+  expect(trip.inspect(8, 0)).toBeUndefined()
+  trip.walk(1, 0)
+  expect(trip.inspect(12, 0).visible).toBe(true)
+  expect(trip.inspect(13, 0)).toBeUndefined()
+  trip.walk(0, 0)
+  expect(trip.inspect(12, 0).visible).toBe(false)
+})
+
+test.each([
+  woods,
+  { terrain: 'Mountains', elevation: 2, passable: false },
+  { ...field, landmark: 'Trading village' },
+])('walking around %o reveals the ground behind it, then remembers it', cover => {
+  const trip = explore([[field, cover, { ...field, encounter: 'Wolf' }], [brush, field, field]], ranger)
+  expect(trip.inspect(1, 0).visible).toBe(true)
+  expect(trip.inspect(2, 0)).toBeUndefined()
+  trip.walk(0, 1)
+  trip.walk(1, 1)
+  expect(trip.inspect(2, 0).tile.encounter).toBe('Wolf')
+  trip.walk(0, 1)
+  trip.walk(0, 0)
+  expect(trip.inspect(2, 0).visible).toBe(false)
+  expect(trip.inspect(2, 0).tile.encounter).toBeUndefined()
+})
+
 test('walking remembers a structure without tracking enemies or unseen changes', () => {
   const ruins = { ...field, landmark: 'Ruins', encounter: 'Wolf' }
   const world = [[ruins, ...Array(15).fill(field)]]

@@ -55,16 +55,35 @@ export function move(world: Tile[][], player: typeof startingPlayer, col: number
 }
 
 export function explore(world: Tile[][], player = startingPlayer) {
-  const radius = 7
+  function sightRadius(from: Point) {
+    return world[from.row][from.col].elevation > 0 ? 11 : 7
+  }
   const memory = new Map<number, Tile>()
   function inSight(col: number, row: number, from = player) {
-    return (col - from.col) ** 2 + (row - from.row) ** 2 <= radius ** 2
+    const dx = col - from.col
+    const dy = row - from.row
+    if (dx ** 2 + dy ** 2 > sightRadius(from) ** 2) return false
+
+    // Trace tile centers. At an exact corner cross both edges together.
+    let x = from.col
+    let y = from.row
+    while (x !== col || y !== row) {
+      const vertical = (Math.abs(x - from.col) + 0.5) * Math.abs(dy)
+      const horizontal = (Math.abs(y - from.row) + 0.5) * Math.abs(dx)
+      if (vertical <= horizontal) x += Math.sign(dx)
+      if (horizontal <= vertical) y += Math.sign(dy)
+      if (x === col && y === row) break
+      const tile = world[y][x]
+      if (tile.terrain === 'Mountains' || tile.terrain === 'Woodland' || tile.landmark === 'Trading village') return false
+    }
+    return true
   }
 
   function enter(next: Point) {
     if (next.col === player.col && next.row === player.row) return
     // Record only ground and landmarks as they leave sight.
     const previous = player
+    const radius = sightRadius(previous)
     player = { ...player, ...next }
     for (let row = previous.row - radius; row <= previous.row + radius; row++) {
       for (let col = previous.col - radius; col <= previous.col + radius; col++) {

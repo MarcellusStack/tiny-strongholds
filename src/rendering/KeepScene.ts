@@ -286,7 +286,8 @@ export class KeepScene extends Phaser.Scene {
       const view = trip.inspect(col, row)
       highlight.setStrokeStyle(6, view?.visible ? 0x22232a : 0xebe9df)
       let details = `Tile (${col}, ${row})\n`
-      if (!view) return panel.show(details + 'Unexplored')
+      const via = inspectOnly && route?.via ? `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn` : ''
+      if (!view) return panel.show(details + 'Unexplored' + via)
       const { terrain, elevation, landmark } = view.tile
       if (!view.visible) details += 'Remembered\n'
       details += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`
@@ -294,7 +295,7 @@ export class KeepScene extends Phaser.Scene {
       if (landmark === 'Riverside') details += '\nRiverside · Fertile soil'
       else if (landmark === 'Foothill site') details += '\nFoothill site · Defense'
       else if (landmark) details += '\n' + landmark
-      if (inspectOnly && route?.via) details += `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn`
+      details += via
       if (view.tile.encounter) details += '\nEncounter'
       panel.show(details)
       if (!inspectOnly && col === home && row === home) send()

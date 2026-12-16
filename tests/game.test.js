@@ -76,7 +76,7 @@ test.each(devices)('preview a woodland shortcut and take the village road at %i 
   } else {
     await canvas.click({ position: woods, delay: 600 })
   }
-  expect(await details.innerText()).toContain('Via (129, 127) · 1 turn')
+  expect(await details.innerText()).toBe('Tile (129, 126)\nUnexplored\nVia (129, 127) · 1 turn')
   if (hasTouch) await page.setViewportSize({ width: height, height: width })
   await page.getByText('Via (129, 127)').waitFor()
   await activate(canvas, await canvasPosition(canvas, 128, 368))
@@ -144,8 +144,8 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
   expect((await restart('Aldren')).equals(initial)).toBe(false)
 }, 30000)
 
-test.each(devices)('discover, remember and revisit ground at %i × %i', async (width, height, hasTouch) => {
-  const { page, canvas, activate } = await openMap(width, height, hasTouch)
+test.each(devices)('discover, remember and revisit ground from a ridge at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch, '?seed=7')
   const inspect = async (x, y) => {
     await activate(canvas, await canvasPosition(canvas, x, y))
     return page.locator('.inspection output').innerText()
@@ -153,17 +153,17 @@ test.each(devices)('discover, remember and revisit ground at %i × %i', async (w
   const zoom = page.getByRole('button', { name: 'Zoom out' })
   await activate(zoom)
   await activate(zoom)
-  expect(await inspect(640, 368)).toBe('Tile (137, 128)\nUnexplored')
-  expect(await inspect(416, 256)).toContain('Waldläufer')
-  const live = await inspect(640, 368)
+  expect(await inspect(416, 416)).toBe('Tile (135, 133)\nUnexplored')
+  expect(await inspect(416, 256)).toContain('Foothills · Elevation 1')
+  const live = await inspect(416, 416)
   expect(live).toContain('Elevation')
   // At minimum zoom the village label covers the starting tile on phones.
   await activate(page.getByRole('button', { name: 'Zoom in' }))
   expect(await inspect(384, 240)).toContain('Waldläufer')
   await activate(zoom)
-  expect(await inspect(640, 368)).toContain('Remembered')
+  expect(await inspect(416, 416)).toContain('Remembered')
   expect(await inspect(416, 256)).toContain('Waldläufer')
-  expect(await inspect(640, 368)).toBe(live)
+  expect(await inspect(416, 416)).toBe(live)
 }, 25000)
 
 test.each(devices)('panning cannot reveal distant landmarks at %i × %i', async (width, height, hasTouch) => {
