@@ -3,6 +3,10 @@ import { worldTime } from '../core/clock'
 import { type Adventure, type Save, SaveConflict } from './autosave'
 import { downloadSave, readSave } from './file'
 
+function worldLabel(id: string) {
+  return id ? '#' + id.slice(-6) : 'Original'
+}
+
 function time(elapsed: number) {
   const { day, turn } = worldTime(elapsed)
   return `Day ${day} · Turn ${turn}`
@@ -50,7 +54,7 @@ export function Worlds({ adventure, worldId, close }: { adventure: Adventure, wo
       location.search = new URLSearchParams({ seed: save.seed, world: id }).toString()
     })
     if (previous) setConfirmation({
-      message: `Replace progress for ${save.seed} · ${id ? '#' + id.slice(-6) : 'Original'} from ${time(previous.elapsed)} with ${time(save.elapsed)}?`,
+      message: `Replace progress for ${save.seed} · ${worldLabel(id)} from ${time(previous.elapsed)} with ${time(save.elapsed)}?`,
       accept,
     })
     else void accept()
@@ -101,7 +105,7 @@ export function Worlds({ adventure, worldId, close }: { adventure: Adventure, wo
         const current = name === seed && id === worldId
         const query = new URLSearchParams({ seed: name, world: id })
         return <a key={query.toString()} href={current ? undefined : '?' + query} aria-current={current || undefined}>
-          <strong>{name}</strong> · {id ? '#' + id.slice(-6) : 'Original'}{current && ' · Current'}
+          <strong>{name}</strong> · {worldLabel(id)}{current && ' · Current'}
           <br />{time(elapsed)} · ({player.col}, {player.row})
         </a>
       })}

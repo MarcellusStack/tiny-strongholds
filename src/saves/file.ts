@@ -34,9 +34,12 @@ export function readSave(json: string) {
   }
   const { id, seed, elapsed, player, randomState, pins, memory, journey } = data
   if (typeof id !== 'string' || typeof seed !== 'string' || !seed || /[\r\n]/.test(seed) ||
-      /[\uD800-\uDFFF]/u.test(id + seed) ||
-      !Number.isSafeInteger(elapsed) || elapsed < 0 || elapsed === Number.MAX_SAFE_INTEGER ||
+      /[\uD800-\uDFFF]/u.test(id) || /[\uD800-\uDFFF]/u.test(seed) ||
+      !Number.isInteger(elapsed) || elapsed < 0 || elapsed > 0xffffffff ||
       !indices(memory) || !indices(pins) || player?.identity !== startingPlayer.identity) throw invalid
+  if (new URLSearchParams({ seed, world: id }).toString().length > 8192) {
+    throw new Error('Seed or world ID too long to open as a browser link.')
+  }
   const region = generateRegion(seed)
   function validPoint(point: { col: number, row: number }) {
     return Number.isInteger(point?.col) && Number.isInteger(point.row) &&

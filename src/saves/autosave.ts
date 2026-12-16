@@ -26,7 +26,7 @@ function listWorlds(db: IDBDatabase, key: string[]) {
       if (!cursor) return
       const [seed, id, slot] = cursor.key as string[]
       const saved: Save = cursor.value
-      if (slot === 'manual' && seed === key[0] && id === key[1]) manual = saved
+      if (slot === 'manual' && seed === key[0] && id === key[1] && compatible(saved, seed)) manual = saved
       if (!slot && compatible(saved, seed)) {
         worlds.push({ seed, id, elapsed: saved.elapsed, player: saved.player, revision: saved.revision })
       }
@@ -37,9 +37,9 @@ function listWorlds(db: IDBDatabase, key: string[]) {
   })
 }
 
-// Read the expected revision inside the write transaction so a stale tab cannot overwrite progress.
 export class SaveConflict extends Error {}
 
+// Read the expected revision inside the write transaction so a stale tab cannot overwrite progress.
 function write(db: IDBDatabase, key: string[], snapshot: Save, expected: () => number) {
   return new Promise<number>((resolve, reject) => {
     const tx = db.transaction('worlds', 'readwrite')
@@ -47,13 +47,18 @@ function write(db: IDBDatabase, key: string[], snapshot: Save, expected: () => n
     const current = store.get(key)
     let revision = 0
     current.onsuccess = () => {
-      revision = expected() + 1
-      if ((current.result === undefined ? 0 : current.result.revision) !== revision - 1 ||
-          (current.result && !compatible(current.result, snapshot.seed))) {
+      if (!compatible(snapshot, key[0]) || (current.result && !compatible(current.result, key[0]))) {
+        reject(new SaveConflict('Unsupported save version. Existing progress was kept.'))
+        tx.abort()
+        return
+      }
+      const previous = expected()
+      if ((current.result === undefined ? 0 : current.result.revision) !== previous) {
         reject(new SaveConflict('Saved elsewhere. Reopen Worlds and try again.'))
         tx.abort()
         return
       }
+      revision = previous + 1
       store.put({ ...snapshot, revision }, key)
     }
     tx.onabort = () => reject(tx.error)
