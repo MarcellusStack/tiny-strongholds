@@ -91,10 +91,10 @@ export class KeepScene extends Phaser.Scene {
     const preview = this.add.graphics().setDepth(playerDepth - 1)
     const previewRoute = (target: { col: number, row: number }) => {
       preview.clear()
-      const route = destinations(this.world, player).find(step => step.col === target.col && step.row === target.row)
-      if (!route) return
+      const route = move(this.world, player, target.col, target.row)
+      if (!route.turns) return
       const start = position(player.col, player.row)
-      const end = position(route.col, route.row)
+      const end = position(target.col, target.row)
       const via = route.via && position(route.via.col, route.via.row)
       const points = (via ? [start, via, end] : [start, end]).map(point => new Phaser.Math.Vector2(point))
       preview.lineStyle(12, 0x22232a).strokePoints(points)
@@ -269,15 +269,14 @@ export class KeepScene extends Phaser.Scene {
       if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
       if (tile?.col !== start.col || tile.row !== start.row) return
       const inspectOnly = pointer.getDuration() >= 500
-      const route = inspectOnly ? previewRoute(tile) : undefined
-      const next = inspectOnly ? player : move(this.world, player, tile.col, tile.row)
-      const moved = next !== player
+      const route = inspectOnly ? previewRoute(tile) : move(this.world, player, tile.col, tile.row)
+      const moved = !inspectOnly && route?.turns
       if (moved) {
-        player = next
+        player = route.player
         showPlayer()
         draw()
       }
-      const { col, row } = moved ? next : tile
+      const { col, row } = moved ? player : tile
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y).setVisible(true)
       const { terrain, elevation, landmark } = this.world[row][col]
@@ -287,8 +286,8 @@ export class KeepScene extends Phaser.Scene {
       if (landmark === 'Riverside') label.value += '\nRiverside · Fertile soil'
       else if (landmark === 'Foothill site') label.value += '\nFoothill site · Defense'
       else if (landmark) label.value += '\n' + landmark
-      if (route?.via) label.value += `\nVia (${route.via.col}, ${route.via.row}) · 1 turn`
-      if (moved && this.world[row][col].encounter) label.value += '\nEncounter'
+      if (inspectOnly && route?.via) label.value += `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn`
+      if (moved && route.encounter) label.value += '\nEncounter'
       close.hidden = false
       if (!inspectOnly && col === home && row === home) send()
     })

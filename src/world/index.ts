@@ -30,15 +30,17 @@ export function destinations(world: Tile[][], player: typeof startingPlayer) {
     if (terrain === 'Road') return 'road'
     if (player.identity === startingPlayer.identity && (terrain === 'Woodland' || terrain === 'Brush')) return 'forest'
   }
-  for (const via of steps.slice()) {
+  // Prefer a clear route, then a straight first step.
+  function priority({ col, row }: Point) {
+    return (world[row][col].encounter ? 2 : 0) + (col === player.col || row === player.row ? 0 : 1)
+  }
+  for (const via of steps.toSorted((a, b) => priority(a) - priority(b))) {
     const kind = bonus(via)
     if (!kind) continue
     for (const target of neighbors(world, via)) {
       const { col, row } = target
       if (Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) !== 2 || bonus(target) !== kind) continue
-      const existing = steps.find(step => step.col === col && step.row === row)
-      if (!existing) steps.push({ col, row, via })
-      else if (via.col === player.col || via.row === player.row) existing.via = via
+      if (!steps.some(step => step.col === col && step.row === row)) steps.push({ col, row, via })
     }
   }
   return steps
@@ -46,11 +48,12 @@ export function destinations(world: Tile[][], player: typeof startingPlayer) {
 
 export function move(world: Tile[][], player: typeof startingPlayer, col: number, row: number) {
   const route = destinations(world, player).find(step => step.col === col && step.row === row)
-  if (!route) return player
+  if (!route) return { player, turns: 0 }
   const { via } = route
-  if (via && world[via.row][via.col].encounter) return { ...player, ...via }
-  return { ...player, col, row }
+  const stop = via && world[via.row][via.col].encounter ? via : { col, row }
+  return { player: { ...player, ...stop }, turns: 1, via, encounter: world[stop.row][stop.col].encounter }
 }
+
 // Interpolate between seeded samples so neighboring tiles share contours.
 function field(random: () => number) {
   const step = 4

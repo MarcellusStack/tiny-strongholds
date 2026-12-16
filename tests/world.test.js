@@ -7,33 +7,54 @@ const brush = { terrain: 'Brush', passable: true }
 const woods = { terrain: 'Woodland', passable: true }
 const field = { terrain: 'Grass', passable: true }
 
-test('with one turn before dusk, choose the road or a winding woodland shortcut', () => {
+test('only the ranger can combine brush and woods, while anyone can follow a road', () => {
   const world = [[field, road, road], [brush, field, field], [field, woods, woods]]
   expect(destinations(world, ranger)).toContainEqual({ col: 1, row: 2, via: { col: 0, row: 1 } })
-  expect(move(world, ranger, 1, 2)).toMatchObject({ col: 1, row: 2 })
-  expect(move(world, ranger, 2, 0)).toMatchObject({ col: 2, row: 0 })
-  expect(move(world, ranger, 0, 1)).toMatchObject({ col: 0, row: 1 })
-  expect(move(world, ranger, 2, 2)).toBe(ranger)
+  expect(move(world, ranger, 1, 2).player).toMatchObject({ col: 1, row: 2 })
+  expect(move(world, ranger, 2, 0).player).toMatchObject({ col: 2, row: 0 })
+  expect(move(world, ranger, 0, 1).player).toMatchObject({ col: 0, row: 1 })
+  expect(move(world, ranger, 2, 2).player).toBe(ranger)
   const traveler = { ...ranger, identity: 'Traveler' }
-  expect(move(world, traveler, 1, 2)).toBe(traveler)
-  expect(move(world, traveler, 2, 0)).toMatchObject({ col: 2, row: 0 })
+  expect(move(world, traveler, 1, 2).player).toBe(traveler)
+  expect(move(world, traveler, 2, 0).player).toMatchObject({ col: 2, row: 0 })
+})
+
+test('the last turn before dusk can reach either entrance to the keep', () => {
+  const keep = { ...field, passable: false }
+  const world = [[field, road, road], [field, field, keep], [brush, woods, brush]]
+  const start = { ...ranger, row: 1 }
+  for (const row of [0, 2]) {
+    const arrival = move(world, start, 2, row)
+    expect(arrival.player).toMatchObject({ col: 2, row })
+    expect(39 + arrival.turns).toBe(40)
+  }
+  expect(move(world, start, 2, 1).turns).toBe(0)
+})
+
+test('prefer a clear detour over an encounter on a direct route', () => {
+  const world = [[field, { ...woods, encounter: 'Wolf' }, brush], [field, brush, field]]
+  expect(move(world, ranger, 2, 0)).toMatchObject({ via: { col: 1, row: 1 }, player: { col: 2, row: 0 } })
 })
 
 test('shortcuts cannot mix bonuses, skip a blocker or cut the second corner', () => {
   const water = { terrain: 'Water', passable: false }
   for (const pair of [[brush, road], [road, woods], [field, brush], [road, field], [water, woods]]) {
-    expect(move([[field, ...pair]], ranger, 2, 0)).toBe(ranger)
+    expect(move([[field, ...pair]], ranger, 2, 0).player).toBe(ranger)
   }
   const world = [[field, woods, water], [field, field, brush]]
-  expect(move(world, ranger, 2, 1)).toBe(ranger)
+  expect(move(world, ranger, 2, 1).player).toBe(ranger)
   world[0][2] = field
-  expect(move(world, ranger, 2, 1)).toMatchObject({ col: 2, row: 1 })
+  expect(move(world, ranger, 2, 1).player).toMatchObject({ col: 2, row: 1 })
 })
 
 test('a blocking encounter ends a shortcut on the first tile entered', () => {
   const encounter = { ...brush, encounter: 'Wolf' }
-  expect(move([[field, encounter, woods]], ranger, 2, 0)).toMatchObject({ col: 1, row: 0 })
-  expect(move([[field, woods, encounter]], ranger, 2, 0)).toMatchObject({ col: 2, row: 0 })
+  expect(move([[field, encounter, woods]], ranger, 2, 0)).toMatchObject({
+    player: { col: 1, row: 0 }, encounter: 'Wolf', turns: 1,
+  })
+  expect(move([[field, woods, encounter]], ranger, 2, 0)).toMatchObject({
+    player: { col: 2, row: 0 }, encounter: 'Wolf', turns: 1,
+  })
 })
 
 test('walk across a bridge but never onto or diagonally past a blocker', () => {
@@ -45,12 +66,12 @@ test('walk across a bridge but never onto or diagonally past a blocker', () => {
     { ...grass, landmark: 'Trading village' },
   ]) {
     const world = [[grass, obstacle], [bridge, grass]]
-    expect(move(world, player, 1, 0)).toBe(player)
-    expect(move(world, player, 1, 1)).toBe(player)
-    const across = move(world, player, 0, 1)
+    expect(move(world, player, 1, 0).player).toBe(player)
+    expect(move(world, player, 1, 1).player).toBe(player)
+    const across = move(world, player, 0, 1).player
     expect(across).toMatchObject({ col: 0, row: 1 })
-    expect(move(world, across, 1, 1)).toMatchObject({ col: 1, row: 1 })
-    expect(move([[grass, bridge], [obstacle, grass]], player, 1, 1)).toEqual(player)
+    expect(move(world, across, 1, 1).player).toMatchObject({ col: 1, row: 1 })
+    expect(move([[grass, bridge], [obstacle, grass]], player, 1, 1).player).toEqual(player)
   }
 })
 
@@ -58,11 +79,11 @@ test('walk to each of the eight neighbors, staying inside the map', () => {
   const world = Array.from({ length: 3 }, () => Array(3).fill({ passable: true }))
   const player = { col: 1, row: 1, identity: 'Aldren' }
   for (const [col, row] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]]) {
-    expect(move(world, player, col, row)).toEqual({ col, row, identity: 'Aldren' })
+    expect(move(world, player, col, row).player).toEqual({ col, row, identity: 'Aldren' })
   }
-  const corner = move(world, player, 0, 0)
+  const corner = move(world, player, 0, 0).player
   for (const [col, row] of [[-1, 0], [0, -1], [2, 1], [0, 0]]) {
-    expect(move(world, corner, col, row)).toBe(corner)
+    expect(move(world, corner, col, row).player).toBe(corner)
   }
 })
 
