@@ -1,0 +1,184 @@
+import { expect, test } from 'vitest'
+import { destinations, generateWorld, move, startingPlayer } from '../src/world'
+
+const ranger = { ...startingPlayer, col: 0, row: 0 }
+const road = { terrain: 'Road', passable: true }
+const brush = { terrain: 'Brush', passable: true }
+const woods = { terrain: 'Woodland', passable: true }
+const field = { terrain: 'Grass', passable: true }
+
+test('with one turn before dusk, choose the road or a winding woodland shortcut', () => {
+  const world = [[field, road, road], [brush, field, field], [field, woods, woods]]
+  expect(destinations(world, ranger)).toContainEqual({ col: 1, row: 2, via: { col: 0, row: 1 } })
+  expect(move(world, ranger, 1, 2)).toMatchObject({ col: 1, row: 2 })
+  expect(move(world, ranger, 2, 0)).toMatchObject({ col: 2, row: 0 })
+  expect(move(world, ranger, 0, 1)).toMatchObject({ col: 0, row: 1 })
+  expect(move(world, ranger, 2, 2)).toBe(ranger)
+  const traveler = { ...ranger, identity: 'Traveler' }
+  expect(move(world, traveler, 1, 2)).toBe(traveler)
+  expect(move(world, traveler, 2, 0)).toMatchObject({ col: 2, row: 0 })
+})
+
+test('shortcuts cannot mix bonuses, skip a blocker or cut the second corner', () => {
+  const water = { terrain: 'Water', passable: false }
+  for (const pair of [[brush, road], [road, woods], [field, brush], [road, field], [water, woods]]) {
+    expect(move([[field, ...pair]], ranger, 2, 0)).toBe(ranger)
+  }
+  const world = [[field, woods, water], [field, field, brush]]
+  expect(move(world, ranger, 2, 1)).toBe(ranger)
+  world[0][2] = field
+  expect(move(world, ranger, 2, 1)).toMatchObject({ col: 2, row: 1 })
+})
+
+test('a blocking encounter ends a shortcut on the first tile entered', () => {
+  const encounter = { ...brush, encounter: 'Wolf' }
+  expect(move([[field, encounter, woods]], ranger, 2, 0)).toMatchObject({ col: 1, row: 0 })
+  expect(move([[field, woods, encounter]], ranger, 2, 0)).toMatchObject({ col: 2, row: 0 })
+})
+
+test('walk across a bridge but never onto or diagonally past a blocker', () => {
+  const player = { col: 0, row: 0, identity: 'Aldren' }
+  const bridge = { terrain: 'Bridge', passable: true }
+  const grass = { terrain: 'Grass', passable: true }
+  for (const obstacle of [
+    { terrain: 'Water', passable: false }, { terrain: 'Mountains', passable: false },
+    { ...grass, landmark: 'Trading village' },
+  ]) {
+    const world = [[grass, obstacle], [bridge, grass]]
+    expect(move(world, player, 1, 0)).toBe(player)
+    expect(move(world, player, 1, 1)).toBe(player)
+    const across = move(world, player, 0, 1)
+    expect(across).toMatchObject({ col: 0, row: 1 })
+    expect(move(world, across, 1, 1)).toMatchObject({ col: 1, row: 1 })
+    expect(move([[grass, bridge], [obstacle, grass]], player, 1, 1)).toEqual(player)
+  }
+})
+
+test('walk to each of the eight neighbors, staying inside the map', () => {
+  const world = Array.from({ length: 3 }, () => Array(3).fill({ passable: true }))
+  const player = { col: 1, row: 1, identity: 'Aldren' }
+  for (const [col, row] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]]) {
+    expect(move(world, player, col, row)).toEqual({ col, row, identity: 'Aldren' })
+  }
+  const corner = move(world, player, 0, 0)
+  for (const [col, row] of [[-1, 0], [0, -1], [2, 1], [0, 0]]) {
+    expect(move(world, corner, col, row)).toBe(corner)
+  }
+})
+
+function walk(world, radius, col = 128, row = 128) {
+  const pending = [[col, row]]
+  const reachable = new Set()
+  for (const [x, y] of pending) {
+    if (Math.max(Math.abs(x - col), Math.abs(y - row)) > radius) continue
+    const tile = world[y]?.[x]
+    if (!tile?.passable || reachable.has(tile)) continue
+    reachable.add(tile)
+    pending.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1])
+  }
+  return reachable
+}
+
+test.each(['Hedgelands', 'Aldren', '22', '48', '109953'])('%s connects the village, founding sites and hunt', seed => {
+  const world = generateWorld(seed)
+  const reachable = walk(world, 256)
+  const landmarks = grid => grid.flatMap((row, y) => row.flatMap(({ landmark }, x) =>
+    landmark ? [{ x, y, landmark }] : []))
+  const points = landmarks(world)
+  expect(world[128][128].landmark).toBe('Trading village')
+  expect(landmarks(generateWorld(seed))).toEqual(points)
+  expect(points.some(point => point.landmark === 'Ruins')).toBe(true)
+  expect(points.some(point => point.landmark === 'Shrine')).toBe(true)
+  const discoveries = points.filter(p => p.landmark !== 'Surface ore')
+  const distances = discoveries.map(a => Math.min(...discoveries.filter(b => b !== a)
+    .map(b => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)))))
+  expect(Math.min(...distances)).toBeGreaterThanOrEqual(15)
+  expect(distances.filter(d => d <= 25).length).toBeGreaterThan(140)
+  for (const { x, y } of points) expect(reachable.has(world[y][x])).toBe(true)
+  for (const name of ['Trading village', 'Riverside', 'Foothill site', 'Hunt area']) {
+    expect(points.filter(point => point.landmark === name)).toHaveLength(1)
+  }
+  for (const { x, y, landmark } of points.filter(p => ['Riverside', 'Foothill site'].includes(p.landmark))) {
+    const nearby = [...walk(world, 6, x, y)]
+    expect(nearby.some(tile => tile.terrain === 'Woodland')).toBe(true)
+    expect(nearby.some(tile => tile.landmark === 'Surface ore')).toBe(true)
+    const neighbors = [world[y][x - 1], world[y][x + 1], world[y - 1][x], world[y + 1][x]]
+    if (landmark === 'Riverside') {
+      expect(world[y][x].terrain).toBe('Grass')
+      expect(neighbors.some(tile => tile.terrain === 'Water')).toBe(true)
+    } else {
+      expect(world[y][x].elevation).toBe(1)
+      expect(neighbors.some(tile => tile.terrain === 'Mountains')).toBe(true)
+    }
+  }
+})
+
+test.each(['109953', '64', 'Hedgelands', 'Aldren', 'Pine & Oak'])('%s can reach woods and cross the river from the keep', seed => {
+  const world = generateWorld(seed)
+  const reachable = walk(world, 16)
+  expect([...reachable].some(tile => tile.terrain === 'Woodland')).toBe(true)
+  expect([...reachable].some(tile => tile.terrain === 'Bridge')).toBe(true)
+  expect(world.some(row => reachable.has(row[144]))).toBe(true)
+  expect(reachable.size).toBeGreaterThan(25)
+})
+
+test('the same seed reproduces the entire grid regardless of exploration order', () => {
+  const world = generateWorld('Aldren')
+  expect(world).toHaveLength(256)
+  expect(world.every(row => row.length === 256 && !row.includes(undefined))).toBe(true)
+  expect(world[128][128].terrain).toBe('Grass')
+
+  const locations = [[0, 0], [255, 0], [0, 255], [255, 255], [42, 91], [128, 127], [220, 202]]
+  const sample = (grid, points) => points.map(([col, row]) => grid[row][col])
+  const first = sample(world, locations)
+  expect(sample(generateWorld('Aldren'), locations.toReversed()).reverse()).toEqual(first)
+  expect(sample(generateWorld('Hedgelands'), locations)).not.toEqual(first)
+})
+
+test.each(['Hedgelands', 'Aldren', 'Pine & Oak'])('%s has varied terrain and a connected start', seed => {
+  const world = generateWorld(seed)
+  const types = new Set(world.flat().map(tile => [tile.terrain, tile.elevation, tile.passable].join(' ')))
+  expect(types).toEqual(new Set([
+    'Grass 0 true', 'Rough ground 0 true', 'Woodland 0 true', 'Brush 0 true', 'Road 0 true',
+    'Foothills 1 true', 'Mountains 2 false', 'Water 0 false', 'Bridge 0 true',
+  ]))
+  expect(world.slice(126, 131).every(row => row.slice(126, 131).every(tile => tile.passable))).toBe(true)
+  const patches = new Set()
+  world.forEach((row, y) => row.forEach(({ terrain }, x) => {
+    if (row[x + 1]?.terrain === terrain && world[y + 1]?.[x].terrain === terrain &&
+        world[y + 1][x + 1].terrain === terrain) patches.add(terrain)
+  }))
+  expect(patches.size).toBe(6)
+})
+
+test.each(['Hedgelands', 'Aldren', 'Pine & Oak', '48', '5'])('%s has continuous rivers with stable crossings', seed => {
+  const world = generateWorld(seed)
+  const crossings = grid => grid.map(row => row.flatMap((tile, x) => tile.terrain === 'Bridge' ? [x] : []))
+  const bridges = crossings(world)
+  expect(bridges.flat().length).toBeGreaterThan(0)
+  expect(crossings(generateWorld(seed))).toEqual(bridges)
+  const reachable = walk(world, 256)
+  const river = tile => tile?.terrain === 'Water' || tile?.terrain === 'Bridge'
+  function hasOnwardRoute(x, y, direction) {
+    const pending = [[x + direction, y]]
+    const seen = new Set()
+    for (const [col, row] of pending) {
+      const tile = world[row]?.[col]
+      if (!tile?.passable || river(tile) || seen.has(tile)) continue
+      if ((col - x) * direction >= 8) return true
+      seen.add(tile)
+      pending.push([col + direction, row], [col, row - 1], [col, row + 1], [col - direction, row])
+    }
+    return false
+  }
+  world.forEach((row, y) => row.forEach((tile, x) => {
+    if (!river(tile)) return
+    const neighbors = [row[x - 1], row[x + 1], world[y - 1]?.[x], world[y + 1]?.[x]]
+    expect(neighbors.filter(river)).toHaveLength(y === 0 || y === 255 ? 1 : 2)
+    if (tile.terrain === 'Bridge') {
+      expect(reachable.has(tile)).toBe(true)
+      expect(hasOnwardRoute(x, y, -1) && hasOnwardRoute(x, y, 1)).toBe(true)
+      expect(row[x - 1].passable && row[x + 1].passable).toBe(true)
+    }
+  }))
+})

@@ -1,0 +1,232 @@
+export const size = 256
+export const home = size / 2
+// The village's two-tile clearing leaves another open step beyond the player.
+export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
+
+export function canStand(tile: Tile | undefined) {
+  return tile?.passable && tile.landmark !== 'Trading village'
+}
+
+type Point = { col: number, row: number }
+type Destination = Point & { via?: Point }
+
+function neighbors(world: Tile[][], from: Point) {
+  const steps: Point[] = []
+  for (let row = from.row - 1; row <= from.row + 1; row++) {
+    for (let col = from.col - 1; col <= from.col + 1; col++) {
+      if (col === from.col && row === from.row || !canStand(world[row]?.[col])) continue
+      if (col !== from.col && row !== from.row &&
+        (!canStand(world[from.row][col]) || !canStand(world[row][from.col]))) continue
+      steps.push({ col, row })
+    }
+  }
+  return steps
+}
+
+export function destinations(world: Tile[][], player: typeof startingPlayer) {
+  const steps: Destination[] = neighbors(world, player)
+  function bonus({ col, row }: Point) {
+    const { terrain } = world[row][col]
+    if (terrain === 'Road') return 'road'
+    if (player.identity === startingPlayer.identity && (terrain === 'Woodland' || terrain === 'Brush')) return 'forest'
+  }
+  for (const via of steps.slice()) {
+    const kind = bonus(via)
+    if (!kind) continue
+    for (const target of neighbors(world, via)) {
+      const { col, row } = target
+      if (Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) !== 2 || bonus(target) !== kind) continue
+      const existing = steps.find(step => step.col === col && step.row === row)
+      if (!existing) steps.push({ col, row, via })
+      else if (via.col === player.col || via.row === player.row) existing.via = via
+    }
+  }
+  return steps
+}
+
+export function move(world: Tile[][], player: typeof startingPlayer, col: number, row: number) {
+  const route = destinations(world, player).find(step => step.col === col && step.row === row)
+  if (!route) return player
+  const { via } = route
+  if (via && world[via.row][via.col].encounter) return { ...player, ...via }
+  return { ...player, col, row }
+}
+// Interpolate between seeded samples so neighboring tiles share contours.
+function field(random: () => number) {
+  const step = 4
+  const length = size / step + 1
+  const samples = Array.from({ length }, () => Array.from({ length }, random))
+  return (col: number, row: number) => {
+    const x = Math.floor(col / step)
+    const y = Math.floor(row / step)
+    const dx = (col % step) / step
+    const dy = (row % step) / step
+    const across = (line: number[]) => line[x] * (1 - dx) + line[x + 1] * dx
+    return across(samples[y]) * (1 - dy) + across(samples[y + 1]) * dy
+  }
+}
+
+export function generateWorld(seed: string) {
+  let state = 2166136261
+  for (let i = 0; i < seed.length; i++) {
+    state = Math.imul(state ^ seed.charCodeAt(i), 16777619)
+  }
+  const random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 2 ** 32
+  }
+  while (true) {
+    const world = generateTerrain(random)
+    if (riverCenters.every(center => carveRiver(world, center, random)) &&
+      hasOpenStart(world) && placeLandmarks(world, random)) return world
+  }
+}
+
+const riverCenters = [48, home + 8, 208]
+
+function flood(world: Tile[][], visited: Uint8Array, startX: number, startY: number, range: number | 'land') {
+  const pending: number[] = []
+  function visit(x: number, y: number) {
+    const index = y * size + x
+    if (visited[index] || !world[y]?.[x]?.passable) return
+    if (range === 'land' && world[y][x].terrain === 'Bridge') return
+    if (range !== 'land' && Math.max(Math.abs(x - startX), Math.abs(y - startY)) > range) return
+    visited[index] = 1
+    pending.push(index)
+  }
+  visit(startX, startY)
+  for (const index of pending) {
+    const x = index % size
+    const y = Math.floor(index / size)
+    visit(x - 1, y)
+    visit(x + 1, y)
+    visit(x, y - 1)
+    visit(x, y + 1)
+  }
+  return pending
+}
+
+// The eastern edge of the starting area lies beyond the entire central river.
+function hasOpenStart(world: Tile[][]) {
+  const seen = new Uint8Array(size * size)
+  flood(world, seen, home, home, 16)
+  return world.some((_, y) => seen[y * size + home + 16]) &&
+    world.some((row, y) => row.some((tile, x) => seen[y * size + x] && tile.terrain === 'Woodland'))
+}
+
+function placeLandmarks(world: Tile[][], random: () => number) {
+  // With bridges closed, each edge-to-edge river separates one more land area.
+  const seen = new Uint8Array(size * size)
+  flood(world, seen, home, home, 'land')
+  let areas = 1
+  for (const [y, row] of world.entries()) {
+    for (const [x, tile] of row.entries()) {
+      if (tile.terrain !== 'Bridge') continue
+      for (const bank of [x - 1, x + 1]) {
+        if (seen[y * size + bank]) continue
+        if (++areas > riverCenters.length + 1) return false
+        flood(world, seen, bank, y, 'land')
+      }
+    }
+  }
+  world[home][home].landmark = 'Trading village'
+  for (const row of [home + 1, home + 2]) {
+    world[row][home + 1] = { terrain: 'Road', elevation: 0, passable: true }
+  }
+  const destinations = [{ x: home, y: home }]
+  // Search outward on opposite sides of the village to leave 50 tiles between keeps.
+  function site(direction: number, terrain: Tile['terrain'], edge: Tile['terrain'], name: 'Riverside' | 'Foothill site') {
+    for (let distance = 25; distance < home - 6; distance++) {
+      const y = home + direction * distance
+      for (let x = home - 16; x <= home + 16; x++) {
+        const tile = world[y][x]
+        if (!seen[y * size + x] || tile.terrain !== terrain) continue
+        const adjacent = [world[y][x - 1], world[y][x + 1], world[y - 1][x], world[y + 1][x]]
+        if (!adjacent.some(other => other.terrain === edge)) continue
+        const nearby = flood(world, new Uint8Array(size * size), x, y, 6)
+          .map(index => world[Math.floor(index / size)][index % size])
+        const ore = nearby.findLast(other => other.terrain === 'Rough ground' || other.terrain === 'Foothills')
+        if (!ore || ore === tile || !nearby.some(other => other.terrain === 'Woodland')) continue
+        tile.landmark = name
+        destinations.push({ x, y })
+        ore.landmark = 'Surface ore'
+        return true
+      }
+    }
+    return false
+  }
+  if (!site(-1, 'Grass', 'Water', 'Riverside') || !site(1, 'Foothills', 'Mountains', 'Foothill site')) return false
+  const hunt = world[home].findIndex((tile, x) => x > home + 32 && seen[home * size + x] && tile.terrain === 'Woodland')
+  if (hunt < 0) return false
+  world[home][hunt].landmark = 'Hunt area'
+  world[home][hunt].encounter = 'Hunt area'
+  destinations.push({ x: hunt, y: home })
+
+  // Jitter each 20-tile interval by up to two tiles in either direction.
+  const discoveries = ['Ruins', 'Shrine', 'Abandoned camp'] as const
+  for (let row = 8; row < size; row += 20) {
+    for (let col = 8; col < size; col += 20) {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const x = col + Math.floor(random() * 5) - 2
+        const y = row + Math.floor(random() * 5) - 2
+        if (!seen[y * size + x] || destinations.some(p => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) < 15)) continue
+        world[y][x].landmark = discoveries[Math.floor(random() * discoveries.length)]
+        break
+      }
+    }
+  }
+  return true
+}
+
+type Tile = {
+  encounter?: string
+  landmark?: 'Trading village' | 'Riverside' | 'Foothill site' | 'Hunt area' | 'Surface ore' | 'Ruins' | 'Shrine' | 'Abandoned camp'
+  terrain: 'Road' | 'Grass' | 'Rough ground' | 'Woodland' | 'Brush' | 'Foothills' | 'Mountains' | 'Water' | 'Bridge'
+  elevation: number
+  passable: boolean
+}
+
+function carveRiver(world: Tile[][], center: number, random: () => number) {
+  let x = center
+  let crossed = false
+  let nextBridge = 5 + Math.floor(random() * 12)
+  for (let y = 0; y < size; y++) {
+    const row = world[y]
+    row[x] = { terrain: 'Water', elevation: 0, passable: false }
+    // Fill the sideways step before advancing so bends never meet only at a corner.
+    if (y % 3 === 1 && y < size - 1) {
+      const step = random() < 0.5 ? -1 : 1
+      if (Math.abs(x + step - center) <= 5) {
+        x += step
+        row[x] = { terrain: 'Water', elevation: 0, passable: false }
+      }
+    } else if (y >= nextBridge && y < size - 1 &&
+      row[x - 2].passable && row[x - 1].passable && row[x + 1].passable && row[x + 2].passable) {
+      row[x] = { terrain: 'Bridge', elevation: 0, passable: true }
+      crossed = true
+      nextBridge = y + 15 + Math.floor(random() * 10)
+    }
+  }
+  return crossed
+}
+
+function generateTerrain(random: () => number): Tile[][] {
+  const height = field(random)
+  const cover = field(random)
+  return Array.from({ length: size }, (_, row) =>
+    Array.from({ length: size }, (_, col) => {
+      const distance = Math.max(Math.abs(row - home), Math.abs(col - home))
+      const altitude = height(col, row)
+      const growth = cover(col, row)
+      const terrain = distance === 0 ? 'Grass'
+        : altitude > 0.8 && distance > 2 ? 'Mountains'
+        : altitude > 0.67 ? 'Foothills'
+        : growth < 0.32 ? 'Rough ground'
+        : growth > 0.65 ? 'Woodland'
+        : growth > 0.54 ? 'Brush'
+        : 'Grass'
+      const elevation = terrain === 'Mountains' ? 2 : terrain === 'Foothills' ? 1 : 0
+      return { terrain, elevation, passable: terrain !== 'Mountains' }
+    }),
+  )
+}

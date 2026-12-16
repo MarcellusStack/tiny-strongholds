@@ -1,0 +1,310 @@
+import Phaser from 'phaser'
+import { canStand, destinations, type generateWorld, home, move, size, startingPlayer } from '../world'
+import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
+
+import terrain from '../../assets/Environment/Terrain/Main/env_terrain_main.png'
+import river from '../../assets/Environment/Terrain/Main/env_terrain_water.png'
+import Water from '../../rendering/ripples.svg?no-inline'
+import Bridge from '../../rendering/bridge.svg?no-inline'
+import Road from './road.svg?no-inline'
+import village from '../../assets/Environment/Buildings/Village/env_buildings_village.png'
+import Woodland from '../../assets/Environment/Terrain/Trees/env_trees_pines.png'
+import Brush from '../../assets/Environment/Terrain/Trees/env_trees_oaks.png'
+import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
+import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
+import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
+
+const artwork = { terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const halfWidth = 128
+const halfHeight = 64
+const centerX = 384
+const centerY = 240
+const sceneryDepth = size * halfHeight + 1
+const dragThreshold = 24
+
+function gridOffset(x: number, y: number) {
+  const across = x / halfWidth
+  const down = y / halfHeight
+  return { col: (down + across) / 2, row: (down - across) / 2 }
+}
+
+function tileAt(pointer: Phaser.Input.Pointer, markers: Phaser.GameObjects.Text[]) {
+  const marker = markers.findLast(item => item.visible && item.getBounds().contains(pointer.worldX, pointer.worldY))
+  const offset = gridOffset((marker?.x ?? pointer.worldX) - centerX, (marker?.y ?? pointer.worldY) - centerY)
+  // Half-open cells give shared edges and vertices a single owner.
+  const col = home + Math.round(offset.col)
+  const row = home + Math.round(offset.row)
+  if (col >= 0 && row >= 0 && col < size && row < size) return { col, row }
+}
+
+function position(col: number, row: number) {
+  return {
+    x: centerX + (col - row) * halfWidth,
+    y: centerY + (col + row - 2 * home) * halfHeight,
+  }
+}
+
+export type Loading = number | { missing: string[], retry: () => void } | null
+
+export class KeepScene extends Phaser.Scene {
+  private readonly world: ReturnType<typeof generateWorld>
+  private readonly signal: () => void
+  private readonly report: (state: Loading) => void
+  private readonly inspection: HTMLElement
+
+  constructor(world: ReturnType<typeof generateWorld>, signal: () => void, report: (state: Loading) => void, inspection: HTMLElement) {
+    super('keep')
+    this.world = world
+    this.signal = signal
+    this.report = report
+    this.inspection = inspection
+  }
+
+  preload() {
+    this.load.on('progress', this.report)
+    for (const [key, url] of Object.entries(artwork)) {
+      if (!this.textures.exists(key)) this.load.image(key, url)
+    }
+  }
+
+  create() {
+    this.load.off('progress', this.report)
+    const missing = Object.keys(artwork).filter(key => !this.textures.exists(key))
+    if (missing.length) {
+      this.report({ missing, retry: () => this.scene.restart() })
+      return
+    }
+
+    const diamond = [0, -halfHeight, halfWidth, 0, 0, halfHeight, -halfWidth, 0]
+    const camera = this.cameras.main
+    let player = startingPlayer
+    const spawn = position(player.col, player.row)
+    camera.setScroll(spawn.x - centerX, spawn.y - centerY)
+    const playerDepth = 2 * sceneryDepth + 2
+    this.textures.get('knight').add('idle', 0, 0, 0, 80, 80)
+    const knightSprite = this.add.image(spawn.x, spawn.y, 'knight', 'idle').setOrigin(0.5, 0.75).setDepth(playerDepth)
+    const name = this.add.text(0, 0, player.identity, {
+      fontFamily: 'Georgia', fontStyle: 'bold', color: '#ffda85', backgroundColor: '#22232a',
+      padding: { x: 8, y: 4 },
+    }).setOrigin(0.5, 1).setDepth(playerDepth)
+    const highlights: Phaser.GameObjects.Polygon[] = []
+    const preview = this.add.graphics().setDepth(playerDepth - 1)
+    const previewRoute = (target: { col: number, row: number }) => {
+      preview.clear()
+      const route = destinations(this.world, player).find(step => step.col === target.col && step.row === target.row)
+      if (!route) return
+      const start = position(player.col, player.row)
+      const end = position(route.col, route.row)
+      const via = route.via && position(route.via.col, route.via.row)
+      const points = (via ? [start, via, end] : [start, end]).map(point => new Phaser.Math.Vector2(point))
+      preview.lineStyle(12, 0x22232a).strokePoints(points)
+      preview.lineStyle(6, 0xffda85).strokePoints(points)
+      for (const point of points.slice(1)) {
+        preview.fillStyle(0x22232a).fillCircle(point.x, point.y, 13)
+        preview.fillStyle(0xffda85).fillCircle(point.x, point.y, 8)
+      }
+      return route
+    }
+    const showPlayer = () => {
+      const point = position(player.col, player.row)
+      knightSprite.setPosition(point.x, point.y)
+      name.setPosition(point.x, point.y - 3 * halfHeight - 2)
+      const steps = destinations(this.world, player)
+      for (const [index, step] of steps.entries()) {
+        const tile = highlights[index] ??= this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
+          .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1)
+        const { x, y } = position(step.col, step.row)
+        tile.setPosition(x, y).setVisible(true).setFillStyle(0xffda85, step.via ? 0.32 : 0.18)
+      }
+      for (const tile of highlights.slice(steps.length)) tile.setVisible(false)
+    }
+    showPlayer()
+    const tradingVillage = this.add.image(centerX, centerY + 22, 'village')
+      .setOrigin(0.5, 0.8).setScale(0.9).setDepth(sceneryDepth + centerY)
+    const makeTile = () => ({
+      ground: this.add.image(0, 0, 'terrain').setDepth(-2),
+      border: this.add.polygon(0, 0, diamond).setOrigin(0).setStrokeStyle(2, 0x484848, 0.4).setDepth(-1),
+      scenery: this.add.image(0, 0, 'Grass'),
+    })
+    const pool: ReturnType<typeof makeTile>[] = []
+    const markers: Phaser.GameObjects.Text[] = []
+    const draw = () => {
+      // Include peaks rooted below the viewport.
+      const width = centerX / camera.zoom + halfWidth
+      const height = centerY / camera.zoom + halfHeight * 3
+      const radius = gridOffset(width, height).col
+      const focus = gridOffset(camera.scrollX, camera.scrollY)
+      const labelSize = Math.max(20, Math.ceil(14 * this.scale.displayScale.x))
+      if (name.style.fontSize !== labelSize + 'px') name.setFontSize(labelSize)
+      name.setScale(1 / camera.zoom).setVisible(camera.zoom >= 1)
+      const first = (offset: number) => Math.max(0, Math.ceil(home + offset - radius))
+      const last = (offset: number) => Math.min(size - 1, home + offset + radius)
+      let used = 0
+      let marked = 0
+      for (let row = first(focus.row); row <= last(focus.row); row++) {
+        for (let col = first(focus.col); col <= last(focus.col); col++) {
+          const { x, y } = position(col, row)
+          if (Math.abs(x - centerX - camera.scrollX) > width || Math.abs(y - centerY - camera.scrollY) > height) continue
+          const tile = pool[used++] ??= makeTile()
+          const { terrain, landmark } = this.world[row][col]
+          if (landmark && (landmark !== 'Trading village' || camera.zoom < 1)) {
+            const marker = markers[marked++] ??= this.add.text(0, 0, '', {
+              fontFamily: 'Georgia', fontStyle: 'bold', color: '#ebe9df', backgroundColor: '#22232a',
+              padding: { x: 8, y: 4 },
+            }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
+            if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
+            marker.setText(landmark).setPosition(x, y).setScale(1 / camera.zoom).setVisible(true)
+          }
+          const rough = terrain === 'Rough ground'
+          const wet = terrain === 'Water' || terrain === 'Bridge'
+          tile.ground.setTexture(wet ? 'river' : 'terrain').setPosition(x, y).setVisible(true)
+            .setTint(wet ? 0x939393 : rough ? 0xbcbcbc : 0xffffff)
+          tile.border.setPosition(x, y).setVisible(true)
+          tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (terrain === 'Road' || col !== player.col || row !== player.row))
+          if (!rough) {
+            const scale = wet || terrain === 'Road' || terrain === 'Brush' || terrain === 'Woodland' ? 1 : 0.9
+            tile.scenery.setTexture(terrain).setScale(scale).setDepth(sceneryDepth + y)
+              .setPosition(x, y - (tile.scenery.height / 2 - halfHeight) * scale)
+          }
+        }
+      }
+      for (const marker of markers.slice(marked)) marker.setVisible(false)
+      for (const tile of pool.slice(used)) {
+        tile.ground.setVisible(false)
+        tile.border.setVisible(false)
+        tile.scenery.setVisible(false)
+      }
+    }
+    draw()
+    const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
+      .setOrigin(0).setStrokeStyle(6, 0x22232a).setDepth(2 * sceneryDepth).setVisible(false)
+    const label = document.createElement('output')
+    const close = document.createElement('button')
+    close.textContent = 'Close'
+    const clearSelection = () => {
+      preview.clear()
+      highlight.setVisible(false)
+      label.value = 'No tile selected'
+      close.hidden = true
+    }
+    close.onclick = clearSelection
+    clearSelection()
+    this.inspection.replaceChildren(label, close)
+    this.report(null)
+    const send = () => {
+      this.signal()
+      this.tweens.add({ targets: tradingVillage, y: centerY + 4, duration: 100, yoyo: true })
+    }
+    let pressed: { pointer: Phaser.Input.Pointer, col: number, row: number } | undefined
+    let drag: { pointer: Phaser.Input.Pointer, x: number, y: number } | undefined
+    const { pointer1, pointer2 } = this.input
+    const midpointOffset = () => ({
+      x: (pointer1.x + pointer2.x - camera.width) / 2,
+      y: (pointer1.y + pointer2.y - camera.height) / 2,
+    })
+    const span = () => Math.hypot(pointer1.x - pointer2.x, pointer1.y - pointer2.y)
+    let pinch: { x: number, y: number, scale: number } | undefined
+    const cancel = () => {
+      preview.clear()
+      pressed = undefined
+      drag = undefined
+      pinch = undefined
+    }
+    const setView = (level: number, anchor: Phaser.Types.Math.Vector2Like, offset = { x: 0, y: 0 }) => {
+      camera.setZoom(Phaser.Math.Clamp(level, 0.25, 4))
+      const focus = gridOffset(anchor.x - offset.x / camera.zoom, anchor.y - offset.y / camera.zoom)
+      const clamp = (value: number) => Phaser.Math.Clamp(home + value, 0, size - 1)
+      const point = position(clamp(focus.col), clamp(focus.row))
+      camera.setScroll(point.x - centerX, point.y - centerY)
+      draw()
+    }
+    const zoom = (factor: number) => {
+      cancel()
+      setView(camera.zoom * factor, { x: camera.scrollX, y: camera.scrollY })
+    }
+    const recenter = () => {
+      cancel()
+      setView(camera.zoom, { x: knightSprite.x - centerX, y: knightSprite.y - centerY })
+    }
+    this.game.events.on('mapZoom', zoom)
+    this.game.events.on('mapCenter', recenter)
+    const targetAt = (pointer: Phaser.Input.Pointer) => {
+      if (name.visible && name.getBounds().contains(pointer.worldX, pointer.worldY)) return player
+      return tileAt(pointer, markers)
+    }
+    this.input.on('pointerupoutside', cancel)
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      const multiTouch = 'touches' in pointer.event && pointer.event.touches.length > 1
+      if (multiTouch) {
+        cancel()
+        if (!pointer1.isDown || !pointer2.isDown || !span()) return
+        const mid = midpointOffset()
+        pinch = {
+          x: camera.scrollX + mid.x / camera.zoom,
+          y: camera.scrollY + mid.y / camera.zoom,
+          scale: camera.zoom / span(),
+        }
+        return
+      }
+      drag = { pointer, x: camera.scrollX, y: camera.scrollY }
+      const tile = targetAt(pointer)
+      pressed = tile ? { pointer, ...tile } : undefined
+      if (tile) previewRoute(tile)
+    })
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (pinch) {
+        setView(pinch.scale * span(), pinch, midpointOffset())
+        return
+      }
+      if (!drag || pointer !== drag.pointer || !pointer.isDown) return
+      if (pressed && pointer.getDistance() < dragThreshold) return
+      preview.clear()
+      pressed = undefined
+      setView(camera.zoom, drag, { x: pointer.x - pointer.downX, y: pointer.y - pointer.downY })
+    })
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      const tile = targetAt(pointer)
+      const start = pressed
+      cancel()
+      if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
+      if (tile?.col !== start.col || tile.row !== start.row) return
+      const inspectOnly = pointer.getDuration() >= 500
+      const route = inspectOnly ? previewRoute(tile) : undefined
+      const next = inspectOnly ? player : move(this.world, player, tile.col, tile.row)
+      const moved = next !== player
+      if (moved) {
+        player = next
+        showPlayer()
+        draw()
+      }
+      const { col, row } = moved ? next : tile
+      const ground = position(col, row)
+      highlight.setPosition(ground.x, ground.y).setVisible(true)
+      const { terrain, elevation, landmark } = this.world[row][col]
+      const passable = canStand(this.world[row][col])
+      label.value = `Tile (${col}, ${row})\n${terrain} · Elevation ${elevation}\n${passable ? 'Passable' : 'Impassable'}`
+      if (col === player.col && row === player.row) label.value += '\n' + player.identity
+      if (landmark === 'Riverside') label.value += '\nRiverside · Fertile soil'
+      else if (landmark === 'Foothill site') label.value += '\nFoothill site · Defense'
+      else if (landmark) label.value += '\n' + landmark
+      if (route?.via) label.value += `\nVia (${route.via.col}, ${route.via.row}) · 1 turn`
+      if (moved && this.world[row][col].encounter) label.value += '\nEncounter'
+      close.hidden = false
+      if (!inspectOnly && col === home && row === home) send()
+    })
+    this.game.events.on('blur', cancel)
+    this.scale.on('resize', cancel)
+    this.scale.on('resize', draw)
+    this.events.once('shutdown', () => {
+      this.inspection.replaceChildren()
+      this.game.events.off('blur', cancel)
+      this.game.events.off('mapZoom', zoom)
+      this.game.events.off('mapCenter', recenter)
+      this.scale.off('resize', cancel)
+      this.scale.off('resize', draw)
+    })
+    this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
+      if (!(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) send()
+    })
+  }
+}
