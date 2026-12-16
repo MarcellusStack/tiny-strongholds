@@ -1,7 +1,6 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { beforeAll, expect, onTestFinished, test } from 'vitest'
-import { generateRegion, startingPlayer } from '../src/world'
 
 let browser
 let url
@@ -393,17 +392,18 @@ test('Start creates another fresh world after Back, including before the first t
 
 const legacy = {
   version: 1, generation: 1, seed: '7', revision: 4, elapsed: 12,
-  randomState: generateRegion('7').randomState, player: startingPlayer,
+  randomState: 384512780, player: { col: 129, row: 128, identity: 'Aldren (Human) Waldläufer' },
   buildings: [{ name: 'Keep', col: 130, row: 128 }],
-  memory: [[34183, { terrain: 'Grass', elevation: 0, passable: true }]], pins: [34183],
+  memory: [[34183, { terrain: 'Brush', elevation: 0, passable: true }]], pins: [34183],
 }
 
-async function fixture(page, value) {
+async function legacySlot(page, { write } = {}) {
   return page.evaluate(value => new Promise((resolve, reject) => {
     const request = indexedDB.open('tiny-strongholds')
+    request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const db = request.result
-      const tx = db.transaction('worlds', 'readwrite')
+      const tx = db.transaction('worlds', value ? 'readwrite' : 'readonly')
       const store = tx.objectStore('worlds')
       const key = ['7', 'legacy']
       if (value) store.put({ ...value, memory: new Map(value.memory), pins: new Set(value.pins) }, key)
@@ -415,27 +415,29 @@ async function fixture(page, value) {
       tx.onabort = () => reject(tx.error)
       db.close()
     }
-  }), value)
+  }), write)
 }
 
 test.each(devices)('open a settled version 1 world at %i × %i', async (width, height, touch) => {
-  const { page, activate, button } = await openMap(width, height, touch)
-  await fixture(page, legacy)
+  const { page, canvas, activate, button } = await openMap(width, height, touch)
+  await legacySlot(page, { write: legacy })
   await activate(button('Worlds'))
   await activate(page.getByRole('link', { name: /#legacy/ }))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
-  const migrated = await fixture(page)
+  const migrated = await legacySlot(page)
   expect(migrated).toEqual({ ...legacy, version: 2, revision: 5, regions: [
     { name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 },
   ] })
   await page.reload()
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
-  expect(await fixture(page)).toEqual(migrated)
+  expect(await legacySlot(page)).toEqual(migrated)
+  await activate(canvas, await canvasPosition(canvas, 448, 280))
+  await page.getByText('Foothills · Elevation 1').waitFor()
 }, 20000)
 
 test('aborted upgrade leaves the old world intact until retry', async () => {
   const { page, activate, button } = await openMap(360, 800, true)
-  await fixture(page, legacy)
+  await legacySlot(page, { write: legacy })
   await page.addInitScript(() => {
     if (sessionStorage.interrupted) return
     const put = IDBObjectStore.prototype.put
@@ -448,19 +450,21 @@ test('aborted upgrade leaves the old world intact until retry', async () => {
   })
   await page.goto(url + '?seed=7&world=legacy')
   await page.getByText(/Original save kept/).waitFor()
-  expect(await fixture(page)).toEqual(legacy)
+  expect(await legacySlot(page)).toEqual(legacy)
   await activate(button('Retry'))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
-  expect((await fixture(page)).version).toBe(2)
+  expect((await legacySlot(page)).version).toBe(2)
 }, 20000)
 
-test('a newer local world stays intact and explains how to reopen it', async () => {
+test.each([
+  ['newer', { ...legacy, version: 3 }, /compatible game version/],
+  ['damaged', { ...legacy, player: null }, /Original save kept/],
+])('a %s local world stays intact on failed load', async (_, original, message) => {
   const { page } = await openMap(1280, 720, false)
-  const future = { ...legacy, version: 3 }
-  await fixture(page, future)
+  await legacySlot(page, { write: original })
   await page.goto(url + '?seed=7&world=legacy')
-  await page.getByText(/compatible game version/).waitFor()
-  expect(await fixture(page)).toEqual(future)
+  await page.getByText(message).waitFor()
+  expect(await legacySlot(page)).toEqual(original)
 }, 20000)
 
 test.each(devices)('transfer a manual save at %i × %i', async (width, height, touch) => {

@@ -1,4 +1,4 @@
-import { generateRegion, newProgress, size } from '../world'
+import { generateRegion, newProgress, size, startingPlayer } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
 export const versions = {
@@ -32,7 +32,12 @@ type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player' | 'revision'> & { i
 type StoredSave = Save | (Omit<Save, 'version' | 'regions'> & { version: 1 })
 
 function compatible(saved: StoredSave, seed: string) {
-  return saved?.seed === seed && supported(saved.version, saved.generation) && validLayout(saved)
+  return saved?.seed === seed && supported(saved.version, saved.generation) && validLayout(saved) &&
+    saved.player?.identity === startingPlayer.identity &&
+    [saved.player.col, saved.player.row].every(n => Number.isInteger(n) && n >= 0 && n < size) &&
+    saved.memory instanceof Map && saved.pins instanceof Set &&
+    Number.isSafeInteger(saved.revision) && saved.revision >= 0 &&
+    Number.isSafeInteger(saved.elapsed) && saved.elapsed >= 0 && Number.isInteger(saved.randomState)
 }
 
 function migrate(saved: StoredSave): Save {
@@ -122,7 +127,7 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
           return
         }
         saved = migrate(original)
-        if (original.version === 1) {
+        if (saved !== original) {
           saved.revision++
           store.put(saved, key)
         }
