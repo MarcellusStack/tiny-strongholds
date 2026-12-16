@@ -24,7 +24,8 @@ test('walking remembers a structure without tracking enemies or unseen changes',
 })
 
 test('only entered road tiles reveal ground and ore is live only', () => {
-  const world = Array.from({ length: 8 }, () => [road, road, road])
+  const world = Array.from({ length: 8 }, () => [field, field, field])
+  world[0] = [road, road, road]
   world[7][1] = { ...field, landmark: 'Surface ore' }
   const trip = explore(world, ranger)
   expect(trip.walk(3, 0).turns).toBe(0)
@@ -33,7 +34,7 @@ test('only entered road tiles reveal ground and ore is live only', () => {
   expect(trip.inspect(1, 7).tile.terrain).toBe('Grass')
   expect(trip.inspect(1, 7).tile.landmark).toBeUndefined()
   world[0][1] = { ...road, encounter: 'Wolf' }
-  trip.walk(0, 0)
+  expect(trip.walk(0, 0).encounter).toBe('Wolf')
   expect(trip.inspect(1, 7).tile.landmark).toBe('Surface ore')
   expect(trip.inspect(0, 7).visible).toBe(false)
 })

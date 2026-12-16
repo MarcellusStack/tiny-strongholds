@@ -62,6 +62,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
   }
 
   function enter(next: Point) {
+    if (next.col === player.col && next.row === player.row) return
     // Record only ground and landmarks as they leave sight.
     const previous = player
     player = { ...player, ...next }
@@ -78,7 +79,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
   function walk(col: number, row: number) {
     const route = move(world, player, col, row)
     if (route.turns) {
-      if (route.via && !world[route.via.row][route.via.col].encounter) enter(route.via)
+      if (route.via) enter(route.via)
       enter(route.player)
     }
     return route

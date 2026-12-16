@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { mountInspection } from './Inspection'
 import { canStand, destinations, explore, type generateWorld, home, move, size, startingPlayer } from '../world'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
 
@@ -188,18 +189,11 @@ export class KeepScene extends Phaser.Scene {
     draw()
     const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
       .setOrigin(0).setStrokeStyle(6, 0x22232a).setDepth(2 * sceneryDepth).setVisible(false)
-    const label = document.createElement('output')
-    const close = document.createElement('button')
-    close.textContent = 'Close'
-    const clearSelection = () => {
+    const panel = mountInspection(this.inspection, () => {
       preview.clear()
       highlight.setVisible(false)
-      label.value = 'No tile selected'
-      close.hidden = true
-    }
-    close.onclick = clearSelection
-    clearSelection()
-    this.inspection.replaceChildren(label, close)
+      panel.show()
+    })
     this.report(null)
     const send = () => {
       this.signal()
@@ -291,28 +285,25 @@ export class KeepScene extends Phaser.Scene {
       highlight.setPosition(ground.x, ground.y).setVisible(true)
       const view = trip.inspect(col, row)
       highlight.setStrokeStyle(6, view?.visible ? 0x22232a : 0xebe9df)
-      close.hidden = false
-      label.value = `Tile (${col}, ${row})\n`
-      if (!view) {
-        label.value += 'Unexplored'
-        return
-      }
+      let details = `Tile (${col}, ${row})\n`
+      if (!view) return panel.show(details + 'Unexplored')
       const { terrain, elevation, landmark } = view.tile
-      if (!view.visible) label.value += 'Remembered\n'
-      label.value += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`
-      if (col === player.col && row === player.row) label.value += '\n' + player.identity
-      if (landmark === 'Riverside') label.value += '\nRiverside · Fertile soil'
-      else if (landmark === 'Foothill site') label.value += '\nFoothill site · Defense'
-      else if (landmark) label.value += '\n' + landmark
-      if (inspectOnly && route?.via) label.value += `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn`
-      if (view.tile.encounter) label.value += '\nEncounter'
+      if (!view.visible) details += 'Remembered\n'
+      details += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`
+      if (col === player.col && row === player.row) details += '\n' + player.identity
+      if (landmark === 'Riverside') details += '\nRiverside · Fertile soil'
+      else if (landmark === 'Foothill site') details += '\nFoothill site · Defense'
+      else if (landmark) details += '\n' + landmark
+      if (inspectOnly && route?.via) details += `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn`
+      if (view.tile.encounter) details += '\nEncounter'
+      panel.show(details)
       if (!inspectOnly && col === home && row === home) send()
     })
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)
     this.scale.on('resize', draw)
     this.events.once('shutdown', () => {
-      this.inspection.replaceChildren()
+      panel.unmount()
       this.game.events.off('blur', cancel)
       this.game.events.off('mapZoom', zoom)
       this.game.events.off('mapCenter', recenter)
