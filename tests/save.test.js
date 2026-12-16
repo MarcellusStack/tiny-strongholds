@@ -10,6 +10,16 @@ test('import restores markers and rejects progress that cannot safely reopen', (
   }
   const read = overrides => readSave(JSON.stringify({ ...file, ...overrides }))
   const { save } = read()
+  const buildings = [{ name: 'Keep', col: 130, row: 128 }]
+  expect(read({ buildings }).save.buildings).toEqual(buildings)
+  expect(() => read({ buildings: [{ name: 'Keep', col: -1, row: 0 }] })).toThrow('Invalid save')
+  expect(save.version).toBe(2)
+  expect(save.regions).toEqual([
+    { name: 'Hedgelands', col: 0, row: 0 },
+    { name: 'Briarwood', col: 256, row: 0 },
+  ])
+  expect(read({ version: 2, regions: save.regions }).save).toEqual(save)
+  expect(() => read({ version: 2, regions: [] })).toThrow('Invalid save')
   expect(save.pins.has(32896)).toBe(true)
   expect(save.memory.has(34183)).toBe(true)
   expect(() => read({ seed: '\udc00', id: '\ud800', randomState: generateRegion('\udc00').randomState })).toThrow('Invalid save')

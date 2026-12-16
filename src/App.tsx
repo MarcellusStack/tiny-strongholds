@@ -3,7 +3,7 @@ import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
 import { Worlds } from './saves/Worlds'
-import { openAdventure, type Adventure, type SaveStatus } from './saves/autosave'
+import { openAdventure, SaveConflict, type Adventure, type SaveStatus } from './saves/autosave'
 
 const seed = new URLSearchParams(location.search).get('seed')?.replace(/[\r\n]/g, '') || 'Hedgelands'
 const worldId = new URLSearchParams(location.search).get('world') ?? ''
@@ -37,9 +37,10 @@ export default function App() {
         const session = await openAdventure(seed, worldId, setSaveStatus)
         if (disposed) return session.close()
         adventure.current = session
-      } catch {
+      } catch (error) {
         setSaveStatus(null)
-        setLoading({ missing: ['local save'], retry: () => location.reload() })
+        const detail = error instanceof SaveConflict ? error.message : 'Check browser storage and retry.'
+        setLoading({ missing: [`local save. Original save kept. ${detail}`], retry: () => location.reload() })
         return
       }
       game = new Phaser.Game({

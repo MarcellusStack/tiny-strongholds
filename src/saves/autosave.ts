@@ -1,8 +1,26 @@
-import { generateRegion, newProgress } from '../world'
+import { generateRegion, newProgress, size } from '../world'
 
-export const versions = { version: 1, generation: 1 }
+// Region origins reserve adjacent land without changing generation 1 tile indices.
+export const versions = {
+  version: 2, generation: 1,
+  regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: size, row: 0 }],
+} as const
+
+export function supported(version: number, generation: number) {
+  return (version === 1 || version === versions.version) && generation === versions.generation
+}
+
+export function validLayout(saved: { version: number, regions?: unknown }) {
+  const { regions } = saved
+  if (saved.version === 1) return regions === undefined
+  return Array.isArray(regions) && regions.length === versions.regions.length &&
+    versions.regions.every(({ name, col, row }, i) =>
+      regions[i]?.name === name && regions[i].col === col && regions[i].row === row)
+}
+
 export type Save = ReturnType<typeof newProgress> & typeof versions & {
   revision: number
+  buildings?: { name: 'Keep', col: number, row: number }[]
   journey?: { col: number, row: number, fast: boolean }
   seed: string
   randomState: number
@@ -11,8 +29,14 @@ export type Save = ReturnType<typeof newProgress> & typeof versions & {
 export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
 type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player' | 'revision'> & { id: string }
 
-function compatible(saved: Save, seed: string) {
-  return saved?.version === versions.version && saved.generation === versions.generation && saved.seed === seed
+type StoredSave = Save | (Omit<Save, 'version' | 'regions'> & { version: 1 })
+
+function compatible(saved: StoredSave, seed: string) {
+  return saved?.seed === seed && supported(saved.version, saved.generation) && validLayout(saved)
+}
+
+function migrate(saved: StoredSave): Save {
+  return saved.version === 1 ? { ...saved, ...versions } : saved
 }
 
 function listWorlds(db: IDBDatabase, key: string[]) {
@@ -25,8 +49,8 @@ function listWorlds(db: IDBDatabase, key: string[]) {
       const cursor = request.result
       if (!cursor) return
       const [seed, id, slot] = cursor.key as string[]
-      const saved: Save = cursor.value
-      if (slot === 'manual' && seed === key[0] && id === key[1] && compatible(saved, seed)) manual = saved
+      const saved: StoredSave = cursor.value
+      if (slot === 'manual' && seed === key[0] && id === key[1] && compatible(saved, seed)) manual = migrate(saved)
       if (!slot && compatible(saved, seed)) {
         worlds.push({ seed, id, elapsed: saved.elapsed, player: saved.player, revision: saved.revision })
       }
@@ -84,19 +108,30 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
       const close = () => db.close()
       db.onversionchange = close
       const key = [seed, id]
-      const read = db.transaction('worlds')
-      const record = read.objectStore('worlds').get(key)
-      read.onabort = () => {
-        close()
-        reject(read.error)
-      }
-      read.oncomplete = () => {
-        const saved: Save | undefined = record.result
-        if (saved !== undefined && !compatible(saved, seed)) {
-          close()
-          reject(new Error('Unsupported world save'))
+      const read = db.transaction('worlds', 'readwrite')
+      const store = read.objectStore('worlds')
+      const record = store.get(key)
+      let saved: Save | undefined
+      let failure: Error | undefined
+      record.onsuccess = () => {
+        const original: StoredSave | undefined = record.result
+        if (original === undefined) return
+        if (!compatible(original, seed)) {
+          failure = new SaveConflict('Unsupported world save. Open it with a compatible game version.')
+          read.abort()
           return
         }
+        saved = migrate(original)
+        if (original.version === 1) {
+          saved.revision++
+          store.put(saved, key)
+        }
+      }
+      read.onabort = () => {
+        close()
+        reject(failure ?? read.error)
+      }
+      read.oncomplete = () => {
         const { world, randomState } = generateRegion(seed)
         const progress: Save = saved ?? { ...newProgress(), seed, ...versions, randomState, revision: 0 }
         let latest = 0

@@ -1,11 +1,11 @@
 import { canStand, generateRegion, newProgress, rememberedTile, size, startingPlayer } from '../world'
-import { type Save, versions } from './autosave'
+import { type Save, supported, validLayout, versions } from './autosave'
 
 export function downloadSave(id: string, save: Save) {
   const { seed, player, elapsed, randomState, journey, memory, pins, version, generation } = save
   const json = JSON.stringify({
-    id, seed, player, elapsed, randomState, journey, version, generation,
-    memory: [...memory.keys()], pins: [...pins],
+    id, seed, player, elapsed, randomState, journey, version, generation, regions: save.regions,
+    memory: [...memory.keys()], pins: [...pins], buildings: save.buildings,
   })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
@@ -29,10 +29,11 @@ export function readSave(json: string) {
     throw invalid
   }
   if (!Number.isInteger(data?.version) || !Number.isInteger(data.generation)) throw invalid
-  if (data.version !== versions.version || data.generation !== versions.generation) {
+  if (!supported(data.version, data.generation)) {
     throw new Error('Unsupported save or world generation version.')
   }
   const { id, seed, elapsed, player, randomState, pins, memory, journey } = data
+  if (!validLayout(data)) throw invalid
   if (typeof id !== 'string' || typeof seed !== 'string' || !seed || /[\r\n]/.test(seed) ||
       /[\uD800-\uDFFF]/u.test(id) || /[\uD800-\uDFFF]/u.test(seed) ||
       !Number.isInteger(elapsed) || elapsed < 0 || elapsed > 0xffffffff ||
@@ -50,6 +51,14 @@ export function readSave(json: string) {
     ...versions,
     ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
     seed, elapsed, randomState, revision: 0, pins: new Set(pins),
+  }
+  if (data.buildings !== undefined) {
+    if (!Array.isArray(data.buildings)) throw invalid
+    save.buildings = []
+    for (const building of data.buildings) {
+      if (building?.name !== 'Keep' || !validPoint(building)) throw invalid
+      save.buildings.push({ name: 'Keep', col: building.col, row: building.row })
+    }
   }
   // Generation 1 has static terrain. Rebuild remembered ground without revealing live encounters.
   for (const key of memory) {
