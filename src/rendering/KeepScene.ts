@@ -189,7 +189,10 @@ export class KeepScene extends Phaser.Scene {
     draw()
     const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
       .setOrigin(0).setStrokeStyle(6, 0x22232a).setDepth(2 * sceneryDepth).setVisible(false)
-    const panel = mountInspection(this.inspection, () => {
+    const panel = mountInspection(this.inspection, () => trip.clock, () => {
+      cancel()
+      trip.wait()
+    }, () => {
       preview.clear()
       highlight.setVisible(false)
       panel.show()
@@ -220,6 +223,8 @@ export class KeepScene extends Phaser.Scene {
       const clamp = (value: number) => Phaser.Math.Clamp(home + value, 0, size - 1)
       const point = position(clamp(focus.col), clamp(focus.row))
       camera.setScroll(point.x - centerX, point.y - centerY)
+      // Input can arrive before the next frame updates the screen-to-world transform.
+      camera.preRender()
       draw()
     }
     const zoom = (factor: number) => {

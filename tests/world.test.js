@@ -7,6 +7,22 @@ const brush = { terrain: 'Brush', passable: true }
 const woods = { terrain: 'Woodland', passable: true }
 const field = { terrain: 'Grass', passable: true }
 
+test('walking and waiting share 40 daylight turns and 20 night turns', () => {
+  const trip = explore([[field, road, road, field]], ranger)
+  expect(trip.clock).toEqual({ day: 1, turn: 1, phase: 'Daylight' })
+  for (let i = 0; i < 38; i++) trip.wait()
+  trip.walk(2, 0)
+  trip.inspect(3, 0)
+  trip.walk(4, 0)
+  expect(trip.clock).toEqual({ day: 1, turn: 40, phase: 'Daylight' })
+  trip.walk(3, 0)
+  expect(trip.clock).toEqual({ day: 1, turn: 41, phase: 'Night' })
+  for (let i = 0; i < 19; i++) trip.wait()
+  expect(trip.clock).toEqual({ day: 1, turn: 60, phase: 'Night' })
+  expect(trip.wait().turns).toBe(1)
+  expect(trip.clock).toEqual({ day: 2, turn: 1, phase: 'Daylight' })
+})
+
 test('daylight reaches seven tiles on open ground and eleven from a ridge', () => {
   const world = [Array(14).fill(field)]
   world[0][1] = { terrain: 'Foothills', elevation: 1, passable: true }

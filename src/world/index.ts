@@ -1,3 +1,5 @@
+import { worldTime } from '../core/clock'
+
 export const size = 256
 export const home = size / 2
 // The village's two-tile clearing leaves another open step beyond the player.
@@ -56,6 +58,16 @@ export function move(world: Tile[][], player: typeof startingPlayer, col: number
 
 export function explore(world: Tile[][], player = startingPlayer) {
   const memory = new Map<number, Tile>()
+  let elapsed = 0
+
+  function resolve<T extends { turns: number }>(action: T) {
+    elapsed += action.turns
+    return action
+  }
+
+  function wait() {
+    return resolve({ player, turns: 1 })
+  }
 
   function sightRadius(from: Point) {
     return world[from.row][from.col].elevation > 0 ? 11 : 7
@@ -110,7 +122,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
       if (route.via) enter(route.via)
       enter(route.player)
     }
-    return route
+    return resolve(route)
   }
 
   function inspect(col: number, row: number) {
@@ -119,7 +131,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
     const tile = memory.get(row * size + col)
     if (tile) return { visible: false, tile }
   }
-  return { walk, inspect }
+  return { walk, wait, inspect, get clock() { return worldTime(elapsed) } }
 }
 
 // Interpolate between seeded samples so neighboring tiles share contours.

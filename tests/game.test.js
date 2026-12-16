@@ -79,12 +79,34 @@ test.each(devices)('preview a woodland shortcut and take the village road at %i 
   expect(await details.innerText()).toBe('Tile (129, 126)\nUnexplored\nVia (129, 127) · 1 turn')
   if (hasTouch) await page.setViewportSize({ width: height, height: width })
   await page.getByText('Via (129, 127)').waitFor()
+  await page.getByText('Day 1 · Turn 1 · Daylight').waitFor()
   await activate(canvas, await canvasPosition(canvas, 128, 368))
   expect(await details.innerText()).toMatch(/^Tile \(129, 130\).*Road.*Waldläufer/s)
+  await page.getByText('Day 1 · Turn 2 · Daylight').waitFor()
+  await activate(page.getByRole('button', { name: 'Wait 1 turn' }))
+  await page.getByText('Day 1 · Turn 3 · Daylight').waitFor()
+  expect(await details.innerText()).toContain('Tile (129, 130)')
   await page.reload()
   await page.getByText('No tile selected').waitFor()
   await activate(canvas, await canvasPosition(canvas, 640, 112))
   expect(await details.innerText()).toMatch(/^Tile \(129, 126\).*Woodland.*Waldläufer/s)
+  await page.getByText('Day 1 · Turn 2 · Daylight').waitFor()
+}, 25000)
+
+test.each([16, 100])('displaying a frame every %i ms leaves action costs unchanged', async frameMs => {
+  const page = await openPage(1280, 720, false)
+  await page.addInitScript(ms => {
+    window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), ms)
+    window.cancelAnimationFrame = clearTimeout
+  }, frameMs)
+  await page.goto(url)
+  await page.getByText('No tile selected').waitFor()
+  await page.locator('canvas').click({ position: { x: 512, y: 304 } })
+  await page.getByRole('button', { name: 'Wait 1 turn' }).click()
+  await page.getByRole('button', { name: 'Recenter' }).click()
+  await page.locator('canvas').click()
+  expect(await page.locator('.inspection output').innerText()).toContain('Tile (130, 128)')
+  expect(await page.getByText('Day 1 · Turn 3 · Daylight').isVisible()).toBe(true)
 }, 25000)
 
 test.each(devices)('walk once per destination and recenter at %i × %i', async (width, height, hasTouch) => {
@@ -358,10 +380,14 @@ test.each(devices)(
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
     await page.getByText('Tile (128, 128)').waitFor()
     await expect.poll(async () => (await canvas.boundingBox()).x).toBeGreaterThanOrEqual(insets.left)
-    const button = await close.boundingBox()
-    expect(button.width).toBeGreaterThanOrEqual(44)
-    expect(button.height).toBeGreaterThanOrEqual(44)
-    for (const target of [canvas, page.getByText('Signals sent: 1'), page.getByText('Tile (128, 128)'), close]) {
+    const wait = page.getByRole('button', { name: 'Wait 1 turn' })
+    for (const target of [close, wait]) {
+      const button = await target.boundingBox()
+      expect(button.width).toBeGreaterThanOrEqual(44)
+      expect(button.height).toBeGreaterThanOrEqual(44)
+    }
+    const clock = page.getByText('Day 1 · Turn 1 · Daylight')
+    for (const target of [canvas, page.getByText('Signals sent: 1'), page.getByText('Tile (128, 128)'), close, wait, clock]) {
       const bounds = await target.boundingBox()
       expect(bounds.x).toBeGreaterThanOrEqual(insets.left)
       expect(bounds.y).toBeGreaterThanOrEqual(insets.top)

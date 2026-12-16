@@ -1,0 +1,42 @@
+footer .inspection {
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.clock, .selection {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.clock {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: #ffda84;
+}
+
+.clock button {
+  padding-inline: 0.5rem;
+}
+
+@container (width >= 620px) and (orientation: landscape) {
+  main:has(.inspection) {
+    grid-template-rows: minmax(0, 180px) minmax(0, 300px);
+  }
+  footer:has(.inspection .clock):not(:has(.selection button)) p {
+    display: block;
+    font-size: 0.875rem;
+  }
+  .clock span {
+    max-width: 8rem;
+  }
+}
+
+@container (width >= 620px) and (height < 440px) {
+  main:has(.inspection) {
+    grid-template-rows: 124px minmax(0, 1fr);
+  }
+  header h1 {
+    font-size: 1.3125rem;
+  }
+}
