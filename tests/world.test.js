@@ -20,6 +20,13 @@ test('daylight reaches seven tiles on open ground and eleven from a ridge', () =
   expect(trip.inspect(12, 0).visible).toBe(false)
 })
 
+test('a diagonal sightline clears one corner but stops between two blockers', () => {
+  const world = [[field, woods, field], [brush, field, field], [field, field, field]]
+  expect(explore(world, ranger).inspect(2, 2).visible).toBe(true)
+  world[1][0] = woods
+  expect(explore(world, ranger).inspect(2, 2)).toBeUndefined()
+})
+
 test.each([
   woods,
   { terrain: 'Mountains', elevation: 2, passable: false },

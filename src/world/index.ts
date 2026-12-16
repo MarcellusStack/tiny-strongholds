@@ -55,26 +55,35 @@ export function move(world: Tile[][], player: typeof startingPlayer, col: number
 }
 
 export function explore(world: Tile[][], player = startingPlayer) {
+  const memory = new Map<number, Tile>()
+
   function sightRadius(from: Point) {
     return world[from.row][from.col].elevation > 0 ? 11 : 7
   }
-  const memory = new Map<number, Tile>()
+
+  function blocksSight(x: number, y: number) {
+    const tile = world[y][x]
+    return tile.terrain === 'Mountains' || tile.terrain === 'Woodland' || tile.landmark === 'Trading village'
+  }
+
   function inSight(col: number, row: number, from = player) {
     const dx = col - from.col
     const dy = row - from.row
     if (dx ** 2 + dy ** 2 > sightRadius(from) ** 2) return false
 
-    // Trace tile centers. At an exact corner cross both edges together.
+    // Trace between tile centers. Only paired blockers close a corner.
+    const stepX = Math.sign(dx)
+    const stepY = Math.sign(dy)
     let x = from.col
     let y = from.row
     while (x !== col || y !== row) {
       const vertical = (Math.abs(x - from.col) + 0.5) * Math.abs(dy)
       const horizontal = (Math.abs(y - from.row) + 0.5) * Math.abs(dx)
-      if (vertical <= horizontal) x += Math.sign(dx)
-      if (horizontal <= vertical) y += Math.sign(dy)
+      if (vertical === horizontal && blocksSight(x + stepX, y) && blocksSight(x, y + stepY)) return false
+      if (vertical <= horizontal) x += stepX
+      if (horizontal <= vertical) y += stepY
       if (x === col && y === row) break
-      const tile = world[y][x]
-      if (tile.terrain === 'Mountains' || tile.terrain === 'Woodland' || tile.landmark === 'Trading village') return false
+      if (blocksSight(x, y)) return false
     }
     return true
   }
