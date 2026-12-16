@@ -11,6 +11,10 @@ type Save = ReturnType<typeof newProgress> & typeof versions & {
 export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
 export type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player'> & { id: string }
 
+function compatible(saved: Save, seed: string) {
+  return saved?.version === versions.version && saved.generation === versions.generation && saved.seed === seed
+}
+
 function listWorlds(db: IDBDatabase) {
   return new Promise<WorldSummary[]>((resolve, reject) => {
     const worlds: WorldSummary[] = []
@@ -19,9 +23,9 @@ function listWorlds(db: IDBDatabase) {
     request.onsuccess = () => {
       const cursor = request.result
       if (!cursor) return
-      const [, id] = cursor.key as [string, string]
-      const { seed, elapsed, player }: Save = cursor.value
-      worlds.push({ seed, id, elapsed, player })
+      const [seed, id] = cursor.key as [string, string]
+      const saved: Save = cursor.value
+      if (compatible(saved, seed)) worlds.push({ seed, id, elapsed: saved.elapsed, player: saved.player })
       cursor.continue()
     }
     tx.oncomplete = () => resolve(worlds)
@@ -53,7 +57,7 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
       }
       read.oncomplete = () => {
         const saved: Save | undefined = record.result
-        if (saved !== undefined && (saved?.version !== versions.version || saved.generation !== versions.generation || saved.seed !== seed)) {
+        if (saved !== undefined && !compatible(saved, seed)) {
           close()
           reject(new Error('Unsupported world save'))
           return

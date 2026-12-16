@@ -32,6 +32,8 @@ h1 {
 }
 
 header { align-self: end; }
+/* Let the surrounding header receive stop-travel taps during a save. */
+header button:disabled { pointer-events: none; opacity: 0.6; }
 footer { align-self: start; }
 
 .world-controls {

@@ -7,7 +7,6 @@ import { openAdventure, type Adventure, type SaveStatus, type WorldSummary } fro
 
 const seed = new URLSearchParams(location.search).get('seed')?.replace(/[\r\n]/g, '') || 'Hedgelands'
 const worldId = new URLSearchParams(location.search).get('world') ?? ''
-const nextWorldId = crypto.getRandomValues(new Uint32Array(4)).join('-')
 
 export default function App() {
   const host = useRef<HTMLDivElement>(null)
@@ -43,6 +42,7 @@ export default function App() {
         if (disposed) return session.close()
         adventure.current = session
       } catch {
+        setSaveStatus(null)
         setLoading({ missing: ['local save'], retry: () => location.reload() })
         return
       }
@@ -75,16 +75,22 @@ export default function App() {
     <main>
       <header>
         <h1>Tiny Strongholds</h1>
-        <form>
+        <form onSubmit={event => {
+          event.preventDefault()
+          if (saveStatus !== null) return
+          const seed = new FormData(event.currentTarget).get('seed') as string
+          const world = crypto.getRandomValues(new Uint32Array(4)).join('-')
+          location.search = new URLSearchParams({ seed, world }).toString()
+        }}>
           <label htmlFor="seed">Seed</label>
           <input id="seed" name="seed" defaultValue={seed} required autoComplete="off" />
-          <button name="world" value={nextWorldId} disabled={saveStatus !== null}>Start</button>
+          <button disabled={saveStatus !== null}>Start</button>
         </form>
         <div className="world-controls">
-          <button disabled={saveStatus !== null} onClick={showWorlds}>Worlds</button>
+          <button disabled={saveStatus !== null || loading !== null} onClick={showWorlds}>Worlds</button>
           <output>Signals sent: {signals}</output>
         </div>
-        <dialog ref={dialog} aria-label="Worlds" onClose={() => setWorlds(undefined)}>
+        <dialog ref={dialog} aria-label="Worlds" onKeyDown={event => event.stopPropagation()} onClose={() => setWorlds(undefined)}>
           <div className="world-controls">
             <h2>Worlds</h2>
             <button onClick={() => dialog.current?.close()}>Close</button>

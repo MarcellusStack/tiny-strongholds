@@ -30,7 +30,8 @@ async function openMap(width, height, hasTouch, query = '') {
   await page.goto(url + query, { timeout: 10000 })
   await page.getByText('Tap the keep').waitFor()
   const activate = (target, position) => hasTouch ? target.tap({ position }) : target.click({ position })
-  return { page, canvas: page.locator('canvas'), activate }
+  const button = name => page.getByRole('button', { name, exact: true })
+  return { page, canvas: page.locator('canvas'), activate, button }
 }
 
 async function canvasPosition(canvas, x, y) {
@@ -41,8 +42,7 @@ async function canvasPosition(canvas, x, y) {
 const villagePosition = canvas => canvasPosition(canvas, 256, 176)
 
 async function planJourney(width, height, hasTouch) {
-  const { page, canvas, activate } = await openMap(width, height, hasTouch)
-  const button = name => page.getByRole('button', { name, exact: true })
+  const { page, canvas, activate, button } = await openMap(width, height, hasTouch)
   await activate(button('World map'))
   await activate(canvas, await canvasPosition(canvas, 256, 304))
   const time = new Date('2026-01-01T12:00:00Z')
@@ -117,8 +117,7 @@ test.each(journeys)('stop at %i × %i (touch %s) during %s', async (width, heigh
 }, 15000)
 
 test.each(devices)('mark discoveries without moving at %i × %i', async (width, height, hasTouch) => {
-  const { page, canvas, activate } = await openMap(width, height, hasTouch)
-  const button = name => page.getByRole('button', { name, exact: true })
+  const { page, canvas, activate, button } = await openMap(width, height, hasTouch)
   const select = async (x, y) => activate(canvas, await canvasPosition(canvas, x, y))
   const details = page.locator('.inspection output')
   await select(384, 240)
@@ -340,8 +339,7 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
 }, 30000)
 
 test.each(devices)('switch independent worlds with the same seed at %i × %i', async (width, height, hasTouch) => {
-  const { page, canvas, activate } = await openMap(width, height, hasTouch)
-  const button = name => page.getByRole('button', { name, exact: true })
+  const { page, canvas, activate, button } = await openMap(width, height, hasTouch)
   const visit = async target => {
     await Promise.all([page.waitForEvent('load'), activate(target)])
     await page.getByText('No tile selected').waitFor()
@@ -357,6 +355,12 @@ test.each(devices)('switch independent worlds with the same seed at %i × %i', a
   await activate(button('Worlds'))
   const dialog = page.getByRole('dialog', { name: 'Worlds' })
   if (hasTouch) await page.setViewportSize({ width: height, height: width })
+  else {
+    await dialog.getByRole('link').press('Space')
+    await activate(button('Close'))
+    await page.getByText('Signals sent: 0').waitFor()
+    await activate(button('Worlds'))
+  }
   await visit(dialog.getByRole('link', { name: /Hedgelands.*Day 1 · Turn 1/ }))
   await page.reload()
   await page.getByText('Day 1 · Turn 1 ·').waitFor()
@@ -369,6 +373,22 @@ test.each(devices)('switch independent worlds with the same seed at %i × %i', a
   await village()
   await button('Add marker').waitFor()
 }, 30000)
+
+test('Start creates another fresh world after Back, including before the first turn', async () => {
+  const { page, button } = await openMap(1280, 720, false)
+  async function start() {
+    await Promise.all([page.waitForEvent('load'), button('Start').click()])
+    await page.getByText('No tile selected').waitFor()
+  }
+  await start()
+  const first = page.url()
+  await page.goBack()
+  await start()
+  expect(page.url()).not.toBe(first)
+  await button('Worlds').click()
+  await page.getByRole('link').filter({ hasText: '#' }).waitFor()
+  expect(await page.getByRole('link').count()).toBe(2)
+}, 20000)
 
 test('a stale tab cannot replace newer progress', async () => {
   const context = await browser.newContext()
