@@ -61,6 +61,21 @@ test.each(['Travel', 'Fast travel'])('%s reaches the woodland in three turns', a
   expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 4 ·')
 }, 15000)
 
+test('resuming after one travel step reaches the same woodland on turn 4', async () => {
+  const { page, canvas, activate, button } = await planJourney(1280, 720, false)
+  await activate(button('Travel'))
+  await page.clock.runFor(1000)
+  await page.clock.resume()
+  await page.reload()
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await activate(button('World map'))
+  await activate(canvas, await canvasPosition(canvas, 320, 272))
+  await activate(button('Travel'))
+  await page.getByText('Arrived').waitFor()
+  expect(await page.locator('.inspection output').innerText()).toContain('Tile (129, 132)')
+  expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 4 ·')
+}, 20000)
+
 const journeys = devices.flatMap(device => ['Travel', 'Fast travel'].map(mode => [...device, mode]))
 
 test.each(journeys)('stop at %i × %i (touch %s) during %s', async (width, height, hasTouch, mode) => {
@@ -194,6 +209,11 @@ test.each(devices)('preview a woodland shortcut and take the village road at %i 
   expect(await details.innerText()).toContain('Tile (129, 130)')
   await page.reload()
   await page.getByText('No tile selected').waitFor()
+  expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 3 ·')
+  await activate(canvas)
+  expect(await details.innerText()).toMatch(/^Tile \(129, 130\).*Waldläufer/s)
+  await Promise.all([page.waitForEvent('load'), activate(page.getByRole('button', { name: 'Start' }))])
+  await page.getByText('No tile selected').waitFor()
   await activate(canvas, await canvasPosition(canvas, 640, 112))
   expect(await details.innerText()).toMatch(/^Tile \(129, 126\).*Woodland.*Waldläufer/s)
   await page.getByText('Day 1 · Turn 2 · Daylight').waitFor()
@@ -316,6 +336,37 @@ test.each(devices)('restart and share a seeded map at %i × %i', async (width, h
   expect((await restart('Aldren')).equals(initial)).toBe(false)
 }, 30000)
 
+test('rapid turns survive an aborted write and retry saves the latest turn', async () => {
+  const { page, activate } = await openMap(1280, 720, false)
+  const wait = page.getByRole('button', { name: 'Wait 1 turn' })
+  const retry = page.getByRole('button', { name: 'Retry save' })
+  async function interrupt() {
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (...args) {
+        IDBObjectStore.prototype.put = put
+        const request = put.apply(this, args)
+        request.onsuccess = () => this.transaction.abort()
+        return request
+      }
+    })
+    await activate(wait)
+    await retry.waitFor()
+  }
+  await wait.evaluate(button => {
+    for (let i = 0; i < 40; i++) button.click()
+  })
+  await interrupt()
+  await page.reload()
+  await page.getByText('No tile selected').waitFor()
+  expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 41 · Night')
+  await interrupt()
+  await activate(retry)
+  await retry.waitFor({ state: 'hidden' })
+  await page.reload()
+  await page.getByText('Day 1 · Turn 42 · Night').waitFor()
+}, 25000)
+
 test.each(devices)('discover, remember and revisit ground from a ridge at %i × %i', async (width, height, hasTouch) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch, '?seed=7')
   const inspect = async (x, y) => {
@@ -334,6 +385,11 @@ test.each(devices)('discover, remember and revisit ground from a ridge at %i × 
   // At minimum zoom the village label covers the starting tile on phones.
   await activate(page.getByRole('button', { name: 'Zoom in' }))
   expect(await inspect(384, 240)).toContain('Waldläufer')
+  await activate(zoom)
+  expect(await distantTile()).toContain('Remembered')
+  await page.reload()
+  await page.getByText('No tile selected').waitFor()
+  await activate(zoom)
   await activate(zoom)
   expect(await distantTile()).toContain('Remembered')
   expect(await climbRidge()).toContain('Waldläufer')

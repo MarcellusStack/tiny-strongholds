@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { canStand, destinations, explore, type generateWorld, home, move, size, startingPlayer } from '../world'
+import { canStand, destinations, resume, type generateWorld, home, move, size } from '../world'
+import type { Adventure } from '../saves/autosave'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
 
 import terrain from '../../assets/Environment/Terrain/Main/env_terrain_main.png'
@@ -57,9 +58,12 @@ export class KeepScene extends Phaser.Scene {
   private readonly report: (state: Loading) => void
   private readonly inspection: HTMLElement
 
-  constructor(world: ReturnType<typeof generateWorld>, signal: () => void, report: (state: Loading) => void, inspection: HTMLElement) {
+  private readonly adventure: Adventure
+
+  constructor(adventure: Adventure, signal: () => void, report: (state: Loading) => void, inspection: HTMLElement) {
     super('keep')
-    this.world = world
+    this.adventure = adventure
+    this.world = adventure.world
     this.signal = signal
     this.report = report
     this.inspection = inspection
@@ -84,9 +88,10 @@ export class KeepScene extends Phaser.Scene {
     const camera = this.cameras.main
     let selection: { col: number, row: number, via: string } | undefined
     let savedExploration: { x: number, y: number, zoom: number, selection: typeof selection } | undefined
-    const pins = new Set<number>()
-    let player = startingPlayer
-    const trip = explore(this.world, player)
+    const { progress, save } = this.adventure
+    const { pins } = progress
+    let player = progress.player
+    const trip = resume(this.world, progress, save)
     const spawn = position(player.col, player.row)
     camera.setScroll(spawn.x - centerX, spawn.y - centerY)
     const playerDepth = 2 * sceneryDepth + 2
@@ -287,6 +292,7 @@ export class KeepScene extends Phaser.Scene {
       if (!savedExploration || !selection || !trip.inspect(selection.col, selection.row)) return
       const key = tileKey(selection.col, selection.row)
       if (!pins.delete(key)) pins.add(key)
+      save()
       draw()
       showSelection()
     }, travel, stop)

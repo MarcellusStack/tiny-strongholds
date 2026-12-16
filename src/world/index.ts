@@ -57,15 +57,27 @@ export function move(world: Tile[][], player: typeof startingPlayer, col: number
   return { player: { ...player, ...stop }, turns: 1, via, encounter: world[stop.row][stop.col].encounter }
 }
 
+export function newProgress(player = startingPlayer) {
+  return { player, elapsed: 0, memory: new Map<number, Tile>(), pins: new Set<number>() }
+}
+
 export function explore(world: Tile[][], player = startingPlayer) {
-  const memory = new Map<number, Tile>()
-  let elapsed = 0
+  return resume(world, newProgress(player))
+}
+
+export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>, onTurn?: () => void) {
+  let player = progress.player
+  const { memory } = progress
 
   let radius = sightRadius(player)
 
   function resolve<T extends { turns: number, player: typeof startingPlayer }>(action: T) {
-    elapsed += action.turns
-    if (action.turns) enter(action.player)
+    if (action.turns) {
+      progress.elapsed += action.turns
+      enter(action.player)
+      progress.player = player
+      onTurn?.()
+    }
     return action
   }
 
@@ -74,7 +86,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
   }
 
   function sightRadius(from: Point) {
-    const base = worldTime(elapsed).phase === 'Night' ? 4 : 7
+    const base = worldTime(progress.elapsed).phase === 'Night' ? 4 : 7
     return base + (world[from.row][from.col].elevation > 0 ? 4 : 0)
   }
 
@@ -186,7 +198,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
       return { player, reason }
     }
   }
-  return { walk, wait, inspect, travel, get clock() { return worldTime(elapsed) } }
+  return { walk, wait, inspect, travel, get clock() { return worldTime(progress.elapsed) } }
 }
 
 // Interpolate between seeded samples so neighboring tiles share contours.
@@ -205,6 +217,10 @@ function field(random: () => number) {
 }
 
 export function generateWorld(seed: string) {
+  return generateRegion(seed).world
+}
+
+export function generateRegion(seed: string) {
   let state = 2166136261
   for (let i = 0; i < seed.length; i++) {
     state = Math.imul(state ^ seed.charCodeAt(i), 16777619)
@@ -216,7 +232,7 @@ export function generateWorld(seed: string) {
   while (true) {
     const world = generateTerrain(random)
     if (riverCenters.every(center => carveRiver(world, center, random)) &&
-      hasOpenStart(world) && placeLandmarks(world, random)) return world
+      hasOpenStart(world) && placeLandmarks(world, random)) return { world, randomState: state }
   }
 }
 

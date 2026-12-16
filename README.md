@@ -17,6 +17,8 @@ Tap or click a gold tile to walk. Hold to inspect, drag to pan and pinch or use 
 
 Open Map, select a discovered tile and choose Travel to follow a known route at one turn per second. For four turns per second, choose Fast travel and confirm the warning. Canceling costs no turns. At either speed, tap anywhere, click or press Escape to stop. Switching apps also stops travel.
 
+Each completed turn saves locally in IndexedDB. Reopen the same URL in the same browser profile to continue. Start creates a fresh adventure, even with the same seed. Bookmark its URL to return to it. If autosaving fails, use Retry save before leaving.
+
 ## Verification and release
 
 ```sh

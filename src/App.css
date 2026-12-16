@@ -91,6 +91,12 @@ form button { padding-inline: 0.6rem; }
   position: relative;
 }
 
+.save-error {
+  position: absolute;
+  background: #22232a;
+  padding-left: 0.5rem;
+}
+
 .canvas-host, .loading {
   position: absolute;
   inset: 0;
