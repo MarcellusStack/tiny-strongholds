@@ -40,22 +40,41 @@ async function canvasPosition(canvas, x, y) {
 
 const villagePosition = canvas => canvasPosition(canvas, 256, 176)
 
-test('travel reaches a road destination in one turn and stays put', async () => {
+test.each(['Travel', 'Fast travel'])('%s reaches a road destination in one turn', async mode => {
   const { page, canvas, activate } = await openMap(1280, 720, false)
   await activate(page.getByRole('button', { name: 'World map' }))
   await activate(canvas, await canvasPosition(canvas, 320, 272))
-  await activate(page.getByRole('button', { name: 'Travel' }))
+  const button = name => page.getByRole('button', { name, exact: true })
+  await activate(button(mode))
+  if (mode === 'Fast travel') {
+    await page.getByRole('dialog').getByText(/several turns/i).waitFor()
+    await activate(button('Cancel'))
+    await activate(button(mode))
+    await activate(button('Confirm'))
+  }
   await page.getByText('Arrived').waitFor()
   expect(await page.locator('.inspection output').innerText()).toContain('Tile (129, 130)')
   expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 2 ·')
 }, 15000)
 
-test.each(devices)('stop travel without acting at %i × %i', async (width, height, hasTouch) => {
+const journeys = devices.flatMap(device => ['Travel', 'Fast travel'].map(mode => [...device, mode]))
+
+test.each(journeys)('stop at %i × %i (touch %s) during %s', async (width, height, hasTouch, mode) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch)
   const button = name => page.getByRole('button', { name, exact: true })
   await activate(button('World map'))
   await activate(canvas, await canvasPosition(canvas, 256, 304))
-  await activate(button('Travel'))
+  const fast = mode === 'Fast travel'
+  const time = new Date('2026-01-01T12:00:00Z')
+  await page.clock.install({ time })
+  await page.clock.pauseAt(new Date(time.getTime() + 10000))
+  await activate(button(mode))
+  if (fast) {
+    await activate(button('Cancel'))
+    await page.clock.runFor(1000)
+    await activate(button(mode))
+    await activate(button('Confirm'))
+  }
   const stop = button('Stop')
   await stop.waitFor()
   const box = await stop.boundingBox()
@@ -68,6 +87,7 @@ test.each(devices)('stop travel without acting at %i × %i', async (width, heigh
     await touch('touchCancel')
     expect(await stop.isVisible()).toBe(true)
   }
+  await page.clock.runFor(fast ? 250 : 1000)
   await page.getByText('Day 1 · Turn 2 ·').waitFor()
   if (width === 360) await activate(stop)
   else if (width === 390) await page.evaluate(() => {
@@ -77,7 +97,8 @@ test.each(devices)('stop travel without acting at %i × %i', async (width, heigh
   else if (width === 800) await page.keyboard.press('Escape')
   else await activate(canvas, await canvasPosition(canvas, 256, 304))
   await page.getByText(/Travel (stopped|paused)/).waitFor()
-  await page.waitForTimeout(1100)
+  await page.clock.runFor(1100)
+  expect(await page.locator('.inspection output').innerText()).toContain('Tile (129, 130)')
   expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 2 ·')
 }, 15000)
 

@@ -15,7 +15,7 @@ Open the URL Vite prints. To try the game on a phone on your trusted local netwo
 
 Tap or click a gold tile to walk. Hold to inspect, drag to pan and pinch or use the zoom buttons to adjust the view. Recenter returns to your character.
 
-Open Map, select a discovered tile and choose Travel to follow a known route at one turn per second. Tap anywhere, click or press Escape to stop. Switching apps also stops travel.
+Open Map, select a discovered tile and choose Travel to follow a known route at one turn per second. For four turns per second, choose Fast travel and confirm the warning. Canceling costs no turns. At either speed, tap anywhere, click or press Escape to stop. Switching apps also stops travel.
 
 ## Verification and release
 

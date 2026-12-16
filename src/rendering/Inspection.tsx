@@ -1,11 +1,13 @@
+import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { worldTime } from '../core/clock'
 import './Inspection.css'
 
 export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typeof worldTime>,
   onWait: () => void, onClose: () => void, toggleMap: () => void, toggleMarker: () => void,
-  travel: () => void, stop: () => void) {
+  travel: (fast: boolean) => void, stop: () => void) {
   const root = createRoot(host)
+  const warning = createRef<HTMLDialogElement>()
   function show(details?: string, map = false, marked?: boolean, traveling = false) {
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
@@ -21,7 +23,20 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
       </div>
       <div className="selection">
         <output>{details ?? (map ? 'Select a discovered tile to mark it.' : 'No tile selected')}</output>
-        {map && marked !== undefined && <button onClick={travel}>Travel</button>}
+        {map && marked !== undefined && <>
+          <div className="routes">
+            <button onClick={() => travel(false)}>Travel</button>
+            <button onClick={() => warning.current?.showModal()}>Fast travel</button>
+          </div>
+          <dialog ref={warning} aria-label="Fast travel" aria-describedby="travel-risk">
+            <div id="travel-risk">Several turns may pass before you can react. Start fast travel?</div>
+            <button onClick={() => warning.current?.close()}>Cancel</button>
+            <button onClick={() => {
+              warning.current?.close()
+              travel(true)
+            }}>Confirm</button>
+          </dialog>
+        </>}
         {!map && !traveling && details && <button onClick={onClose}>Close</button>}
       </div>
     </>)

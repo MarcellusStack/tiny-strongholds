@@ -228,7 +228,7 @@ export class KeepScene extends Phaser.Scene {
       cancel()
       panel.show(reason + `\nTile (${player.col}, ${player.row})`)
     }
-    function travel() {
+    function travel(fast: boolean) {
       if (!selection || !savedExploration) return
       const { col, row } = selection
       const step = trip.travel(col, row)
@@ -253,7 +253,7 @@ export class KeepScene extends Phaser.Scene {
           recenter()
           if (result.reason) stop(result.reason)
           else schedule()
-        }, 1000)
+        }, fast ? 250 : 1000)
       }
       schedule()
     }
