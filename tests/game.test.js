@@ -70,6 +70,7 @@ test.each(devices)('preview a woodland shortcut and take the village road at %i 
     await touch('touchStart', point)
     await touch('touchCancel')
     await page.getByText('No tile selected').waitFor()
+    await page.getByText('Day 1 · Turn 1 · Daylight').waitFor()
     await touch('touchStart', point)
     await page.waitForTimeout(600)
     await touch('touchEnd')

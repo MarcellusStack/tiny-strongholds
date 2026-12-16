@@ -36,7 +36,7 @@ footer .inspection {
   main:has(.inspection) {
     grid-template-rows: 124px minmax(0, 1fr);
   }
-  header h1 {
+  main:has(.inspection) header h1 {
     font-size: 1.3125rem;
   }
 }
