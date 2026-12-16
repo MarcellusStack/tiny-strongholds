@@ -1,0 +1,60 @@
+import { canStand, generateRegion, newProgress, rememberedTile, size, startingPlayer } from '../world'
+import { type Save, versions } from './autosave'
+
+export function downloadSave(id: string, save: Save) {
+  const { seed, player, elapsed, randomState, journey, memory, pins, version, generation } = save
+  const json = JSON.stringify({
+    id, seed, player, elapsed, randomState, journey, version, generation,
+    memory: [...memory.keys()], pins: [...pins],
+  })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+  link.download = `tiny-strongholds-${elapsed + 1}.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+}
+
+function indices(value: unknown): value is number[] {
+  return Array.isArray(value) && value.length <= size ** 2 &&
+    value.every(key => Number.isInteger(key) && key >= 0 && key < size ** 2) &&
+    new Set(value).size === value.length
+}
+
+export function readSave(json: string) {
+  const invalid = new Error('Invalid save file. Choose a Tiny Strongholds JSON export.')
+  let data
+  try {
+    data = JSON.parse(json)
+  } catch {
+    throw invalid
+  }
+  if (!Number.isInteger(data?.version) || !Number.isInteger(data.generation)) throw invalid
+  if (data.version !== versions.version || data.generation !== versions.generation) {
+    throw new Error('Unsupported save or world generation version.')
+  }
+  const { id, seed, elapsed, player, randomState, pins, memory, journey } = data
+  if (typeof id !== 'string' || typeof seed !== 'string' || !seed || /[\r\n]/.test(seed) ||
+      /[\uD800-\uDFFF]/u.test(id + seed) ||
+      !Number.isSafeInteger(elapsed) || elapsed < 0 || elapsed === Number.MAX_SAFE_INTEGER ||
+      !indices(memory) || !indices(pins) || player?.identity !== startingPlayer.identity) throw invalid
+  const region = generateRegion(seed)
+  function validPoint(point: { col: number, row: number }) {
+    return Number.isInteger(point?.col) && Number.isInteger(point.row) &&
+      canStand(region.world[point.row]?.[point.col])
+  }
+  if (randomState !== region.randomState || !validPoint(player)) throw invalid
+  const save: Save = {
+    ...versions,
+    ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
+    seed, elapsed, randomState, revision: 0, pins: new Set(pins),
+  }
+  // Generation 1 has static terrain. Rebuild remembered ground without revealing live encounters.
+  for (const key of memory) {
+    save.memory.set(key, rememberedTile(region.world[Math.floor(key / size)][key % size]))
+  }
+  if (journey !== undefined) {
+    if (!validPoint(journey) || typeof journey.fast !== 'boolean') throw invalid
+    save.journey = { col: journey.col, row: journey.row, fast: journey.fast }
+  }
+  return { id, save }
+}

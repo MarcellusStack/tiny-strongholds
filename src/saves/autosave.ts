@@ -1,7 +1,7 @@
 import { generateRegion, newProgress } from '../world'
 
-const versions = { version: 1, generation: 1 }
-type Save = ReturnType<typeof newProgress> & typeof versions & {
+export const versions = { version: 1, generation: 1 }
+export type Save = ReturnType<typeof newProgress> & typeof versions & {
   revision: number
   journey?: { col: number, row: number, fast: boolean }
   seed: string
@@ -9,27 +9,55 @@ type Save = ReturnType<typeof newProgress> & typeof versions & {
 }
 
 export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
-export type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player'> & { id: string }
+type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player' | 'revision'> & { id: string }
 
 function compatible(saved: Save, seed: string) {
   return saved?.version === versions.version && saved.generation === versions.generation && saved.seed === seed
 }
 
-function listWorlds(db: IDBDatabase) {
-  return new Promise<WorldSummary[]>((resolve, reject) => {
+function listWorlds(db: IDBDatabase, key: string[]) {
+  return new Promise<{ worlds: WorldSummary[], manual?: Save }>((resolve, reject) => {
+    let manual: Save | undefined
     const worlds: WorldSummary[] = []
     const tx = db.transaction('worlds')
     const request = tx.objectStore('worlds').openCursor()
     request.onsuccess = () => {
       const cursor = request.result
       if (!cursor) return
-      const [seed, id] = cursor.key as [string, string]
+      const [seed, id, slot] = cursor.key as string[]
       const saved: Save = cursor.value
-      if (compatible(saved, seed)) worlds.push({ seed, id, elapsed: saved.elapsed, player: saved.player })
+      if (slot === 'manual' && seed === key[0] && id === key[1]) manual = saved
+      if (!slot && compatible(saved, seed)) {
+        worlds.push({ seed, id, elapsed: saved.elapsed, player: saved.player, revision: saved.revision })
+      }
       cursor.continue()
     }
-    tx.oncomplete = () => resolve(worlds)
+    tx.oncomplete = () => resolve({ worlds, manual })
     tx.onabort = () => reject(tx.error)
+  })
+}
+
+// Read the expected revision inside the write transaction so a stale tab cannot overwrite progress.
+export class SaveConflict extends Error {}
+
+function write(db: IDBDatabase, key: string[], snapshot: Save, expected: () => number) {
+  return new Promise<number>((resolve, reject) => {
+    const tx = db.transaction('worlds', 'readwrite')
+    const store = tx.objectStore('worlds')
+    const current = store.get(key)
+    let revision = 0
+    current.onsuccess = () => {
+      revision = expected() + 1
+      if ((current.result === undefined ? 0 : current.result.revision) !== revision - 1 ||
+          (current.result && !compatible(current.result, snapshot.seed))) {
+        reject(new SaveConflict('Saved elsewhere. Reopen Worlds and try again.'))
+        tx.abort()
+        return
+      }
+      store.put({ ...snapshot, revision }, key)
+    }
+    tx.onabort = () => reject(tx.error)
+    tx.oncomplete = () => resolve(revision)
   })
 }
 
@@ -38,7 +66,9 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
     world: ReturnType<typeof generateRegion>['world']
     progress: Save
     save: () => void
-    list: () => Promise<WorldSummary[]>
+    list: () => ReturnType<typeof listWorlds>
+    saveManual: (revision: number) => Promise<Save>
+    restore: (id: string, snapshot: Save, revision: number) => Promise<number>
     close: () => void
   }>((resolve, reject) => {
     const request = indexedDB.open('tiny-strongholds', 1)
@@ -65,37 +95,28 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
         const { world, randomState } = generateRegion(seed)
         const progress: Save = saved ?? { ...newProgress(), seed, ...versions, randomState, revision: 0 }
         let latest = 0
-        function save() {
+        async function save() {
           report('saving')
           const attempt = ++latest
           try {
             // Snapshot before yielding. IndexedDB serializes the revision check and write.
-            const snapshot = structuredClone(progress)
-            const tx = db.transaction('worlds', 'readwrite')
-            const store = tx.objectStore('worlds')
-            const current = store.get(key)
-            let conflict = false
-            current.onsuccess = () => {
-              if ((current.result?.revision ?? 0) !== progress.revision) {
-                conflict = true
-                tx.abort()
-                return
-              }
-              snapshot.revision = progress.revision + 1
-              store.put(snapshot, key)
-            }
-            tx.onabort = () => { if (attempt === latest) report(conflict ? 'conflict' : 'failed') }
-            tx.oncomplete = () => {
-              progress.revision = snapshot.revision
-              if (attempt === latest) report(null)
-            }
-          } catch {
-            report('failed')
+            progress.revision = await write(db, key, structuredClone(progress), () => progress.revision)
+            if (attempt === latest) report(null)
+          } catch (error) {
+            if (attempt === latest) report(error instanceof SaveConflict ? 'conflict' : 'failed')
           }
         }
         if (!saved) save()
         else report(null)
-        resolve({ world, progress, save, close, list: () => listWorlds(db) })
+        resolve({
+          world, progress, save, close, list: () => listWorlds(db, key),
+          async saveManual(revision) {
+            const snapshot = structuredClone(progress)
+            snapshot.revision = await write(db, [...key, 'manual'], snapshot, () => revision)
+            return snapshot
+          },
+          restore: (id, snapshot, revision) => write(db, [snapshot.seed, id], snapshot, () => revision),
+        })
       }
     }
   })

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
-import { worldTime } from './core/clock'
-import { openAdventure, type Adventure, type SaveStatus, type WorldSummary } from './saves/autosave'
+import { Worlds } from './saves/Worlds'
+import { openAdventure, type Adventure, type SaveStatus } from './saves/autosave'
 
 const seed = new URLSearchParams(location.search).get('seed')?.replace(/[\r\n]/g, '') || 'Hedgelands'
 const worldId = new URLSearchParams(location.search).get('world') ?? ''
@@ -16,18 +16,14 @@ export default function App() {
   const [loading, setLoading] = useState<Loading>(0)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saving')
   const dialog = useRef<HTMLDialogElement>(null)
-  const [worlds, setWorlds] = useState<WorldSummary[] | null>()
+  const [session, setSession] = useState<Adventure>()
   const adventure = useRef<Adventure | null>(null)
 
-  async function showWorlds() {
+  function showWorlds() {
     if (!adventure.current) return
     gameRef.current?.events.emit('cancelGesture')
     dialog.current?.showModal()
-    try {
-      setWorlds(await adventure.current.list())
-    } catch {
-      setWorlds(null)
-    }
+    setSession(adventure.current)
   }
 
   useEffect(() => {
@@ -90,22 +86,8 @@ export default function App() {
           <button disabled={saveStatus !== null || loading !== null} onClick={showWorlds}>Worlds</button>
           <output>Signals sent: {signals}</output>
         </div>
-        <dialog ref={dialog} aria-label="Worlds" onKeyDown={event => event.stopPropagation()} onClose={() => setWorlds(undefined)}>
-          <div className="world-controls">
-            <h2>Worlds</h2>
-            <button onClick={() => dialog.current?.close()}>Close</button>
-          </div>
-          <div className="world-list">
-            {worlds?.map(({ seed: name, id, elapsed, player }) => {
-              const { day, turn } = worldTime(elapsed)
-              const current = name === seed && id === worldId
-              const query = new URLSearchParams({ seed: name, world: id })
-              return <a key={query.toString()} href={current ? undefined : '?' + query} aria-current={current || undefined}>
-                <strong>{name}</strong> · {id ? '#' + id.slice(-6) : 'Original'}{current && ' · Current'}
-                <br />Day {day} · Turn {turn} · ({player.col}, {player.row})
-              </a>
-            }) ?? <p role="status">{worlds === null ? 'Could not list worlds. Close and try again.' : 'Loading worlds…'}</p>}
-          </div>
+        <dialog ref={dialog} aria-label="Worlds" onKeyDown={event => event.stopPropagation()} onClose={() => setSession(undefined)}>
+          {session && <Worlds adventure={session} worldId={worldId} close={() => dialog.current?.close()} />}
         </dialog>
       </header>
       <div className="game">

@@ -390,6 +390,63 @@ test('Start creates another fresh world after Back, including before the first t
   expect(await page.getByRole('link').count()).toBe(2)
 }, 20000)
 
+test.each(devices)('transfer a manual save at %i × %i', async (width, height, touch) => {
+  const source = await openMap(width, height, touch, '?seed=7&world=traveler')
+  const { page, activate, button } = source
+  await activate(button('Wait 1 turn'))
+  await activate(button('Worlds'))
+  await activate(button('Save manually'))
+  await page.getByText('Manual save · Day 1 · Turn 2').waitFor()
+  await activate(button('Close'))
+  await activate(button('Wait 1 turn'))
+  await page.reload()
+  await page.getByText('Day 1 · Turn 3 ·').waitFor()
+  await activate(button('Worlds'))
+  const [file] = await Promise.all([page.waitForEvent('download'), activate(button('Export'))])
+  const target = await openMap(width, height, touch)
+  await target.activate(target.button('Worlds'))
+  const [chooser] = await Promise.all([
+    target.page.waitForEvent('filechooser'), target.activate(target.button('Import file')),
+  ])
+  await chooser.setFiles(await file.path())
+  await target.page.getByText('Day 1 · Turn 2 ·').waitFor()
+  expect(new URL(target.page.url()).searchParams.get('world')).toBe('traveler')
+  expect(await target.page.getByLabel('Seed').inputValue()).toBe('7')
+}, 30000)
+
+test('invalid files and canceled replacements preserve both saves', async () => {
+  const { page, activate, button } = await openMap(1280, 720, false)
+  await activate(button('Worlds'))
+  await activate(button('Save manually'))
+  await button('Export').waitFor()
+  await activate(button('Close'))
+  await activate(button('Wait 1 turn'))
+  await activate(button('Worlds'))
+  await activate(button('Save manually'))
+  await activate(button('Cancel'))
+  const [download] = await Promise.all([page.waitForEvent('download'), activate(button('Export'))])
+  const file = await download.path()
+  const upload = async value => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), activate(button('Import file'))])
+    await chooser.setFiles(value)
+  }
+  for (const [content, message] of [
+    ['{', /Invalid save/],
+    ['{"version":99,"generation":1}', /Unsupported save/],
+  ]) {
+    await upload({ name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(content) })
+    await page.getByRole('alert').filter({ hasText: message }).waitFor()
+  }
+  await upload(file)
+  await activate(button('Cancel'))
+  await page.reload()
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await activate(button('Worlds'))
+  await activate(button('Restore'))
+  await activate(button('Replace'))
+  await page.getByText('Day 1 · Turn 1 ·').waitFor()
+}, 30000)
+
 test('a stale tab cannot replace newer progress', async () => {
   const context = await browser.newContext()
   onTestFinished(() => context.close())

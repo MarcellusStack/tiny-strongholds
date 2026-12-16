@@ -57,6 +57,10 @@ export function move(world: Tile[][], player: typeof startingPlayer, col: number
   return { player: { ...player, ...stop }, turns: 1, via, encounter: world[stop.row][stop.col].encounter }
 }
 
+export function rememberedTile({ terrain, elevation, passable, landmark }: Tile) {
+  return { terrain, elevation, passable, landmark: landmark === 'Surface ore' ? undefined : landmark }
+}
+
 export function newProgress(player = startingPlayer) {
   return { player, elapsed: 0, memory: new Map<number, Tile>(), pins: new Set<number>() }
 }
@@ -129,8 +133,7 @@ export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>
       for (let col = previous.col - previousRadius; col <= previous.col + previousRadius; col++) {
         const tile = world[row]?.[col]
         if (!tile || inSight(col, row) || !inSight(col, row, previous, previousRadius)) continue
-        const { terrain, elevation, passable, landmark } = tile
-        memory.set(row * size + col, { terrain, elevation, passable, landmark: landmark === 'Surface ore' ? undefined : landmark })
+        memory.set(row * size + col, rememberedTile(tile))
       }
     }
   }
