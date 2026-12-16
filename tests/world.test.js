@@ -7,6 +7,30 @@ const brush = { terrain: 'Brush', passable: true }
 const woods = { terrain: 'Woodland', passable: true }
 const field = { terrain: 'Grass', passable: true }
 
+test('travel halts at an intermediate encounter or a visible threat', () => {
+  const row = [field, { ...road, encounter: 'Wolf' }, road, field]
+  const trip = explore([row], ranger)
+  const step = trip.travel(3, 0)
+  expect(step()).toMatchObject({ player: { col: 1 }, reason: 'Encounter · Wolf' })
+  expect(step().player.col).toBe(1)
+  row[0] = { ...field, threat: 'Bear' }
+  expect(trip.travel(3, 0)()).toMatchObject({ player: { col: 1 }, reason: 'Threat · Bear' })
+  expect(trip.clock.turn).toBe(2)
+})
+
+test('travel follows discovered shortcuts one turn at a time and stops at a blockage', () => {
+  const row = [field, road, road, brush, brush, field, field, field, field]
+  const trip = explore([row], ranger)
+  expect(trip.travel(8, 0)).toBe('No known route')
+  const step = trip.travel(5, 0)
+  expect(step()).toMatchObject({ player: { col: 2 } })
+  expect(step()).toMatchObject({ player: { col: 4 } })
+  row[5] = { passable: false }
+  expect(step().reason).toBe('Route blocked')
+  expect(trip.clock.turn).toBe(3)
+  expect(trip.travel(6, 0)).toBe('No known route')
+})
+
 test('walking and waiting share 40 daylight turns and 20 night turns', () => {
   const trip = explore([[field, road, road, field]], ranger)
   expect(trip.clock).toEqual({ day: 1, turn: 1, phase: 'Daylight', remaining: 40 })

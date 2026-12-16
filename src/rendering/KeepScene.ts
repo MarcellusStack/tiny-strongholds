@@ -220,6 +220,43 @@ export class KeepScene extends Phaser.Scene {
     draw()
     const highlight = this.add.polygon(0, 0, diamond, 0x22232a, 0.2)
       .setOrigin(0).setStrokeStyle(6, 0x22232a).setDepth(2 * sceneryDepth).setVisible(false)
+    let timer: number | undefined
+    function stop(reason = 'Travel stopped') {
+      if (timer === undefined) return
+      clearTimeout(timer)
+      timer = undefined
+      cancel()
+      panel.show(reason + `\nTile (${player.col}, ${player.row})`)
+    }
+    function travel() {
+      if (!selection || !savedExploration) return
+      const { col, row } = selection
+      const step = trip.travel(col, row)
+      if (typeof step === 'string') {
+        panel.show(step + `\nTile (${col}, ${row})`, true, pins.has(tileKey(col, row)))
+        return
+      }
+      const zoom = savedExploration.zoom
+      savedExploration = undefined
+      selection = undefined
+      highlight.setVisible(false)
+      cancel()
+      showPlayer()
+      setView(zoom, { x: knightSprite.x - centerX, y: knightSprite.y - centerY })
+      const schedule = () => {
+        panel.show(`Traveling to (${col}, ${row})`, false, undefined, true)
+        timer = window.setTimeout(() => {
+          if (document.hidden) return pause()
+          const result = step()
+          player = result.player
+          showPlayer()
+          recenter()
+          if (result.reason) stop(result.reason)
+          else schedule()
+        }, 1000)
+      }
+      schedule()
+    }
     const panel = mountInspection(this.inspection, () => trip.clock, () => {
       cancel()
       trip.wait()
@@ -252,7 +289,7 @@ export class KeepScene extends Phaser.Scene {
       if (!pins.delete(key)) pins.add(key)
       draw()
       showSelection()
-    })
+    }, travel, stop)
     this.report(null)
     const send = () => {
       this.signal()
@@ -301,6 +338,7 @@ export class KeepScene extends Phaser.Scene {
     }
     this.input.on('pointerupoutside', cancel)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (timer !== undefined) return stop()
       const multiTouch = 'touches' in pointer.event && pointer.event.touches.length > 1
       if (multiTouch) {
         cancel()
@@ -377,10 +415,25 @@ export class KeepScene extends Phaser.Scene {
       if (savedExploration && marked) details += '\nCustom marker'
       panel.show(details, !!savedExploration, marked)
     }
+    const pause = () => stop('Travel paused · App switched')
+    const interrupt = (event: MouseEvent | KeyboardEvent) => {
+      if (timer === undefined || (event instanceof KeyboardEvent && event.key !== 'Escape')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      stop()
+    }
+    const listeners = new AbortController()
+    const options = { capture: true, signal: listeners.signal }
+    window.addEventListener('click', interrupt, options)
+    window.addEventListener('keydown', interrupt, options)
+    window.addEventListener('blur', pause, { signal: listeners.signal })
+    document.addEventListener('visibilitychange', pause, options)
     this.game.events.on('blur', cancel)
     this.scale.on('resize', cancel)
     this.scale.on('resize', draw)
     this.events.once('shutdown', () => {
+      clearTimeout(timer)
+      listeners.abort()
       panel.unmount()
       this.game.events.off('blur', cancel)
       this.game.events.off('mapZoom', zoom)
@@ -389,7 +442,7 @@ export class KeepScene extends Phaser.Scene {
       this.scale.off('resize', draw)
     })
     this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
-      if (!savedExploration && !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) send()
+      if (timer === undefined && !savedExploration && !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) send()
     })
   }
 }

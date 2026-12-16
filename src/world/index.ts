@@ -48,8 +48,9 @@ export function destinations(world: Tile[][], player: typeof startingPlayer) {
   return steps
 }
 
-export function move(world: Tile[][], player: typeof startingPlayer, col: number, row: number) {
-  const route = destinations(world, player).find(step => step.col === col && step.row === row)
+export function move(world: Tile[][], player: typeof startingPlayer, col: number, row: number, planned?: Destination) {
+  const route = destinations(world, player).find(step => step.col === col && step.row === row &&
+    (!planned || step.via?.col === planned.via?.col && step.via?.row === planned.via?.row))
   if (!route) return { player, turns: 0 }
   const { via } = route
   const stop = via && world[via.row][via.col].encounter ? via : { col, row }
@@ -122,8 +123,8 @@ export function explore(world: Tile[][], player = startingPlayer) {
     }
   }
 
-  function walk(col: number, row: number) {
-    const route = move(world, player, col, row)
+  function walk(col: number, row: number, planned?: Destination) {
+    const route = move(world, player, col, row, planned)
     if (route.via) enter(route.via)
     return resolve(route)
   }
@@ -134,7 +135,58 @@ export function explore(world: Tile[][], player = startingPlayer) {
     const tile = memory.get(row * size + col)
     if (tile) return { visible: false, tile }
   }
-  return { walk, wait, inspect, get clock() { return worldTime(elapsed) } }
+  function* visibleTiles() {
+    for (let y = player.row - radius; y <= player.row + radius; y++) {
+      for (let x = player.col - radius; x <= player.col + radius; x++) {
+        if (world[y]?.[x] && inSight(x, y)) yield { x, y, tile: world[y][x] }
+      }
+    }
+  }
+
+  function danger() {
+    for (const { tile } of visibleTiles()) {
+      if (tile.threat) return 'Threat · ' + tile.threat
+    }
+  }
+
+  function travel(col: number, row: number) {
+    if (col === player.col && row === player.row) return 'Already here'
+    if (!canStand(inspect(col, row)?.tile)) return 'No known route'
+    const known: Tile[][] = []
+    for (const [key, tile] of memory) (known[Math.floor(key / size)] ??= [])[key % size] = tile
+    for (const { x, y, tile } of visibleTiles()) (known[y] ??= [])[x] = tile
+
+    // Each edge costs one turn, including two-tile shortcuts.
+    const queue: Destination[] = [{ col: player.col, row: player.row }]
+    const previous = new Map<number, Destination>()
+    const key = (point: Point) => point.row * size + point.col
+    previous.set(key(player), queue[0])
+    const path: Destination[] = []
+    for (const from of queue) {
+      if (from.col === col && from.row === row) {
+        for (let step = from; step !== queue[0]; step = previous.get(key(step))!) path.push(step)
+        break
+      }
+      for (const next of destinations(known, { ...player, ...from })) {
+        if (previous.has(key(next))) continue
+        previous.set(key(next), from)
+        queue.push(next)
+      }
+    }
+    if (!path.length) return 'No known route'
+    let reason: string | undefined
+    return () => {
+      reason ??= danger()
+      if (reason) return { player, reason }
+      const next = path.pop()!
+      const result = walk(next.col, next.row, next)
+      if (!result.turns) reason = 'Route blocked'
+      else if (result.encounter) reason = 'Encounter · ' + result.encounter
+      else reason = danger() ?? (path.length ? undefined : 'Arrived')
+      return { player, reason }
+    }
+  }
+  return { walk, wait, inspect, travel, get clock() { return worldTime(elapsed) } }
 }
 
 // Interpolate between seeded samples so neighboring tiles share contours.
@@ -265,6 +317,7 @@ function placeLandmarks(world: Tile[][], random: () => number) {
 }
 
 type Tile = {
+  threat?: string
   encounter?: string
   landmark?: 'Trading village' | 'Riverside' | 'Foothill site' | 'Hunt area' | 'Surface ore' | 'Ruins' | 'Shrine' | 'Abandoned camp'
   terrain: 'Road' | 'Grass' | 'Rough ground' | 'Woodland' | 'Brush' | 'Foothills' | 'Mountains' | 'Water' | 'Bridge'

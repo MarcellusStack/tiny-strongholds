@@ -40,6 +40,37 @@ async function canvasPosition(canvas, x, y) {
 
 const villagePosition = canvas => canvasPosition(canvas, 256, 176)
 
+test('travel reaches a road destination in one turn and stays put', async () => {
+  const { page, canvas, activate } = await openMap(1280, 720, false)
+  await activate(page.getByRole('button', { name: 'World map' }))
+  await activate(canvas, await canvasPosition(canvas, 320, 272))
+  await activate(page.getByRole('button', { name: 'Travel' }))
+  await page.getByText('Arrived').waitFor()
+  expect(await page.locator('.inspection output').innerText()).toContain('Tile (129, 130)')
+  expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 2 ·')
+}, 15000)
+
+test.each(devices)('stop travel without acting at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate } = await openMap(width, height, hasTouch)
+  const button = name => page.getByRole('button', { name, exact: true })
+  await activate(button('World map'))
+  await activate(canvas, await canvasPosition(canvas, 256, 304))
+  await activate(button('Travel'))
+  const stop = button('Stop')
+  await stop.waitFor()
+  const box = await stop.boundingBox()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  expect(box.y + box.height).toBeLessThanOrEqual(height)
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  if (width === 360) await activate(stop)
+  else if (width === 390) await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  else if (width === 800) await page.keyboard.press('Escape')
+  else await activate(canvas, await canvasPosition(canvas, 256, 304))
+  await page.getByText(/Travel (stopped|paused)/).waitFor()
+  await page.waitForTimeout(1100)
+  expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 2 ·')
+}, 15000)
+
 test.each(devices)('mark discoveries without moving at %i × %i', async (width, height, hasTouch) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch)
   const button = name => page.getByRole('button', { name, exact: true })
