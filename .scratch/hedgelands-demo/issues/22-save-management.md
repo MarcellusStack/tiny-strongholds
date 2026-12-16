@@ -10,5 +10,5 @@
 
 - [ ] Keep manual snapshots distinct from per-turn autosaves. Confirm replacement of existing progress.
 - [ ] Validate imports before writing and explain failures while preserving the previous world.
-- [ ] Round-trip a world between devices using Android sharing and document selection from the Godot app and try malformed or incompatible files.
-- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
+- [ ] Round-trip a world across browser contexts and try malformed or incompatible files.
+- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.

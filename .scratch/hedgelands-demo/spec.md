@@ -1,4 +1,4 @@
-# Tiny Strongholds · The Hedgelands mobile demo
+# Tiny Strongholds · The Hedgelands browser demo
 
 Status: ready-for-agent
 
@@ -8,7 +8,7 @@ Players want to explore at their own pace, build a home worth returning to, and 
 
 ## Solution
 
-Start as an Aldren Waldläufer at a trading village just after sunrise. Explore one seeded isometric region, found a stronghold, recruit an inhabitant, and prepare for an optional boss hunt. Movement, work, and encounters share one map and clock. The player controls when time passes and can return to the same world after the hunt or after closing the app.
+Start as an Aldren Waldläufer at a trading village just after sunrise. Explore one seeded isometric region, found a stronghold, recruit an inhabitant, and prepare for an optional boss hunt. Movement, work, and encounters share one map and clock. The player controls when time passes and can return to the same world after the hunt or after closing the browser.
 
 ## User Stories
 
@@ -30,7 +30,7 @@ Start as an Aldren Waldläufer at a trading village just after sunrise. Explore 
 ### Play across devices and sessions
 
 13. As a phone player, I want to pan, zoom, and recenter without moving, so that looking around costs no turns.
-14. As a phone player, I want every action accessible by touch in either landscape orientation, so that I can finish the demo without peripherals.
+14. As a phone player, I want every action accessible by touch in either orientation, so that I can finish the demo without peripherals.
 15. As a player, I want free inspection and clear action costs, so that I can think before ending a turn.
 16. As a returning player, I want independent worlds, automatic saves, and manual saves, so that I can resume the right adventure.
 17. As a player changing devices, I want to export and import a world, so that I can carry my progress with me.
@@ -86,12 +86,12 @@ Start as an Aldren Waldläufer at a trading village just after sunrise. Explore 
 
 ## Implementation Decisions
 
-- Use Godot 4.8 stable with the Mobile renderer for Android. Use typed GDScript for simulation, isometric TileMapLayer nodes for terrain, Camera2D for navigation, Control nodes for the HUD and menus, and Godot audio buses for sound. Use the Tiny Tiles grayscale direction and a continuous isometric map. Keep responsive HUD layout independent of camera zoom.
+- Use Phaser 4 for presentation, input, and audio, strict TypeScript for the simulation, and Vite for the browser build. Use the Tiny Tiles grayscale direction and a continuous isometric map. Keep responsive HUD layout independent of camera zoom.
 - A new world accepts a seed. Generate a reproducible 256 × 256 Hedgelands for that release. Guarantee routes to the village, both sites, nearby woods, surface ore, and the hunt. Aim for discoveries every 15–25 tiles. Support opening additional regions in later releases.
 - Resolve validated player actions through the same simulation for manual play, automatic travel, sleep, and batches. Return observable changes and elapsed turns to presentation. Free or rejected actions cost zero. A 60-turn day has 40 daylight and 20 night turns. Offscreen activity follows that clock.
 - Prevent diagonal corner cutting. Roads and consecutive eligible woodland or brush allow up to two tiles in a turn. Stop on intermediate encounters. Mountains block movement and rivers require bridges. Start sight at seven tiles by daylight or torch and four in darkness, plus four on elevation. Respect obstructions. Buildings and towers provide local sight.
-- Normal travel advances one turn per second. Warn before accelerated travel. Both honor cancellation and danger stops. A stop gesture, panel dismissal, drag, pinch, double-tap, rotation, or app switch must never issue a stray action. Pinch to zoom and double-tap to recenter. Keep Stop visible during travel. Keep critical controls inside safe areas, with 44 × 44 logical unit targets as the starting point.
-- Use versioned per-world files under Godot’s user data directory. Write and validate a temporary snapshot before promoting it and keep the previous valid save for recovery. Persist seed, generation version, random state, clock, entities, terrain changes, discoveries, progression, gold, inventory, and interrupted activity. Retain the last good save on failure and offer retry. Validate imports before replacement. Preserve older worlds when adding regions.
+- Normal travel advances one turn per second. Warn before accelerated travel. Both honor cancellation and danger stops. A stop gesture, panel dismissal, drag, pinch, rotation, or app switch must never issue a stray action. Offer visible zoom, recenter, and Stop controls. Keep critical controls inside safe areas, with 44 CSS pixel targets as the starting point.
+- Use versioned IndexedDB transactions for ordered turn saves. Persist seed, generation version, random state, clock, entities, terrain changes, discoveries, progression, gold, inventory, and interrupted activity. Retain the last good save on failure and offer retry. Validate imports before replacement. Preserve older worlds when adding regions.
 - Apply the approved resource tables for stacks, food, and recipes. Start with 12 player slots and 20/50/100 storage slots. Tools use a belt. Gold uses its own counter and survives death. Each harvest, pickup, meal, or crafted item costs one turn. A full hunger meter lasts 200 turns. A torch lasts 30 lit turns. Allow basic healing mixtures.
 - Make the five production chains usable by hand, including milling grain before baking bread. Support staffed inputs from nearby storage. Grow vegetables, grain, and flax over 60, 120, and 180 base turns. Maintain four visible stages, seed returns, regrowth, and depletion.
 - Build on one adjacent tile using inventory and storage within five tiles of the site. Check access, terrain, rank, recipes, and costs. Confirmation, upgrade, repair, and dismantling each take one turn. Keep spacing starts at 50 tiles with fixed founding costs. Influence radii of 8/16/24 correspond to population caps of 5/15/40, subject to housing and food. The demo has one recruitable inhabitant at a time.
@@ -101,16 +101,16 @@ Start as an Aldren Waldläufer at a trading village just after sunrise. Explore 
 
 ## Testing Decisions
 
-- Exercise the installed app as a player on Android. Start a known world, explore, gather, build, sleep, trade, follow a clue, finish the hunt, and reload. Assert visible outcomes and playable controls. Use the same journeys with touch in both landscape orientations.
-- Use headless GUT tests at the public game action and save/load boundary for repeatable scenarios involving generation, movement, turns, inventory, crafting, farming, settlement work, combat, and migration. Compare resulting worlds or player-visible outcomes. Avoid assertions on private helpers, draw calls, or scene structure.
+- Primary check uses Playwright through the browser as a player. Start a known world, explore, gather, build, sleep, trade, follow a clue, finish the hunt, and reload. Assert visible outcomes and playable controls. Use the same journeys for desktop and touch in portrait and landscape.
+- Use Vitest at the public game action and save/load boundary for repeatable scenarios involving generation, movement, turns, inventory, crafting, farming, settlement work, combat, and migration. Compare resulting worlds or player-visible outcomes. Avoid assertions on private helpers, draw calls, or component structure.
 - Exercise interruption after a partial batch, an encounter on the first step of a shortcut, full inventory, an unavailable home bed, and failed save or import. Compare resumed outcomes with uninterrupted play. Load an older world with a fixture adding a region.
-- Check layout at 800 × 360 and 844 × 390 logical units. Verify Godot Android exports on Android devices before release, including text entry, audio, app switching, performance, and file transfer.
-- The first ticket establishes a runnable Godot project and an Android export preset. The accepted roadmap journeys provide the initial examples. Add the first runnable checks alongside the first playable slice.
+- Check layout at 360 × 800, 390 × 844, both rotations, and 1280 × 720. Verify actual iPhone Safari and Android Chrome in the itch.io embed before release, including text entry, audio, app switching, performance, and file transfer.
+- The repository starts with design documents and no executable test suite. The accepted roadmap journeys provide the initial examples. Add the first runnable checks alongside the first playable slice.
 
 ## Out of Scope
 
-Additional playable peoples and regions, selectable world sizes, companions, armies, rival settlements, village raids, inter-settlement trade routes, seasons, food spoilage, gear durability, advanced alchemy, fatigue, cold, poison, dedicated research and multi-building plans are future work.
+Additional playable peoples and regions, selectable world sizes, companions, armies, rival settlements, village raids, inter-settlement trade routes, seasons, food spoilage, gear durability, advanced alchemy, fatigue, cold, poison, dedicated research, multi-building plans, and desktop packaging are future work.
 
 ## Further Notes
 
-The nine milestones define playable checkpoints. Treat numeric balancing values as playtest defaults. Use the approved character, biome, building, and resource tables for detailed content. Match provisional upgrade names to available art. Prepare Android APKs for device testing. Store publication is a separate release decision.
+The nine milestones define playable checkpoints. Treat numeric balancing values as playtest defaults. Use the approved character, biome, building, and resource tables for detailed content. Match provisional upgrade names to available art. Prepare a free itch.io browser release with comments enabled. Live publication is a separate release action.

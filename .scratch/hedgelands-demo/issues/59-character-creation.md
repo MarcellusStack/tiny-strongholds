@@ -11,5 +11,5 @@
 - [ ] Offer appearance selection and preview the starting specialty. Keep name input and confirmation visible above the phone keyboard.
 - [ ] Spawn with the chosen identity and preserve it in the correct world.
 - [ ] Test creating two characters and continuing each world.
-- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
+- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

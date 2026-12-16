@@ -11,5 +11,5 @@
 - [ ] Enforce the initial 50-tile minimum between keeps and fixed founding costs.
 - [ ] Show which buildings belong to each stronghold and allow wilderness construction outside influence.
 - [ ] Test sites just inside and at the spacing limit and verify independent settlement state on reload.
-- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
+- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

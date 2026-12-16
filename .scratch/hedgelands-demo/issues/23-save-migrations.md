@@ -11,4 +11,4 @@
 - [ ] Use a versioned fixture to attach a region while retaining existing geography, buildings, progress and discoveries.
 - [ ] Repeated loading adds the region once. Failure preserves the original and offers recovery.
 - [ ] Test a migrated fixture, repeat loading, interrupted migration and a newer unsupported version.
-- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
+- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.

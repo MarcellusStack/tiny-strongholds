@@ -11,4 +11,4 @@
 - [ ] Canceling the warning costs nothing. Confirming simulates the same route in interruptible steps.
 - [ ] Honor the same danger, obstruction and manual stops as normal travel.
 - [ ] Compare arrival state and elapsed turns at both speeds, including an interruption midway.
-- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
+- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.

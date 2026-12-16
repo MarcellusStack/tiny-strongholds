@@ -8,7 +8,7 @@
 
 **Milestone:** 2 · Hedgelands demo
 
-- [ ] Use AStarGrid2D for known routes and validate each step against current terrain, shortcuts and turn costs. Pause between turns on Stop, tap or app switching.
+- [ ] Respect terrain shortcuts and resolved turn costs. Pause between turns on Stop, tap, click, Escape or app switching.
 - [ ] Stop on a threat, encounter or blocked route. Consume the cancel gesture and report why travel ended.
 - [ ] Test canceling mid-route, unreachable destinations and remaining stationary while backgrounded.
-- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
+- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.

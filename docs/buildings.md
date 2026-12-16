@@ -21,7 +21,7 @@ Use these values for playtesting. Housing and food also limit population. Start 
 3. Preview and reposition freely. Warn if placement would cut off access to a house, field, storage building, or workplace.
 4. On confirmation, draw materials from inventory and automatically use storage within five tiles of the **building site**. Complete the structure immediately with a short animation and advance the world one turn.
 
-Tap an owned building from anywhere to inspect its stats and available actions. Assign inhabitants remotely. Move close to craft, collect supplies, or sleep.
+Tap or click an owned building from anywhere to inspect its stats and available actions. Assign inhabitants remotely. Move close to craft, collect supplies, or sleep.
 
 Later, let players lay out several previews as a construction plan and complete individual structures as materials become available.
 

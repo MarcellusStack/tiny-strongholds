@@ -11,5 +11,5 @@
 - [ ] Draw available inputs from nearby storage and deliver completed goods. Report missing supplies, blocked access or full storage.
 - [ ] Pause when off duty or reassigned. Manual operation remains available without duplicating output.
 - [ ] Compare production while present and away. Reload during work and verify quantities.
-- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
+- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

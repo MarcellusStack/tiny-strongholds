@@ -11,5 +11,5 @@
 - [ ] Resolve local enemy decisions once per world turn. Use current sight, obstacles and recent noise.
 - [ ] Allow retreat from territorial creatures and stop pursuit when targets are lost according to behavior rules.
 - [ ] Test a blocked sightline, a noise and leaving a territory on a fixed map.
-- [ ] Verify the journey on Android in both landscape orientations. Cover game rules with headless GUT tests or verify the Godot scene through on-device interaction.
+- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
 - [ ] Reload after the action and verify the resulting world state and turn cost are preserved.

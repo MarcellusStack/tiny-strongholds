@@ -1,17 +1,16 @@
 # AGENTS.md
 
-## Godot development
+## Web development
 
-- Open the root `project.godot` in Godot 4.8 stable. Keep the **Mobile** renderer and typed GDScript. Android is the only release target. Follow [the tech stack](docs/tech-stack.md) and the active ticket's acceptance criteria.
-- Use the matching local Godot skills for the work, especially GDScript, scenes, tilemaps, UI, headless testing and export. Keep source under `src/` and tests under `tests/`. Preserve licensed artwork and generated resource UIDs. Keep editor caches, credentials and machine-specific MCP configuration out of Git.
-- Keep turn rules and seeded state independent of the scene tree. Scenes translate touch input into actions and render results. Animations, camera movement, rotation and background time never advance the clock.
-- Use TileMapLayer for terrain and Camera2D for navigation. Keep the HUD on a separate CanvasLayer with responsive Control containers. Check safe areas, touch targets and gesture cancellation in both landscape orientations.
+- Build one browser game for desktop and phones using Phaser 4, React, strict TypeScript and Vite. Follow [the tech stack](docs/tech-stack.md) and the active ticket. Use the local Phaser Core skill for scene and lifecycle work.
+- React owns the canvas host and accessible HTML controls. Mount a single Phaser game, clean up listeners on unmount and preserve the world across resizes and ordinary rerenders.
+- Keep seeded generation and turn rules in plain TypeScript independent of React and Phaser. Camera gestures, inspections, animation and background time never advance turns.
+- Keep source under `src/` and tests under `tests/`. Preserve licensed artwork in the ignored root `assets/` directory. Import assets through Vite and retain relative production paths for embedded builds.
 
-## Editor and verification
+## Verification
 
-- When Godot AI MCP is available, check the active editor's project path before making changes. Select the Tiny Strongholds session if several editors are connected. Inspect the scene tree and editor errors after scene changes. Avoid overwriting unsaved editor work.
-- If MCP is unavailable, use Godot's CLI for supported checks. With the editor closed, run `godot --headless --path . --import` to validate imports. Substitute the installed console executable when Godot is outside PATH. Check the log for script and resource errors.
-- Once GUT is installed, run the relevant headless tests for rule and persistence changes. Exercise visual changes with the Mobile renderer. Report what ran and which Android device checks remain. Headless checks cannot verify lighting, touch or GPU performance.
+- Run `npm run build`, `npm run lint` and `npm test`. See [README](README.md) for Chromium setup. Use Vitest for simulation rules and Playwright for browser journeys.
+- Check mouse and touch, safe areas, 44 CSS pixel controls, canceled gestures and selection after rotation. Exercise 360 × 800, 390 × 844, both rotations and 1280 × 720. Report physical device checks separately from emulation.
 
 ## Agent skills
 

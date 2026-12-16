@@ -4,7 +4,7 @@
 
 A turn-based medieval stronghold RPG with roguelike-inspired exploration in a persistent procedural world. Scout a region, pick where to settle, and turn a small keep into a base for trade, farming, and monster hunts. The demo is open-ended. Defeating a boss changes the region and leaves you free to keep playing.
 
-Android is the sole target for the Godot demo. All actions work with touch in both landscape orientations. See [responsive layout and controls](tech-stack.md#responsive-layout-and-controls).
+The browser demo supports desktop and phone play from the first milestone. All actions work with touch in portrait and landscape. See [responsive layout and controls](tech-stack.md#responsive-layout-and-controls).
 
 ## Core loop
 
@@ -19,11 +19,11 @@ Start alone as an adventurer. Over time, grow into a ruler and recruit inhabitan
 
 ## Movement and visibility
 
-Highlight every destination reachable in one turn using current terrain, specialties, and stat upgrades. Tap a highlighted tile to move. Allow all eight directions and prevent diagonal movement through blocked corners. Grassland, woodland, and rocky ground normally allow one tile per turn. Roads allow two. Check each tile along the route for encounters. Mountains block movement. Cross rivers on existing bridges or build new ones. Boats can come later.
+Highlight every destination reachable in one turn using current terrain, specialties, and stat upgrades. Tap or click a highlighted tile to move. Allow all eight directions and prevent diagonal movement through blocked corners. Grassland, woodland, and rocky ground normally allow one tile per turn. Roads allow two. Check each tile along the route for encounters. Mountains block movement. Cross rivers on existing bridges or build new ones. Boats can come later.
 
 The zoomable world map shows discovered terrain, settlements, landmarks, and custom markers. Select a discovered destination to follow a known route.
 
-**Travel** advances one turn per second. **Fast travel** resolves the same turns rapidly. Warn players before fast travel that several turns may pass before they can react. In either mode, show a Stop button. A tap also stops travel between turns. Stop automatically when a threat appears, an encounter begins, or the route becomes blocked.
+**Travel** advances one turn per second. **Fast travel** resolves the same turns rapidly. Warn players before fast travel that several turns may pass before they can react. In either mode, show a Stop button. A tap, click, or Escape also stops travel between turns. Stop automatically when a threat appears, an encounter begins, or the route becomes blocked.
 
 Keep unexplored tiles dark. Dim previously explored tiles and show their last known terrain and structures. Show current conditions, including enemies and resources, on visible tiles. Owned buildings reveal their immediate surroundings. Watchtowers extend that view.
 
@@ -98,7 +98,7 @@ When an update adds a region, make it available in existing saves under the usua
 
 ## Tech and release
 
-Build the mobile demo with Godot 4.8 stable, the Mobile renderer and statically typed GDScript. See the [tech stack](tech-stack.md) for architecture, saves, and testing, and the [roadmap](roadmap.md) for nine playable milestones.
+Build the free itch.io demo with React hosting Phaser 4, strict TypeScript, and Vite. See the [tech stack](tech-stack.md) for architecture, saves, and testing, and the [roadmap](roadmap.md) for nine playable milestones.
 
 ## Companion blueprints
 
