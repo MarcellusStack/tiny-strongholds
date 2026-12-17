@@ -2,6 +2,20 @@ import { expect, test } from 'vitest'
 import { newProgress, resume, startingPlayer } from '../src/world'
 import { transfer } from '../src/resources/inventory'
 
+test('a successful manual harvest adds one unit without consuming extra stock or turns', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const trip = resume([[{ terrain: 'Woodland' }, { terrain: 'Water' }], [{ terrain: 'Rough ground' }]], progress)
+  expect(trip.chop(0, 0, true)).toMatchObject({ wood: 3, turns: 1 })
+  expect(trip.inspect(0, 0).trees).toBe(2)
+  trip.mine(0, 1, true)
+  expect(trip.inspect(0, 1).deposit.remaining).toBe(2)
+  trip.fish(1, 0, true)
+  expect(trip.fish(1, 0, true).turns).toBe(0)
+  expect(progress.elapsed).toBe(3)
+  expect(progress.inventory[2]).toEqual({ item: 'Stone', count: 6 })
+  expect(progress.inventory[3]).toEqual({ item: 'Fish', count: 2 })
+})
+
 test('a catch takes one turn and the spot recovers after ten more turns across reload', () => {
   const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
   const world = [[{ terrain: 'Bridge' }, { terrain: 'Water' }, { terrain: 'Water' }]]

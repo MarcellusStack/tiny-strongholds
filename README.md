@@ -23,6 +23,8 @@ Use **Quick mine** with a pickaxe on your tile or an adjacent tile. Rough ground
 
 Select woodland underfoot or hold on neighboring woodland. **Quick chop** takes one turn and removes one of three trees. Aldren collects two wood per tree, including one bonus wood. If the wood won't fit, the tree stays and no turn passes. The last chop leaves grass for building.
 
+Choose **Manual chop**, **Manual mine**, or **Manual fish** to try for one extra unit. Swing when the marker reaches the center band, strike the marked rock, or reel when the float dips. A miss gives the quick yield. Either result costs one turn. Waiting for the cue or canceling costs nothing.
+
 After a chop, one tree returns every 20 turns until all three are back. Standing on the tile or building there pauses growth. Trees grow beyond your sight, but the map shows what you last saw until you return.
 
 Select a stack to see its limit. Choose a smaller quantity to split it, then select an empty slot or a matching stack. Any excess stays in the original slot. Packing saves automatically and costs no turns.

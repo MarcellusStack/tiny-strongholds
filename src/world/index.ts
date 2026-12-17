@@ -220,28 +220,30 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     if (tile) return { visible: false, tile }
   }
 
-  function gather(col: number, row: number, item: 'Fish' | 'Herbs') {
+  function gather(col: number, row: number, item: 'Fish' | 'Herbs', hit = false) {
     if (inspect(col, row)?.wild !== item) return { turns: 0 }
-    if (!collect(progress.inventory, { item, count: 1 })) return { turns: 0, reason: 'Inventory full' }
+    const count = hit ? 2 : 1
+    if (!collect(progress.inventory, { item, count })) return { turns: 0, reason: 'Inventory full' }
     const harvested = progress.harvestedAt ??= {}
     harvested[row * size + col] = progress.elapsed + 1
-    return resolve({ player, turns: 1, item })
+    return resolve({ player, turns: 1, item, count })
   }
 
-  function mine(col: number, row: number) {
+  function mine(col: number, row: number, hit = false) {
     const view = inspect(col, row)
     if (!view?.canMine || !view.deposit) return { turns: 0 }
     const { item, remaining } = view.deposit
-    if (!collect(progress.inventory, { item, count: 1 })) return { turns: 0, reason: 'Inventory full' }
+    const count = hit ? 2 : 1
+    if (!collect(progress.inventory, { item, count })) return { turns: 0, reason: 'Inventory full' }
     const deposits = progress.deposits ??= {}
     deposits[row * size + col] = remaining - 1
-    return resolve({ player, turns: 1, item })
+    return resolve({ player, turns: 1, item, count })
   }
 
-  function chop(col: number, row: number) {
+  function chop(col: number, row: number, hit = false) {
     const view = inspect(col, row)
     if (!view?.canChop || !view.trees) return { turns: 0 }
-    const wood = 1 + Number(player.identity === startingPlayer.identity)
+    const wood = 1 + Number(player.identity === startingPlayer.identity) + Number(hit)
     if (!collect(progress.inventory, { item: 'Wood', count: wood })) return { turns: 0, reason: 'Inventory full' }
     const index = row * size + col
     progress.trees[index] = view.trees - 1
@@ -303,7 +305,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   return {
     steps, preview, walk, wait, chop, mine, inspect, travel,
-    fish: (col: number, row: number) => gather(col, row, 'Fish'),
+    fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },
   }

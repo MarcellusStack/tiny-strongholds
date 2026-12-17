@@ -1,3 +1,33 @@
+.routes > button { padding-inline: 0.5rem; }
+.routes dialog strong { display: block; margin-bottom: 0.5rem; }
+.routes dialog button { padding-inline: 0.5rem; }
+.rock { background: #454650; color: inherit; }
+.rock[aria-label$="marked"] { background: #ffda84; color: #22232a; }
+
+.swing, .water {
+  position: relative;
+  margin-top: 0.75rem;
+  height: 1.5rem;
+  background: linear-gradient(to right, #454650 33.33%, #ffda84 33.33% 66.67%, #454650 66.67%);
+}
+.swing i {
+  position: absolute;
+  inset-block: -3px;
+  width: 4px;
+  background: white;
+  outline: 2px solid #17181e;
+}
+.water { background: linear-gradient(transparent 40%, #86c3cc 40% 48%, #31566a 48%); }
+.water i {
+  display: inline-block;
+  width: 12px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(#ffda84 50%, white 50%);
+  border: 2px solid #17181e;
+}
+.water .bite { transform: translateY(9px) rotate(35deg); }
+
 .routes {
   display: grid;
   gap: 0.25rem;
@@ -63,8 +93,16 @@ footer:has(.clock strong, .traveling) p {
 }
 
 @container (width >= 620px) and (height < 440px) {
+  .selection .routes > button {
+    font: 0.875rem/1.1 system-ui, sans-serif;
+    padding-inline: 0.25rem;
+    width: 6.5rem;
+  }
+  .clock span {
+    font: 0.8125rem/1.1 system-ui, sans-serif;
+  }
   main:has(.inspection) {
-    grid-template-rows: 104px minmax(0, 1fr);
+    grid-template-rows: 96px minmax(0, 1fr);
   }
   main:has(.inspection) :is(header, footer) {
     padding-block: 0;

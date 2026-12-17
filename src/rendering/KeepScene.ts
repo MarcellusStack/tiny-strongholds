@@ -463,13 +463,13 @@ export class KeepScene extends Phaser.Scene {
       if (savedExploration && marked) details += '\nCustom marker'
       const action = view.canMine ? 'mine' : view.canChop ? 'chop'
         : view.wild === 'Fish' ? 'fish' : view.wild === 'Herbs' ? 'forage' : undefined
-      function harvest() {
+      function harvest(hit = false) {
         if (!action) return
         cancel()
-        const result = trip[action](col, row)
+        const result = trip[action](col, row, hit)
         showPlayer()
         draw()
-        showSelection('wood' in result ? `+${result.wood} wood` : 'item' in result ? `+1 ${result.item.toLowerCase()}` : result.reason)
+        showSelection('wood' in result ? `+${result.wood} wood` : 'item' in result ? `+${result.count} ${result.item.toLowerCase()}` : result.reason)
       }
       panel.show(details, !!savedExploration, marked, false, action && { action, run: harvest })
     }

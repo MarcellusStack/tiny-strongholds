@@ -1,6 +1,7 @@
 import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { worldTime } from '../core/clock'
+import { ManualHarvest, type Harvest } from './ManualHarvest'
 import './Inspection.css'
 
 export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typeof worldTime>,
@@ -8,7 +9,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   travel: (fast: boolean) => void, stop: () => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
-  function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: { action: 'mine' | 'chop' | 'fish' | 'forage', run: () => void }) {
+  function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: Harvest) {
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>
@@ -38,7 +39,8 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!map && !traveling && details && <div className="routes">
-          {harvest && <button onClick={harvest.run}>Quick {harvest.action} · 1 turn</button>}
+          {harvest && <button onClick={() => harvest.run()}>Quick {harvest.action} · 1 turn</button>}
+          {harvest && harvest.action !== 'forage' && <ManualHarvest {...harvest} />}
           <button onClick={onClose}>Close</button>
         </div>}
       </div>
