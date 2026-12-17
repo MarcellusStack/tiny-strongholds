@@ -198,15 +198,19 @@ export class KeepScene extends Phaser.Scene {
             const bounds = new Phaser.Geom.Rectangle(x - unit / 2, y - 3.25 * unit, 2.25 * unit, 1.75 * unit)
             flagTargets.push({ col, row, bounds })
           }
-          if (landmark && (landmark !== 'Trading village' || camera.zoom < 1)) {
+          const resource = !savedExploration && camera.zoom >= 1 && view.wild
+          const title = landmark || resource
+          if (title && (title !== 'Trading village' || camera.zoom < 1)) {
             const marker = markers[marked++] ??= this.add.text(0, 0, '', {
               fontFamily: 'Georgia', fontStyle: 'bold', color: '#ebe9df', backgroundColor: '#22232a',
               padding: { x: 8, y: 4 },
             }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
             if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
-            const label = savedExploration && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : landmark
+            const label = savedExploration && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : title
             const exhausted = landmark === 'Surface ore' && view.deposit?.remaining === 0
-            marker.setText(exhausted ? 'Exhausted' : label).setPosition(x, y).setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
+            const underfoot = resource && player.col === col && player.row === row
+            marker.setText(exhausted ? 'Exhausted' : label).setPosition(x, underfoot ? y + 40 : y)
+              .setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
           }
           const rough = terrain === 'Rough ground'
           const wet = terrain === 'Water' || terrain === 'Bridge'
@@ -436,6 +440,10 @@ export class KeepScene extends Phaser.Scene {
       if (!view) return panel.show(details + 'Unexplored' + via, !!savedExploration)
       const { terrain, elevation, landmark } = view.tile
       if (!view.visible) details += 'Remembered\n'
+      if (view.herbs !== undefined) details += view.herbs ? 'Wild herbs\n' : 'Herbs · Already picked\n'
+      if (view.fishIn !== undefined) {
+        details += view.fishIn ? `Fish return in ${view.fishIn} ${view.fishIn === 1 ? 'turn' : 'turns'}\n` : 'Fish available\n'
+      }
       if (view.deposit) {
         const { item, remaining } = view.deposit
         details += `${item} · ${remaining ? remaining + ' left' : 'Exhausted'}\n`
@@ -452,7 +460,8 @@ export class KeepScene extends Phaser.Scene {
       if (view.tile.encounter) details += '\nEncounter'
       const marked = pins.has(tileKey(col, row))
       if (savedExploration && marked) details += '\nCustom marker'
-      const action = view.canMine ? 'mine' : view.canChop ? 'chop' : undefined
+      const action = view.canMine ? 'mine' : view.canChop ? 'chop'
+        : view.wild === 'Fish' ? 'fish' : view.wild === 'Herbs' ? 'forage' : undefined
       function harvest() {
         if (!action) return
         cancel()

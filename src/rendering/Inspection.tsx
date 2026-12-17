@@ -8,7 +8,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   travel: (fast: boolean) => void, stop: () => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
-  function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: { action: 'mine' | 'chop', run: () => void }) {
+  function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: { action: 'mine' | 'chop' | 'fish' | 'forage', run: () => void }) {
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>

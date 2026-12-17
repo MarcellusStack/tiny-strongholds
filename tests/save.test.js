@@ -23,6 +23,11 @@ test('import restores markers and rejects progress that cannot safely reopen', (
   expect(read(partial).save.toolBelt).toEqual(['Pickaxe'])
   const current = { ...partial, version: 5, trees: { 32897: 0 } }
   const deposits = { 24965: 1, 24966: 0 }
+  const harvestedAt = { 32396: 1, 32397: 2 }
+  expect(read({ ...current, harvestedAt }).save.harvestedAt).toEqual(harvestedAt)
+  for (const invalid of [{ 24965: 1 }, { 32396: 0 }, { 32397: 3 }, []]) {
+    expect(() => read({ ...current, harvestedAt: invalid })).toThrow('Invalid save')
+  }
   expect(read({ ...current, deposits }).save.deposits).toEqual(deposits)
   for (const invalid of [{ 32897: 0 }, { 24966: 3 }, { 24966: -1 }, { 65536: 1 }, []]) {
     expect(() => read({ ...current, deposits: invalid })).toThrow('Invalid save')

@@ -2,6 +2,38 @@ import { expect, test } from 'vitest'
 import { newProgress, resume, startingPlayer } from '../src/world'
 import { transfer } from '../src/resources/inventory'
 
+test('a catch takes one turn and the spot recovers after ten more turns across reload', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const world = [[{ terrain: 'Bridge' }, { terrain: 'Water' }, { terrain: 'Water' }]]
+  const trip = resume(world, progress)
+  expect(trip.fish(2, 0).turns).toBe(0)
+  expect(trip.fish(1, 0).turns).toBe(1)
+  expect(progress.inventory[3]).toEqual({ item: 'Fish', count: 1 })
+  for (let i = 0; i < 9; i++) trip.wait()
+  const restored = resume(world, structuredClone(progress))
+  expect(restored.fish(1, 0).turns).toBe(0)
+  restored.wait()
+  expect(restored.fish(1, 0).turns).toBe(1)
+})
+
+test('full packs and missing rods leave fish and wild herbs untouched', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const world = [[{ terrain: 'Brush' }, { terrain: 'Water' }, { terrain: 'Brush' }]]
+  const trip = resume(world, progress)
+  progress.inventory.fill({ item: 'Fish', count: 20 })
+  expect(trip.fish(1, 0).reason).toBe('Inventory full')
+  expect(trip.forage(0, 0).reason).toBe('Inventory full')
+  progress.inventory[0] = { item: 'Herbs', count: 49 }
+  progress.inventory[1] = null
+  progress.toolBelt = []
+  expect(trip.fish(1, 0).turns).toBe(0)
+  expect(trip.forage(2, 0).turns).toBe(0)
+  expect(trip.forage(0, 0).turns).toBe(1)
+  expect(trip.forage(0, 0).turns).toBe(0)
+  expect(progress.inventory[0]).toEqual({ item: 'Herbs', count: 50 })
+  expect(progress.elapsed).toBe(1)
+})
+
 test('the last pickaxe strike spends one turn and leaves an exhausted vein on revisit', () => {
   const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
   const world = [[{ terrain: 'Rough ground' }, { terrain: 'Foothills', landmark: 'Surface ore' }]]

@@ -11,14 +11,18 @@ export function supported(version: number, generation: number) {
   return Number.isInteger(version) && version >= 1 && version <= versions.version && generation === versions.generation
 }
 
-function validCounts(counts: unknown, capacity: number) {
+function validCounts(counts: unknown, capacity: number, minimum = 0) {
   return counts && typeof counts === 'object' && Object.getPrototypeOf(counts) === Object.prototype &&
     Object.entries(counts).every(([key, count]) => String(+key) === key && Number.isInteger(+key) &&
-      +key >= 0 && +key < size ** 2 && Number.isInteger(count) && count >= 0 && count < capacity)
+      +key >= 0 && +key < size ** 2 && Number.isInteger(count) && count >= minimum && count < capacity)
 }
 
-export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown, toolBelt?: unknown, trees?: unknown, growth?: unknown, deposits?: unknown }) {
-  const { trees, growth, deposits } = saved
+export function validLayout(saved: {
+  version: number, elapsed: number, regions?: unknown, inventory?: unknown, gold?: unknown,
+  toolBelt?: unknown, trees?: unknown, growth?: unknown, deposits?: unknown, harvestedAt?: unknown
+}) {
+  const { trees, growth, deposits, harvestedAt } = saved
+  if (harvestedAt !== undefined && (saved.version < 5 || !validCounts(harvestedAt, saved.elapsed + 1, 1))) return false
   if (saved.version >= 5 && !validCounts(trees, woodlandTrees)) return false
   if (deposits !== undefined && (saved.version < 5 || !validCounts(deposits, depositSize))) return false
   if (growth !== undefined && (saved.version < 5 || !growth || typeof growth !== 'object' ||
@@ -201,8 +205,12 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
 
 export type Adventure = Awaited<ReturnType<typeof openAdventure>>
 
-export function validResources(world: Adventure['world'], { trees, deposits }: Save) {
+export function validResources(world: Adventure['world'], { trees, deposits, harvestedAt }: Save) {
   const tileAt = (key: string) => world[Math.floor(+key / size)][+key % size]
   return Object.keys(trees).every(key => tileAt(key).terrain === 'Woodland') &&
-    Object.keys(deposits ?? {}).every(key => mineral(tileAt(key)))
+    Object.keys(deposits ?? {}).every(key => mineral(tileAt(key))) &&
+    Object.keys(harvestedAt ?? {}).every(key => {
+      const tile = tileAt(key)
+      return tile.terrain === 'Water' || (tile.terrain === 'Brush' && !mineral(tile))
+    })
 }
