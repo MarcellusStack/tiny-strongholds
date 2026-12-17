@@ -46,9 +46,16 @@ function compatible(saved: StoredSave, seed: string) {
     Number.isSafeInteger(saved.elapsed) && saved.elapsed >= 0 && Number.isInteger(saved.randomState)
 }
 
+export function savedSupplies(saved: StoredSave) {
+  if (saved.version === 3 || saved.version === versions.version) {
+    const toolBelt = saved.version === 3 ? [...basicTools] : saved.toolBelt
+    return { inventory: saved.inventory, gold: saved.gold, toolBelt }
+  }
+  return startingSupplies()
+}
+
 function migrate(saved: StoredSave): Save {
-  if (saved.version === 3) return { ...saved, ...versions, toolBelt: [...basicTools] }
-  return saved.version === versions.version ? saved : { ...saved, ...versions, ...startingSupplies() }
+  return saved.version === versions.version ? saved : { ...saved, ...versions, ...savedSupplies(saved) }
 }
 
 function listWorlds(db: IDBDatabase, key: string[]) {

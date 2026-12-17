@@ -1,5 +1,5 @@
 import { canStand, generateRegion, newProgress, rememberedTile, size, startingPlayer } from '../world'
-import { type Save, supported, validLayout, versions } from './autosave'
+import { type Save, savedSupplies, supported, validLayout, versions } from './autosave'
 
 export function downloadSave(id: string, save: Save) {
   const { seed, player, elapsed, randomState, journey, memory, pins, version, generation } = save
@@ -51,12 +51,8 @@ export function readSave(json: string) {
   const save: Save = {
     ...versions,
     ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
+    ...savedSupplies(data),
     seed, elapsed, randomState, revision: 0, pins: new Set(pins),
-  }
-  if (data.version >= 4) save.toolBelt = data.toolBelt
-  if (data.version >= 3) {
-    save.inventory = data.inventory
-    save.gold = data.gold
   }
   if (data.buildings !== undefined) {
     if (!Array.isArray(data.buildings)) throw invalid
