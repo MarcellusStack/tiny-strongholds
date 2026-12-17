@@ -45,10 +45,14 @@ async function planJourney(width, height, hasTouch) {
   const { page, canvas, activate, button } = await openMap(width, height, hasTouch)
   await activate(button('World map'))
   await activate(canvas, await canvasPosition(canvas, 256, 304))
+  await pauseClock(page)
+  return { page, canvas, activate, button }
+}
+
+async function pauseClock(page) {
   const time = new Date('2026-01-01T12:00:00Z')
   await page.clock.install({ time })
   await page.clock.pauseAt(new Date(time.getTime() + 10000))
-  return { page, canvas, activate, button }
 }
 
 test.each(['Travel', 'Fast travel'])('%s reaches the woodland in three turns', async mode => {
@@ -227,6 +231,7 @@ test.each(devices)('time a swing and resume with the bonus at %i × %i', async (
   const { page, canvas, activate, button } = await openMap(width, height, touch)
   await activate(canvas, await canvasPosition(canvas, 512, 176))
   const manual = button('Manual chop · 1 turn')
+  await pauseClock(page)
   await activate(manual)
   await activate(button('Cancel'))
   await page.getByText('Day 1 · Turn 2 ·').waitFor()
@@ -235,8 +240,10 @@ test.each(devices)('time a swing and resume with the bonus at %i × %i', async (
   await page.getByText('+2 wood').waitFor()
   await activate(manual)
   if (touch) await page.setViewportSize({ width: height, height: width })
+  await page.clock.runFor(1000)
   await page.getByText('Swing now!').waitFor()
   await activate(button('Swing'))
+  await page.clock.resume()
   await page.getByText('+3 wood').waitFor()
   await button('Worlds').and(page.locator(':enabled')).waitFor()
   await page.reload()
@@ -496,7 +503,7 @@ async function legacySlot(page, { write } = {}) {
   }), write)
 }
 
-const fishingTrips = devices.flatMap(device => ['Quick', 'Manual'].map(mode => [...device, mode]))
+const fishingTrips = devices.flatMap(device => ['Quick', 'Early', 'Bite'].map(mode => [...device, mode]))
 
 test.each(fishingTrips)('fish and forage at %i × %i (touch %s, %s)', async (width, height, touch, mode) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch)
@@ -506,7 +513,8 @@ test.each(fishingTrips)('fish and forage at %i × %i (touch %s, %s)', async (wid
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
   await activate(canvas)
   const forage = button('Quick forage · 1 turn')
-  const fish = button(`${mode} fish · 1 turn`)
+  const fish = button(mode === 'Quick' ? 'Quick fish · 1 turn' : 'Manual fish · 1 turn')
+  const count = mode === 'Bite' ? 2 : 1
   await activate(forage)
   await page.getByText('Herbs · Already picked').waitFor()
   expect(await forage.count()).toBe(0)
@@ -516,11 +524,16 @@ test.each(fishingTrips)('fish and forage at %i × %i (touch %s, %s)', async (wid
   const box = await fish.boundingBox()
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height)
+  if (mode !== 'Quick') await pauseClock(page)
   await activate(fish)
-  if (mode === 'Manual') {
-    await page.getByText('Bite! Reel now!').waitFor()
+  if (mode !== 'Quick') {
+    if (mode === 'Bite') {
+      await page.clock.runFor(1000)
+      await page.getByText('Bite! Reel now!').waitFor()
+    }
     await activate(button('Reel'))
-    await page.getByText('+2 fish').waitFor()
+    await page.clock.resume()
+    await page.getByText(`+${count} fish`).waitFor()
   }
   await page.getByText('Fish return in 10 turns').waitFor()
   await button('Worlds').and(page.locator(':enabled')).waitFor()
@@ -533,7 +546,7 @@ test.each(fishingTrips)('fish and forage at %i × %i (touch %s, %s)', async (wid
   expect(await fish.count()).toBe(0)
   await activate(button('Inventory'))
   await button('Slot 4: Herbs × 1').waitFor()
-  await button(`Slot 5: Fish × ${mode === 'Manual' ? 2 : 1}`).waitFor()
+  await button(`Slot 5: Fish × ${count}`).waitFor()
 }, 25000)
 
 test.each(devices)('mine stone and exhaust surface ore at %i × %i', async (width, height, touch) => {
@@ -555,7 +568,11 @@ test.each(devices)('mine stone and exhaust surface ore at %i × %i', async (widt
   expect(await details.innerText()).toContain('Stone · 2 left')
   await activate(canvas, await canvasPosition(canvas, 512, 304))
   expect(await details.innerText()).toMatch(/Iron ore · 3 left.*Tool: Pickaxe/s)
-  await activate(mine)
+  await pauseClock(page)
+  await activate(button('Manual mine · 1 turn'))
+  await activate(page.getByRole('button', { name: /^Rock \d$/ }).first())
+  await page.getByText('+1 iron ore').waitFor()
+  await page.getByText('Day 1 · Turn 16 ·').waitFor()
   if (touch) await page.setViewportSize({ width: height, height: width })
   expect(await details.innerText()).toContain('Iron ore · 2 left')
   const box = await mine.boundingBox()
@@ -563,6 +580,7 @@ test.each(devices)('mine stone and exhaust surface ore at %i × %i', async (widt
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height)
   await activate(button('Manual mine · 1 turn'))
   await activate(page.getByRole('button', { name: /Rock \d marked/ }))
+  await page.clock.resume()
   await page.getByText('+2 iron ore').waitFor()
   await activate(mine)
   expect(await details.innerText()).toContain('Iron ore · Exhausted')

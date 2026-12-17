@@ -220,9 +220,13 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     if (tile) return { visible: false, tile }
   }
 
+  function harvestYield(hit: boolean, base = 1) {
+    return hit ? base + 1 : base
+  }
+
   function gather(col: number, row: number, item: 'Fish' | 'Herbs', hit = false) {
     if (inspect(col, row)?.wild !== item) return { turns: 0 }
-    const count = hit ? 2 : 1
+    const count = harvestYield(hit)
     if (!collect(progress.inventory, { item, count })) return { turns: 0, reason: 'Inventory full' }
     const harvested = progress.harvestedAt ??= {}
     harvested[row * size + col] = progress.elapsed + 1
@@ -233,7 +237,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const view = inspect(col, row)
     if (!view?.canMine || !view.deposit) return { turns: 0 }
     const { item, remaining } = view.deposit
-    const count = hit ? 2 : 1
+    const count = harvestYield(hit)
     if (!collect(progress.inventory, { item, count })) return { turns: 0, reason: 'Inventory full' }
     const deposits = progress.deposits ??= {}
     deposits[row * size + col] = remaining - 1
@@ -243,7 +247,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   function chop(col: number, row: number, hit = false) {
     const view = inspect(col, row)
     if (!view?.canChop || !view.trees) return { turns: 0 }
-    const wood = 1 + Number(player.identity === startingPlayer.identity) + Number(hit)
+    const wood = harvestYield(hit, 1 + Number(player.identity === startingPlayer.identity))
     if (!collect(progress.inventory, { item: 'Wood', count: wood })) return { turns: 0, reason: 'Inventory full' }
     const index = row * size + col
     progress.trees[index] = view.trees - 1

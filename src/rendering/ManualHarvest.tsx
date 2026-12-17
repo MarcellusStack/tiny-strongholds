@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 
 export type Harvest = { action: 'mine' | 'chop' | 'fish' | 'forage', run: (hit?: boolean) => void }
 
+const stepsPerThird = 4
+const cycle = 3 * stepsPerThird
+
 export function ManualHarvest({ action, run }: Harvest) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -11,7 +14,7 @@ export function ManualHarvest({ action, run }: Harvest) {
     const cancel = () => dialog.current?.close()
     window.addEventListener('blur', cancel)
     document.addEventListener('visibilitychange', cancel)
-    const timer = setInterval(() => setStep(value => (value + 1) % 12), 200)
+    const timer = setInterval(() => setStep(value => (value + 1) % cycle), 200)
     return () => {
       clearInterval(timer)
       window.removeEventListener('blur', cancel)
@@ -25,7 +28,8 @@ export function ManualHarvest({ action, run }: Harvest) {
     run(hit)
   }
 
-  const ready = step >= 4 && step < 8
+  const third = Math.floor(step / stepsPerThird)
+  const ready = third === 1
   const fishing = action === 'fish'
   return <>
     <button onClick={() => {
@@ -38,7 +42,7 @@ export function ManualHarvest({ action, run }: Harvest) {
       {action === 'mine' ? <>
         <div>Strike the marked rock.</div>
         {[0, 1, 2].map(spot => {
-          const marked = spot === Math.floor(step / 4)
+          const marked = spot === third
           return <button key={spot} className="rock" aria-label={`Rock ${spot + 1}${marked ? ' marked' : ''}`}
             onClick={() => finish(marked)}>{marked ? '✦' : '◆'}</button>
         })}
@@ -46,7 +50,7 @@ export function ManualHarvest({ action, run }: Harvest) {
         <div role="status">{fishing ? ready ? 'Bite! Reel now!' : 'Watch the float…'
           : ready ? 'Swing now!' : 'Swing in the center band.'}</div>
         <div aria-hidden="true" className={fishing ? 'water' : 'swing'}>
-          {fishing ? <i className={ready ? 'bite' : ''} /> : <i style={{ left: `${(step + 0.5) * 100 / 12}%` }} />}
+          {fishing ? <i className={ready ? 'bite' : ''} /> : <i style={{ left: `${(step + 0.5) * 100 / cycle}%` }} />}
         </div>
         <button onClick={() => finish(ready)}>{fishing ? 'Reel' : 'Swing'}</button>
       </>}
