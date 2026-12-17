@@ -1,5 +1,5 @@
-import { canStand, generateRegion, newProgress, rememberedTile, restoreTrees, size, startingPlayer } from '../world'
-import { type Save, savedSupplies, supported, validLayout, versions } from './autosave'
+import { canStand, generateRegion, newProgress, rememberedTile, size, startingPlayer } from '../world'
+import { type Save, savedSupplies, supported, validLayout, validWoodland, versions } from './autosave'
 
 export function downloadSave(id: string, save: Save) {
   const { seed, player, elapsed, randomState, journey, memory, pins, version, generation } = save
@@ -64,10 +64,12 @@ export function readSave(json: string) {
   }
   if (data.version >= 5) {
     save.trees = data.trees
-    restoreTrees(region.world, save.trees)
+    if (!validWoodland(region.world, save.trees)) throw invalid
   }
   for (const key of memory) {
-    save.memory.set(key, rememberedTile(region.world[Math.floor(key / size)][key % size]))
+    const tile = rememberedTile(region.world[Math.floor(key / size)][key % size])
+    if (save.trees[key] === 0) tile.terrain = 'Grass'
+    save.memory.set(key, tile)
   }
   if (journey !== undefined) {
     if (!validPoint(journey) || typeof journey.fast !== 'boolean') throw invalid

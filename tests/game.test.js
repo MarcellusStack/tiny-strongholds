@@ -236,6 +236,8 @@ test.each(devices)('chop woodland and reopen the clearing at %i × %i', async (w
   expect(await details.innerText()).toContain('2 trees')
   if (hasTouch) await page.setViewportSize({ width: height, height: width })
   expect(await details.innerText()).toContain('+2 wood')
+  const selection = await page.locator('.selection').boundingBox()
+  expect(selection.y + selection.height).toBeLessThanOrEqual(page.viewportSize().height)
   await page.reload()
   await page.getByText('Day 1 · Turn 3 ·').waitFor()
   await activate(canvas)
@@ -494,6 +496,10 @@ test('aborted upgrade leaves the old world intact until retry', async () => {
 test.each([
   ['newer', { ...legacy, version: 6 }, /compatible game version/],
   ['damaged', { ...legacy, player: null }, /Original save kept/],
+  ['damaged woodland', {
+    ...legacy, version: 5, trees: { 32896: 0 }, gold: 0, inventory: Array(12).fill(null), toolBelt: [],
+    regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 }],
+  }, /Original save kept/],
 ])('a %s local world stays intact on failed load', async (_, original, message) => {
   const { page } = await openMap(1280, 720, false)
   await legacySlot(page, { write: original })

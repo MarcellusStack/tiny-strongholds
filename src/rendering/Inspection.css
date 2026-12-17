@@ -64,7 +64,16 @@ footer:has(.clock strong, .traveling) p {
 
 @container (width >= 620px) and (height < 440px) {
   main:has(.inspection) {
-    grid-template-rows: 124px minmax(0, 1fr);
+    grid-template-rows: 104px minmax(0, 1fr);
+  }
+  main:has(.inspection) :is(header, footer) {
+    padding-block: 0;
+    gap: 0.25rem;
+  }
+  .selection output {
+    font: 0.8125rem/1.2 system-ui, sans-serif;
+    max-height: calc(100cqh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow: auto;
   }
   main:has(.inspection) header h1 {
     display: none;

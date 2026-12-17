@@ -73,7 +73,9 @@ export function explore(world: Tile[][], player = startingPlayer) {
 }
 
 export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>, onTurn?: () => void) {
-  restoreTrees(world, progress.trees)
+  for (const [key, count] of Object.entries(progress.trees)) {
+    if (!count) world[Math.floor(+key / size)][+key % size].terrain = 'Grass'
+  }
   let player = progress.player
   const { memory } = progress
 
@@ -355,14 +357,6 @@ function placeLandmarks(world: Tile[][], random: () => number) {
     }
   }
   return true
-}
-
-export function restoreTrees(world: Tile[][], trees: Record<number, number>) {
-  for (const [key, count] of Object.entries(trees)) {
-    const tile = world[Math.floor(+key / size)]?.[+key % size]
-    if (tile?.terrain !== 'Woodland') throw new Error('Invalid save file. Expected woodland.')
-    if (!count) tile.terrain = 'Grass'
-  }
 }
 
 function gatheringTool(tile: Tile) {

@@ -157,6 +157,11 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
       }
       read.oncomplete = () => {
         const { world, randomState } = generateRegion(seed)
+        if (saved && !validWoodland(world, saved.trees)) {
+          close()
+          reject(new SaveConflict('Invalid woodland data.'))
+          return
+        }
         const progress: Save = saved ?? { ...newProgress(), seed, ...versions, randomState, revision: 0 }
         let latest = 0
         async function save() {
@@ -187,3 +192,7 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
 }
 
 export type Adventure = Awaited<ReturnType<typeof openAdventure>>
+
+export function validWoodland(world: Adventure['world'], trees: Save['trees']) {
+  return Object.keys(trees).every(key => world[Math.floor(+key / size)][+key % size].terrain === 'Woodland')
+}
