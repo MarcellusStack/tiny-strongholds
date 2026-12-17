@@ -44,7 +44,8 @@ footer { align-self: start; }
 }
 
 .world-controls button { padding-inline: 0.5rem; }
-.world-controls output { font-size: 0.875rem; }
+.world-controls:has(output) button { flex: none; padding-inline: 0.35rem; }
+.world-controls output { font-size: 0.875rem; overflow-wrap: anywhere; }
 
 header dialog {
   width: 22rem;
@@ -133,7 +134,7 @@ form button { padding-inline: 0.6rem; }
   position: relative;
 }
 
-.save-error {
+.game > .save-error {
   position: absolute;
   background: #22232a;
   padding-left: 0.5rem;

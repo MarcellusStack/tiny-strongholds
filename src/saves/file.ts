@@ -53,7 +53,7 @@ export function readSave(json: string) {
     ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
     seed, elapsed, randomState, revision: 0, pins: new Set(pins),
   }
-  if (data.version === 3) {
+  if (data.version === versions.version) {
     save.inventory = data.inventory
     save.gold = data.gold
   }

@@ -12,7 +12,7 @@ export function supported(version: number, generation: number) {
 }
 
 export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown }) {
-  if (saved.version === 3 && !validSupplies(saved)) return false
+  if (saved.version === versions.version && !validSupplies(saved)) return false
   const { regions } = saved
   if (saved.version === 1) return regions === undefined
   return Array.isArray(regions) && regions.length === versions.regions.length &&
@@ -43,7 +43,7 @@ function compatible(saved: StoredSave, seed: string) {
 }
 
 function migrate(saved: StoredSave): Save {
-  return saved.version === 3 ? saved : { ...saved, ...versions, ...startingSupplies() }
+  return saved.version === versions.version ? saved : { ...saved, ...versions, ...startingSupplies() }
 }
 
 function listWorlds(db: IDBDatabase, key: string[]) {

@@ -909,3 +909,35 @@ test.each(devices)('pack supplies at %i × %i without spending a turn', async (w
   await activate(button('Close'))
   await page.getByText('Day 1 · Turn 2 ·').waitFor()
 }, 20000)
+
+test('retry a partial merge in a full inventory and keep the overflow on reload', async () => {
+  const { page, activate, button } = await openMap(800, 360, true)
+  const inventory = Array.from({ length: 12 }, (_, i) => ({ item: 'Bread', count: i ? 18 : 6 }))
+  await legacySlot(page, { write: {
+    ...legacy, version: 3, inventory, gold: 75,
+    regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 }],
+  } })
+  await page.goto(url + '?seed=7&world=legacy')
+  await activate(button('Inventory'))
+  await page.getByText('12/12 slots · Gold 75').waitFor()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      IDBObjectStore.prototype.put = put
+      const request = put.apply(this, args)
+      request.onsuccess = () => this.transaction.abort()
+      return request
+    }
+  })
+  await activate(button('Slot 1: Bread × 6'))
+  await activate(button('Slot 2: Bread × 18'))
+  await page.getByText('Slot full. Kept 4 in slot 1.').waitFor()
+  await activate(page.getByRole('dialog').getByRole('button', { name: 'Retry save' }))
+  await button('Retry save').waitFor({ state: 'hidden' })
+  await page.reload()
+  await page.getByText('Day 1 · Turn 13 ·').waitFor()
+  await activate(button('Inventory'))
+  await page.getByText('12/12 slots · Gold 75').waitFor()
+  await button('Slot 1: Bread × 4').waitFor()
+  await button('Slot 2: Bread × 20').waitFor()
+}, 20000)

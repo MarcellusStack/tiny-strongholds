@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
-import { Inventory } from './resources/InventoryPanel'
+import { Inventory } from './ui/InventoryPanel'
 import { Worlds } from './saves/Worlds'
 import { openAdventure, SaveConflict, type Adventure, type SaveStatus } from './saves/autosave'
 
@@ -69,6 +69,12 @@ export default function App() {
     }
   }, [])
 
+  const saveError = (saveStatus === 'failed' || saveStatus === 'conflict') && <div className="save-error" role="alert">
+    {saveStatus === 'conflict'
+      ? <>Saved elsewhere. <button onClick={() => location.reload()}>Load latest</button></>
+      : <>Autosave failed. <button onClick={() => adventure.current?.save()}>Retry save</button></>}
+  </div>
+
   return (
     <main>
       <header>
@@ -92,15 +98,12 @@ export default function App() {
         <dialog ref={dialog} aria-label={panel?.name} onKeyDown={event => event.stopPropagation()} onClose={() => setPanel(undefined)}>
           {panel?.name === 'Inventory' && <Inventory adventure={panel.session} close={() => dialog.current?.close()} />}
           {panel?.name === 'Worlds' && <Worlds adventure={panel.session} worldId={worldId} close={() => dialog.current?.close()} />}
+          {saveError}
         </dialog>
       </header>
       <div className="game">
         <div ref={host} className="canvas-host" />
-        {(saveStatus === 'failed' || saveStatus === 'conflict') && <div className="save-error" role="alert">
-          {saveStatus === 'conflict'
-            ? <>Saved elsewhere. <button onClick={() => location.reload()}>Load latest</button></>
-            : <>Autosave failed. <button onClick={() => adventure.current?.save()}>Retry save</button></>}
-        </div>}
+        {!panel && saveError}
         {loading !== null && (
           <div className="loading" role="status">
             {typeof loading === 'number' ? (

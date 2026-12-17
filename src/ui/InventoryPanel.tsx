@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { limits, transfer } from './inventory'
+import { limits, transfer } from '../resources/inventory'
 import type { Adventure } from '../saves/autosave'
 import wood from '../../assets/UI/Icons/UI_icon_resources_wood.png'
 import stone from '../../assets/UI/Icons/UI_icon_resources_stone.png'

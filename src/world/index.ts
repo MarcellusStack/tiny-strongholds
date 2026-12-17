@@ -1,5 +1,4 @@
 import { worldTime } from '../core/clock'
-
 import { startingSupplies } from '../resources/inventory'
 
 export const size = 256
