@@ -275,6 +275,7 @@ export class KeepScene extends Phaser.Scene {
     const panel = mountInspection(this.inspection, () => trip.clock, () => {
       cancel()
       trip.wait()
+      showPlayer()
       draw()
       showSelection()
     }, () => {

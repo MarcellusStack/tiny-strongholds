@@ -1,5 +1,5 @@
 import { basicTools, startingSupplies, validSupplies } from '../resources/inventory'
-import { generateRegion, newProgress, size, startingPlayer, woodlandTrees } from '../world'
+import { generateRegion, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
 export const versions = {
@@ -11,11 +11,15 @@ export function supported(version: number, generation: number) {
   return Number.isInteger(version) && version >= 1 && version <= versions.version && generation === versions.generation
 }
 
-export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown, toolBelt?: unknown, trees?: unknown }) {
-  const { trees } = saved
+export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown, toolBelt?: unknown, trees?: unknown, growth?: unknown }) {
+  const { trees, growth } = saved
   if (saved.version >= 5 && (!trees || typeof trees !== 'object' || Object.getPrototypeOf(trees) !== Object.prototype ||
       !Object.entries(trees).every(([key, count]) => String(+key) === key && Number.isInteger(+key) &&
         +key >= 0 && +key < size ** 2 && Number.isInteger(count) && count >= 0 && count < woodlandTrees))) return false
+  if (growth !== undefined && (saved.version < 5 || !growth || typeof growth !== 'object' ||
+      Object.getPrototypeOf(growth) !== Object.prototype || !trees ||
+      !Object.entries(growth).every(([key, turns]) => Object.hasOwn(trees, key) &&
+        Number.isInteger(turns) && turns > 0 && turns < turnsPerTree))) return false
   if (saved.version >= 3 && !validSupplies(saved)) return false
   const { toolBelt } = saved
   if (saved.version >= 4 && (!Array.isArray(toolBelt) || toolBelt.length > basicTools.length ||
@@ -27,9 +31,8 @@ export function validLayout(saved: { version: number, regions?: unknown, invento
       regions[i]?.name === name && regions[i].col === col && regions[i].row === row)
 }
 
-export type Save = ReturnType<typeof newProgress> & typeof versions & {
+export type Save = Progress & typeof versions & {
   revision: number
-  buildings?: { name: 'Keep', col: number, row: number }[]
   journey?: { col: number, row: number, fast: boolean }
   seed: string
   randomState: number

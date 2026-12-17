@@ -52,3 +52,19 @@ test('import restores markers and rejects progress that cannot safely reopen', (
   expect(() => read({ pins: [-1] })).toThrow('Invalid save')
   expect(() => read({ generation: 2 })).toThrow('Unsupported')
 })
+
+test('import keeps remembered grass separate from regrown woodland and restores partial growth', () => {
+  const seed = '7'
+  const { randomState } = generateRegion(seed)
+  const { save } = readSave(JSON.stringify({
+    version: 1, generation: 1, seed, id: 'woods', elapsed: 42, player: startingPlayer, randomState, memory: [], pins: [],
+  }))
+  const file = { ...save, id: 'woods', memory: [32897], pins: [], trees: { 32897: 1 },
+    growth: { 32897: 19 }, rememberedGrass: [32897] }
+  const read = overrides => readSave(JSON.stringify({ ...file, ...overrides })).save
+  expect(read().memory.get(32897).terrain).toBe('Grass')
+  expect(read().growth).toEqual({ 32897: 19 })
+  expect(() => read({ growth: { 32897: 20 } })).toThrow('Invalid save')
+  expect(() => read({ growth: { 32896: 1 } })).toThrow('Invalid save')
+  expect(() => read({ rememberedGrass: [32896] })).toThrow('Invalid save')
+})

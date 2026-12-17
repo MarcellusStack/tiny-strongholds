@@ -63,3 +63,48 @@ test('a full pack merges what fits and keeps the overflow in the source', () => 
   expect(transfer(inventory, 0, 3, 4)).toBe(4)
   expect(inventory[0].count).toBe(4)
 })
+
+test('only vacant woodland recovers one tree every 20 turns across a reload', () => {
+  const world = () => [[0, 1, 2].map(() => ({ terrain: 'Woodland', elevation: 0, passable: true }))]
+  const progress = newProgress({ ...startingPlayer, col: 1, row: 0 })
+  const trip = resume(world(), progress)
+  for (const col of [1, 2, 0]) {
+    for (let i = 0; i < 3; i++) trip.chop(col, 0)
+  }
+  progress.buildings = [{ name: 'Keep', col: 2, row: 0 }]
+  for (let i = 0; i < 19; i++) trip.wait()
+  const restored = resume(world(), structuredClone(progress))
+  expect(restored.inspect(0, 0).trees).toBe(0)
+  restored.wait()
+  expect(restored.inspect(0, 0)).toMatchObject({ trees: 1, canChop: true, tile: { terrain: 'Woodland' } })
+  for (let i = 0; i < 20; i++) restored.wait()
+  expect(restored.inspect(0, 0).trees).toBe(2)
+  for (let i = 0; i < 20; i++) restored.wait()
+  expect(restored.inspect(0, 0).trees).toBe(3)
+  expect(restored.inspect(1, 0).trees).toBe(0)
+  expect(restored.inspect(2, 0).trees).toBe(0)
+})
+
+test('offscreen trees return without changing remembered grass until revisited', () => {
+  const world = () => [Array.from({ length: 10 }, (_, col) => ({
+    terrain: col === 0 ? 'Woodland' : 'Grass', passable: true, elevation: 0,
+  }))]
+  const progress = newProgress({ ...startingPlayer, col: 1, row: 0 })
+  const trip = resume(world(), progress)
+  for (let i = 0; i < 3; i++) trip.chop(0, 0)
+  for (let col = 2; col <= 8; col++) trip.walk(col, 0)
+  for (let i = 0; i < 33; i++) trip.wait()
+  const restored = resume(world(), structuredClone(progress))
+  expect(restored.inspect(0, 0)).toMatchObject({ visible: false, tile: { terrain: 'Grass' } })
+  for (let col = 7; col >= 4; col--) restored.walk(col, 0)
+  expect(restored.inspect(0, 0)).toMatchObject({ visible: true, trees: 2, tile: { terrain: 'Woodland' } })
+})
+
+test('a tree returning in sight leaves the ground behind it remembered', () => {
+  const world = [[0, 1, 2].map(col => ({ terrain: col === 1 ? 'Woodland' : 'Grass', elevation: 0 }))]
+  const trip = resume(world, newProgress({ ...startingPlayer, col: 0, row: 0 }))
+  for (let i = 0; i < 3; i++) trip.chop(1, 0)
+  expect(trip.inspect(2, 0).visible).toBe(true)
+  for (let i = 0; i < 20; i++) trip.wait()
+  expect(trip.inspect(2, 0)).toMatchObject({ visible: false, tile: { terrain: 'Grass' } })
+})

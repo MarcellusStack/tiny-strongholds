@@ -4,6 +4,7 @@ import { collect, startingSupplies } from '../resources/inventory'
 export const size = 256
 export const home = size / 2
 export const woodlandTrees = 3
+export const turnsPerTree = 20
 // The village's two-tile clearing leaves another open step beyond the player.
 export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
 
@@ -72,7 +73,12 @@ export function explore(world: Tile[][], player = startingPlayer) {
   return resume(world, newProgress(player))
 }
 
-export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>, onTurn?: () => void) {
+export type Progress = ReturnType<typeof newProgress> & {
+  buildings?: (Point & { name: 'Keep' })[]
+  growth?: Record<number, number>
+}
+
+export function resume(world: Tile[][], progress: Progress, onTurn?: () => void) {
   for (const [key, count] of Object.entries(progress.trees)) {
     if (!count) world[Math.floor(+key / size)][+key % size].terrain = 'Grass'
   }
@@ -81,11 +87,36 @@ export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>
 
   let radius = sightRadius(player)
 
-  function resolve<T extends { turns: number, player: typeof startingPlayer }>(action: T) {
+  function growTrees(chopped?: number) {
+    const { trees, buildings } = progress
+    for (const [key, count] of Object.entries(trees)) {
+      const index = +key
+      const col = index % size
+      const row = Math.floor(index / size)
+      if (index === chopped || (player.col === col && player.row === row) ||
+          buildings?.some(site => site.col === col && site.row === row)) continue
+      const growth = progress.growth ??= {}
+      growth[index] = (growth[index] ?? 0) + 1
+      if (growth[index] < turnsPerTree) continue
+      delete growth[index]
+      if (count + 1 === woodlandTrees) delete trees[index]
+      else trees[index] = count + 1
+      if (!count) {
+        // The returning tree can hide tiles even when the player stands still.
+        if (inSight(col, row)) {
+          for (const { x, y, tile } of visibleTiles()) memory.set(y * size + x, rememberedTile(tile))
+        }
+        world[row][col].terrain = 'Woodland'
+      }
+    }
+  }
+
+  function resolve<T extends { turns: number, player: typeof startingPlayer }>(action: T, chopped?: number) {
     if (action.turns) {
       progress.elapsed += action.turns
       enter(action.player)
       progress.player = player
+      growTrees(chopped)
       onTurn?.()
     }
     return action
@@ -169,9 +200,11 @@ export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>
     if (!view?.canChop || !view.trees) return { turns: 0 }
     const wood = 1 + Number(player.identity === startingPlayer.identity)
     if (!collect(progress.inventory, { item: 'Wood', count: wood })) return { turns: 0, reason: 'Inventory full' }
-    progress.trees[row * size + col] = view.trees - 1
+    const index = row * size + col
+    progress.trees[index] = view.trees - 1
+    delete progress.growth?.[index]
     if (view.trees === 1) view.tile.terrain = 'Grass'
-    return resolve({ player, turns: 1, wood })
+    return resolve({ player, turns: 1, wood }, index)
   }
 
   function* visibleTiles() {

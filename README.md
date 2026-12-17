@@ -21,6 +21,8 @@ Open **Inventory** to see your tool belt. Hold on visible woodland, surface ore,
 
 Select woodland underfoot or hold on neighboring woodland. **Quick chop** takes one turn and removes one of three trees. Aldren collects two wood per tree, including one bonus wood. If the wood won't fit, the tree stays and no turn passes. The last chop leaves grass for building.
 
+After a chop, one tree returns every 20 turns until all three are back. Standing on the tile or building there pauses growth. Trees grow beyond your sight, but the map shows what you last saw until you return.
+
 Select a stack to see its limit. Choose a smaller quantity to split it, then select an empty slot or a matching stack. Any excess stays in the original slot. Packing saves automatically and costs no turns.
 
 Start creates a fresh adventure, even with the same seed. Worlds lists adventures saved in this browser profile. Choose one by seed, ID, day, turn and position, or bookmark its URL to return directly. A new world and each completed turn save locally in IndexedDB. If autosaving fails, use Retry save before switching.
