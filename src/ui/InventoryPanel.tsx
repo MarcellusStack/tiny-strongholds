@@ -8,7 +8,7 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
 export function Inventory({ adventure, close }: { adventure: Adventure, close: () => void }) {
-  const { inventory, gold } = adventure.progress
+  const { inventory, gold, toolBelt } = adventure.progress
   const [from, setFrom] = useState(-1)
   const [quantity, setQuantity] = useState(0)
   const [message, setMessage] = useState('Choose a stack to inspect or move.')
@@ -36,6 +36,7 @@ export function Inventory({ adventure, close }: { adventure: Adventure, close: (
       </div>
       <button onClick={close}>Close</button>
     </div>
+    <p><strong>Tool belt</strong> · {toolBelt.join(' · ') || 'Empty'}</p>
     <div className="slots">
       {inventory.map((stack, index) => {
         const label = stack ? `${stack.item} × ${stack.count}` : 'Empty'

@@ -439,6 +439,7 @@ export class KeepScene extends Phaser.Scene {
       if (landmark === 'Riverside') details += '\nRiverside · Fertile soil'
       else if (landmark === 'Foothill site') details += '\nFoothill site · Defense'
       else if (landmark) details += '\n' + landmark
+      if (view.tool) details += view.tool.selected ? '\nTool: ' + view.tool.selected : '\nMissing tool: ' + view.tool.missing
       details += via
       if (view.tile.encounter) details += '\nEncounter'
       const marked = pins.has(tileKey(col, row))

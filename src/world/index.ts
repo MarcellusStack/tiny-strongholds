@@ -147,7 +147,12 @@ export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>
 
   function inspect(col: number, row: number) {
     if (!world[row]?.[col]) return
-    if (inSight(col, row)) return { visible: true, tile: world[row][col] }
+    if (inSight(col, row)) {
+      const tile = world[row][col]
+      const required = gatheringTool(tile)
+      const tool = required && (progress.toolBelt.includes(required) ? { selected: required } : { missing: required })
+      return { visible: true, tile, tool }
+    }
     const tile = memory.get(row * size + col)
     if (tile) return { visible: false, tile }
   }
@@ -334,6 +339,12 @@ function placeLandmarks(world: Tile[][], random: () => number) {
     }
   }
   return true
+}
+
+function gatheringTool(tile: Tile) {
+  if (tile.landmark === 'Surface ore') return 'Pickaxe'
+  if (tile.terrain === 'Woodland') return 'Axe'
+  if (tile.terrain === 'Water') return 'Fishing rod'
 }
 
 type Tile = {

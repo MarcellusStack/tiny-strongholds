@@ -6,6 +6,7 @@ export const limits = {
   Sword: 1, Bow: 1,
 }
 
+export const basicTools = ['Axe', 'Pickaxe', 'Fishing rod'] as const
 type Stack = { item: keyof typeof limits, count: number }
 type Inventory = (Stack | null)[]
 
@@ -14,7 +15,7 @@ export function startingSupplies() {
   inventory[0] = { item: 'Bread', count: 6 }
   inventory[1] = { item: 'Wood', count: 8 }
   inventory[2] = { item: 'Stone', count: 4 }
-  return { inventory, gold: 0 }
+  return { inventory, gold: 0, toolBelt: [...basicTools] }
 }
 
 // Return the requested quantity that stayed in the source slot.

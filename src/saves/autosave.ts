@@ -1,18 +1,21 @@
-import { startingSupplies, validSupplies } from '../resources/inventory'
+import { basicTools, startingSupplies, validSupplies } from '../resources/inventory'
 import { generateRegion, newProgress, size, startingPlayer } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
 export const versions = {
-  version: 3, generation: 1,
+  version: 4, generation: 1,
   regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: size, row: 0 }],
 } as const
 
 export function supported(version: number, generation: number) {
-  return (version === 1 || version === 2 || version === versions.version) && generation === versions.generation
+  return Number.isInteger(version) && version >= 1 && version <= versions.version && generation === versions.generation
 }
 
-export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown }) {
-  if (saved.version === versions.version && !validSupplies(saved)) return false
+export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown, toolBelt?: unknown }) {
+  if (saved.version >= 3 && !validSupplies(saved)) return false
+  const { toolBelt } = saved
+  if (saved.version >= 4 && (!Array.isArray(toolBelt) || toolBelt.length > basicTools.length ||
+      new Set(toolBelt).size !== toolBelt.length || !Array.from(toolBelt).every(tool => basicTools.includes(tool)))) return false
   const { regions } = saved
   if (saved.version === 1) return regions === undefined
   return Array.isArray(regions) && regions.length === versions.regions.length &&
@@ -31,7 +34,8 @@ export type Save = ReturnType<typeof newProgress> & typeof versions & {
 export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
 type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player' | 'revision'> & { id: string }
 
-type StoredSave = Save | (Omit<Save, 'version' | 'regions' | 'inventory' | 'gold'> & { version: 1 | 2 })
+type StoredSave = Save | (Omit<Save, 'version' | 'toolBelt'> & { version: 3 }) |
+  (Omit<Save, 'version' | 'regions' | 'inventory' | 'gold' | 'toolBelt'> & { version: 1 | 2 })
 
 function compatible(saved: StoredSave, seed: string) {
   return saved?.seed === seed && supported(saved.version, saved.generation) && validLayout(saved) &&
@@ -43,6 +47,7 @@ function compatible(saved: StoredSave, seed: string) {
 }
 
 function migrate(saved: StoredSave): Save {
+  if (saved.version === 3) return { ...saved, ...versions, toolBelt: [...basicTools] }
   return saved.version === versions.version ? saved : { ...saved, ...versions, ...startingSupplies() }
 }
 
