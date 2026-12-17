@@ -2,6 +2,40 @@ import { expect, test } from 'vitest'
 import { newProgress, resume, startingPlayer } from '../src/world'
 import { transfer } from '../src/resources/inventory'
 
+test('the last pickaxe strike spends one turn and leaves an exhausted vein on revisit', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const world = [[{ terrain: 'Rough ground' }, { terrain: 'Foothills', landmark: 'Surface ore' }]]
+  const trip = resume(world, progress)
+  expect(trip.inspect(1, 0).deposit).toEqual({ item: 'Iron ore', remaining: 3 })
+  expect(trip.mine(0, 0).turns).toBe(1)
+  expect(progress.inventory[2]).toEqual({ item: 'Stone', count: 5 })
+  trip.mine(1, 0)
+  trip.mine(1, 0)
+  expect(trip.inspect(1, 0).deposit.remaining).toBe(1)
+  expect(trip.mine(1, 0).turns).toBe(1)
+  const restored = resume(world, progress)
+  expect(restored.inspect(1, 0).deposit.remaining).toBe(0)
+  expect(restored.mine(1, 0).turns).toBe(0)
+  expect(progress.elapsed).toBe(4)
+  expect(progress.inventory[3]).toEqual({ item: 'Iron ore', count: 3 })
+})
+
+test('mining needs reachable rock, a pickaxe and pack space before spending a turn', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const rock = { terrain: 'Foothills' }
+  const trip = resume([[{ terrain: 'Grass' }, rock, rock]], progress)
+  expect(trip.mine(0, 0).turns).toBe(0)
+  expect(trip.mine(2, 0).turns).toBe(0)
+  progress.toolBelt = []
+  expect(trip.inspect(1, 0).tool).toEqual({ missing: 'Pickaxe' })
+  expect(trip.mine(1, 0).turns).toBe(0)
+  progress.toolBelt.push('Pickaxe')
+  progress.inventory.fill({ item: 'Stone', count: 99 })
+  expect(trip.mine(1, 0)).toEqual({ turns: 0, reason: 'Inventory full' })
+  expect(trip.inspect(1, 0).deposit).toEqual({ item: 'Stone', remaining: 3 })
+  expect(progress.elapsed).toBe(0)
+})
+
 test('Aldren chops one tree per turn until woodland becomes open grass', () => {
   const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
   const world = [[{ terrain: 'Grass', elevation: 0 }, { terrain: 'Woodland', elevation: 0, passable: true }]]

@@ -205,7 +205,8 @@ export class KeepScene extends Phaser.Scene {
             }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
             if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
             const label = savedExploration && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : landmark
-            marker.setText(label).setPosition(x, y).setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
+            const exhausted = landmark === 'Surface ore' && view.deposit?.remaining === 0
+            marker.setText(exhausted ? 'Exhausted' : label).setPosition(x, y).setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
           }
           const rough = terrain === 'Rough ground'
           const wet = terrain === 'Water' || terrain === 'Bridge'
@@ -435,25 +436,32 @@ export class KeepScene extends Phaser.Scene {
       if (!view) return panel.show(details + 'Unexplored' + via, !!savedExploration)
       const { terrain, elevation, landmark } = view.tile
       if (!view.visible) details += 'Remembered\n'
+      if (view.deposit) {
+        const { item, remaining } = view.deposit
+        details += `${item} · ${remaining ? remaining + ' left' : 'Exhausted'}\n`
+      }
+      if (message) details += message + '\n'
+      if (view.tool) details += (view.tool.selected ? 'Tool: ' + view.tool.selected : 'Missing tool: ' + view.tool.missing) + '\n'
       details += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`
       if (col === player.col && row === player.row) details += '\n' + player.identity
       if (landmark === 'Riverside') details += '\nRiverside · Fertile soil'
       else if (landmark === 'Foothill site') details += '\nFoothill site · Defense'
-      else if (landmark) details += '\n' + landmark
-      if (view.tool) details += view.tool.selected ? '\nTool: ' + view.tool.selected : '\nMissing tool: ' + view.tool.missing
+      else if (landmark && landmark !== 'Surface ore') details += '\n' + landmark
       if (view.trees !== undefined) details += ` · ${view.trees} ${view.trees === 1 ? 'tree' : 'trees'}`
-      if (message) details += '\n' + message
       details += via
       if (view.tile.encounter) details += '\nEncounter'
       const marked = pins.has(tileKey(col, row))
       if (savedExploration && marked) details += '\nCustom marker'
-      panel.show(details, !!savedExploration, marked, false, view.canChop ? () => {
+      const action = view.canMine ? 'mine' : view.canChop ? 'chop' : undefined
+      function harvest() {
+        if (!action) return
         cancel()
-        const result = trip.chop(col, row)
+        const result = trip[action](col, row)
         showPlayer()
         draw()
-        showSelection('wood' in result ? `+${result.wood} wood` : result.reason)
-      } : undefined)
+        showSelection('wood' in result ? `+${result.wood} wood` : 'item' in result ? `+1 ${result.item.toLowerCase()}` : result.reason)
+      }
+      panel.show(details, !!savedExploration, marked, false, action && { action, run: harvest })
     }
     const pause = () => stop('Travel paused · App switched', true)
     const interrupt = (event: MouseEvent | KeyboardEvent) => {

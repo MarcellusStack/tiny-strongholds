@@ -4,6 +4,7 @@ import { collect, startingSupplies } from '../resources/inventory'
 export const size = 256
 export const home = size / 2
 export const woodlandTrees = 3
+export const depositSize = 3
 export const turnsPerTree = 20
 // The village's two-tile clearing leaves another open step beyond the player.
 export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
@@ -80,6 +81,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 export type Progress = ReturnType<typeof newProgress> & {
   buildings?: (Point & { name: 'Keep' })[]
   growth?: Record<number, number>
+  deposits?: Record<number, number>
 }
 
 export function resume(world: Tile[][], progress: Progress, onTurn?: () => void) {
@@ -199,14 +201,28 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     if (!world[row]?.[col]) return
     if (inSight(col, row)) {
       const tile = world[row][col]
-      const required = gatheringTool(tile)
+      const item = mineral(tile)
+      const deposit = item && { item, remaining: progress.deposits?.[row * size + col] ?? depositSize } as const
+      const required = deposit ? 'Pickaxe' : gatheringTool(tile)
       const tool = required && (progress.toolBelt.includes(required) ? { selected: required } : { missing: required })
       const trees = progress.trees[row * size + col] ?? (tile.terrain === 'Woodland' ? woodlandTrees : undefined)
-      const canChop = tool?.selected === 'Axe' && Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) <= 1
-      return { visible: true, tile, tool, trees, canChop: canChop || undefined }
+      const nearby = Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) <= 1
+      const canChop = nearby && tool?.selected === 'Axe'
+      const canMine = nearby && tool?.selected === 'Pickaxe' && deposit?.remaining
+      return { visible: true, tile, tool, trees, deposit, canChop: canChop || undefined, canMine: canMine ? true : undefined }
     }
     const tile = memory.get(row * size + col)
     if (tile) return { visible: false, tile }
+  }
+
+  function mine(col: number, row: number) {
+    const view = inspect(col, row)
+    if (!view?.canMine || !view.deposit) return { turns: 0 }
+    const { item, remaining } = view.deposit
+    if (!collect(progress.inventory, { item, count: 1 })) return { turns: 0, reason: 'Inventory full' }
+    const deposits = progress.deposits ??= {}
+    deposits[row * size + col] = remaining - 1
+    return resolve({ player, turns: 1, item })
   }
 
   function chop(col: number, row: number) {
@@ -272,7 +288,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       return { player, reason }
     }
   }
-  return { steps, preview, walk, wait, chop, inspect, travel, get clock() { return worldTime(progress.elapsed) } }
+  return { steps, preview, walk, wait, chop, mine, inspect, travel, get clock() { return worldTime(progress.elapsed) } }
 }
 
 // Interpolate between seeded samples so neighboring tiles share contours.
@@ -406,8 +422,12 @@ function placeLandmarks(world: Tile[][], random: () => number) {
   return true
 }
 
+export function mineral(tile: Tile) {
+  if (tile.landmark === 'Surface ore') return 'Iron ore'
+  if (tile.terrain === 'Rough ground' || tile.terrain === 'Foothills') return 'Stone'
+}
+
 function gatheringTool(tile: Tile) {
-  if (tile.landmark === 'Surface ore') return 'Pickaxe'
   if (tile.terrain === 'Woodland') return 'Axe'
   if (tile.terrain === 'Water') return 'Fishing rod'
 }

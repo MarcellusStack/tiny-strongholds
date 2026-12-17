@@ -73,6 +73,7 @@ test.each([[0, 4], [1, 8]])('waiting through dusk and dawn preserves memory and 
   for (let i = 0; i < 20; i++) trip.wait()
   expect(trip.inspect(range + 1, 0)).toEqual({
     visible: true, tile: row[range + 1], tool: { selected: 'Pickaxe' },
+    deposit: { item: 'Iron ore', remaining: 3 },
   })
 })
 

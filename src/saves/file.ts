@@ -1,12 +1,12 @@
 import { canStand, generateRegion, newProgress, rememberedTile, size, startingPlayer } from '../world'
-import { type Save, savedSupplies, supported, validLayout, validWoodland, versions } from './autosave'
+import { type Save, savedSupplies, supported, validLayout, validResources, versions } from './autosave'
 
 export function downloadSave(id: string, save: Save) {
   const { seed, player, elapsed, randomState, journey, memory, pins, version, generation } = save
   const json = JSON.stringify({
     id, seed, player, elapsed, randomState, journey, version, generation, regions: save.regions,
     inventory: save.inventory, gold: save.gold, toolBelt: save.toolBelt, trees: save.trees,
-    growth: save.growth, memory: [...memory.keys()], pins: [...pins], buildings: save.buildings,
+    growth: save.growth, deposits: save.deposits, memory: [...memory.keys()], pins: [...pins], buildings: save.buildings,
     rememberedGrass: [...memory].filter(([, tile]) => tile.terrain === 'Grass').map(([key]) => key),
   })
   const link = document.createElement('a')
@@ -66,7 +66,8 @@ export function readSave(json: string) {
   if (data.version >= 5) {
     save.trees = data.trees
     save.growth = data.growth
-    if (!validWoodland(region.world, save.trees)) throw invalid
+    save.deposits = data.deposits
+    if (!validResources(region.world, save)) throw invalid
   }
   for (const key of memory) {
     const tile = rememberedTile(region.world[Math.floor(key / size)][key % size])

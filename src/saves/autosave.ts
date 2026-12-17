@@ -1,5 +1,5 @@
 import { basicTools, startingSupplies, validSupplies } from '../resources/inventory'
-import { generateRegion, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
+import { depositSize, generateRegion, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
 export const versions = {
@@ -11,11 +11,16 @@ export function supported(version: number, generation: number) {
   return Number.isInteger(version) && version >= 1 && version <= versions.version && generation === versions.generation
 }
 
-export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown, toolBelt?: unknown, trees?: unknown, growth?: unknown }) {
-  const { trees, growth } = saved
-  if (saved.version >= 5 && (!trees || typeof trees !== 'object' || Object.getPrototypeOf(trees) !== Object.prototype ||
-      !Object.entries(trees).every(([key, count]) => String(+key) === key && Number.isInteger(+key) &&
-        +key >= 0 && +key < size ** 2 && Number.isInteger(count) && count >= 0 && count < woodlandTrees))) return false
+function validCounts(counts: unknown, capacity: number) {
+  return counts && typeof counts === 'object' && Object.getPrototypeOf(counts) === Object.prototype &&
+    Object.entries(counts).every(([key, count]) => String(+key) === key && Number.isInteger(+key) &&
+      +key >= 0 && +key < size ** 2 && Number.isInteger(count) && count >= 0 && count < capacity)
+}
+
+export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown, toolBelt?: unknown, trees?: unknown, growth?: unknown, deposits?: unknown }) {
+  const { trees, growth, deposits } = saved
+  if (saved.version >= 5 && !validCounts(trees, woodlandTrees)) return false
+  if (deposits !== undefined && (saved.version < 5 || !validCounts(deposits, depositSize))) return false
   if (growth !== undefined && (saved.version < 5 || !growth || typeof growth !== 'object' ||
       Object.getPrototypeOf(growth) !== Object.prototype || !trees ||
       !Object.entries(growth).every(([key, turns]) => Object.hasOwn(trees, key) &&
@@ -160,9 +165,9 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
       }
       read.oncomplete = () => {
         const { world, randomState } = generateRegion(seed)
-        if (saved && !validWoodland(world, saved.trees)) {
+        if (saved && !validResources(world, saved)) {
           close()
-          reject(new SaveConflict('Invalid woodland data.'))
+          reject(new SaveConflict('Invalid resource data.'))
           return
         }
         const progress: Save = saved ?? { ...newProgress(), seed, ...versions, randomState, revision: 0 }
@@ -196,6 +201,7 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
 
 export type Adventure = Awaited<ReturnType<typeof openAdventure>>
 
-export function validWoodland(world: Adventure['world'], trees: Save['trees']) {
-  return Object.keys(trees).every(key => world[Math.floor(+key / size)][+key % size].terrain === 'Woodland')
+export function validResources(world: Adventure['world'], { trees, deposits }: Save) {
+  return Object.keys(trees).every(key => world[Math.floor(+key / size)][+key % size].terrain === 'Woodland') &&
+    Object.keys(deposits ?? {}).every(key => mineral(world[Math.floor(+key / size)][+key % size]))
 }

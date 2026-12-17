@@ -17,7 +17,9 @@ Tap or click a gold tile to walk. Hold to inspect, drag to pan and pinch or use 
 
 Open Map, select a discovered tile and choose Travel to follow a known route at one turn per second. For four turns per second, choose Fast travel and confirm the warning. Canceling costs no turns. At either speed, tap anywhere, click or press Escape to stop. Switching apps also stops travel.
 
-Open **Inventory** to see your tool belt. Hold on visible woodland, surface ore, or water to see the selected tool or which one you need. Tools take no slots and never wear out.
+Open **Inventory** to see your tool belt. Hold on visible woodland, rough ground, foothills, surface ore, or water to see the selected tool or which one you need. Tools take no slots and never wear out.
+
+Use **Quick mine** with a pickaxe on your tile or an adjacent tile. Rough ground and foothills yield stone. Surface ore yields iron ore instead. Each turn gives one unit until the deposit runs out after three strikes.
 
 Select woodland underfoot or hold on neighboring woodland. **Quick chop** takes one turn and removes one of three trees. Aldren collects two wood per tree, including one bonus wood. If the wood won't fit, the tree stays and no turn passes. The last chop leaves grass for building.
 
