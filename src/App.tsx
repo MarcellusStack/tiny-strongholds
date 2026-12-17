@@ -31,6 +31,8 @@ export default function App() {
     let game: Phaser.Game | undefined
     const observer = new ResizeObserver(() => {
       if (game?.scale.getParentBounds()) game.scale.refresh()
+      // Taller tile actions can shift the canvas without changing its size.
+      else game?.scale.updateBounds()
     })
     let disposed = false
     const frame = requestAnimationFrame(async () => {
@@ -57,6 +59,7 @@ export default function App() {
       })
       gameRef.current = game
       observer.observe(host.current!)
+      observer.observe(inspection.current!)
     })
     return () => {
       disposed = true

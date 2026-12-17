@@ -82,6 +82,10 @@ footer:has(.clock strong, .traveling) p {
   display: none;
 }
 
+@container (width < 620px) {
+  footer:has(.selection button) p { display: none; }
+}
+
 .clock:has(strong) button {
   max-width: 4.75rem;
 }
