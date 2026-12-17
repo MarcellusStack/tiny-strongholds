@@ -108,3 +108,45 @@ test('a tree returning in sight leaves the ground behind it remembered', () => {
   for (let i = 0; i < 20; i++) trip.wait()
   expect(trip.inspect(2, 0)).toMatchObject({ visible: false, tile: { terrain: 'Grass' } })
 })
+
+test('a hidden tree can block a previously visible tile on an offset sightline', () => {
+  const world = Array.from({ length: 2 }, () => Array.from({ length: 4 }, () =>
+    ({ terrain: 'Grass', passable: true, elevation: 0 })))
+  world[1][1].terrain = 'Woodland'
+  world[1][2].terrain = 'Woodland'
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  progress.trees[258] = 0
+  progress.growth = { 258: 19 }
+  const trip = resume(world, progress)
+  expect(trip.inspect(2, 1)).toBeUndefined()
+  expect(trip.inspect(3, 1).visible).toBe(true)
+  trip.wait()
+  expect(trip.inspect(3, 1)).toMatchObject({ visible: false, tile: { terrain: 'Grass' } })
+})
+
+test('moving on the regrowth turn cannot reveal ground beyond the returning tree', () => {
+  const world = [Array.from({ length: 9 }, (_, col) =>
+    ({ terrain: col === 2 ? 'Woodland' : 'Grass', passable: true, elevation: 0 }))]
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  progress.trees[2] = 0
+  progress.growth = { 2: 19 }
+  const trip = resume(world, progress)
+  expect(trip.inspect(8, 0)).toBeUndefined()
+  trip.walk(1, 0)
+  expect(trip.inspect(8, 0)).toBeUndefined()
+})
+
+test('remembered grass grants no woodland shortcut until the player sees the trees again', () => {
+  const world = [[0, 1, 2].map(() => ({ terrain: 'Woodland', passable: true, elevation: 0 }))]
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  progress.trees[2] = 0
+  progress.growth = { 2: 19 }
+  progress.memory.set(2, { terrain: 'Grass', passable: true, elevation: 0 })
+  const trip = resume(world, progress)
+  trip.wait()
+  expect(trip.steps().some(step => step.col === 2)).toBe(false)
+  expect(trip.walk(2, 0).turns).toBe(0)
+  trip.walk(1, 0)
+  trip.walk(0, 0)
+  expect(trip.walk(2, 0).turns).toBe(1)
+})

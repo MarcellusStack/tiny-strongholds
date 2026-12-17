@@ -54,8 +54,12 @@ export function destinations(world: Tile[][], player: typeof startingPlayer, pla
 
 export function move(world: Tile[][], player: typeof startingPlayer, col: number, row: number, plannedVia?: Point) {
   const route = destinations(world, player, plannedVia).find(step => step.col === col && step.row === row)
+  return follow(world, player, route)
+}
+
+function follow(world: Tile[][], player: typeof startingPlayer, route?: Destination) {
   if (!route) return { player, turns: 0 }
-  const { via } = route
+  const { via, col, row } = route
   const stop = via && world[via.row][via.col].encounter ? via : { col, row }
   return { player: { ...player, ...stop }, turns: 1, via, encounter: world[stop.row][stop.col].encounter }
 }
@@ -87,13 +91,14 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
 
   let radius = sightRadius(player)
 
-  function growTrees(chopped?: number) {
+  function growTrees(next: Point, choppedIndex?: number) {
     const { trees, buildings } = progress
+    const returning: Tile[] = []
     for (const [key, count] of Object.entries(trees)) {
       const index = +key
       const col = index % size
       const row = Math.floor(index / size)
-      if (index === chopped || (player.col === col && player.row === row) ||
+      if (index === choppedIndex || (next.col === col && next.row === row) ||
           buildings?.some(site => site.col === col && site.row === row)) continue
       const growth = progress.growth ??= {}
       growth[index] = (growth[index] ?? 0) + 1
@@ -101,22 +106,22 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       delete growth[index]
       if (count + 1 === woodlandTrees) delete trees[index]
       else trees[index] = count + 1
-      if (!count) {
-        // The returning tree can hide tiles even when the player stands still.
-        if (inSight(col, row)) {
-          for (const { x, y, tile } of visibleTiles()) memory.set(y * size + x, rememberedTile(tile))
-        }
-        world[row][col].terrain = 'Woodland'
-      }
+      if (!count) returning.push(world[row][col])
     }
+    return returning
   }
 
-  function resolve<T extends { turns: number, player: typeof startingPlayer }>(action: T, chopped?: number) {
+  function resolve<T extends { turns: number, player: typeof startingPlayer }>(action: T, choppedIndex?: number) {
     if (action.turns) {
+      const returning = growTrees(action.player, choppedIndex)
+      // Even a hidden tree can block a sightline. Remember the view before moving.
+      if (returning.length) {
+        for (const { x, y, tile } of visibleTiles()) memory.set(y * size + x, rememberedTile(tile))
+      }
       progress.elapsed += action.turns
       enter(action.player)
+      for (const tile of returning) tile.terrain = 'Woodland'
       progress.player = player
-      growTrees(chopped)
       onTurn?.()
     }
     return action
@@ -175,8 +180,17 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
 
+  function steps(plannedVia?: Point) {
+    return destinations(world, player, plannedVia).filter(({ via, col, row }) =>
+      !via || inspect(col, row)?.tile.terrain !== 'Grass')
+  }
+
+  function preview(col: number, row: number, plannedVia?: Point) {
+    return follow(world, player, steps(plannedVia).find(step => step.col === col && step.row === row))
+  }
+
   function walk(col: number, row: number, plannedVia?: Point) {
-    const route = move(world, player, col, row, plannedVia)
+    const route = preview(col, row, plannedVia)
     if (route.via) enter(route.via)
     return resolve(route)
   }
@@ -258,7 +272,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       return { player, reason }
     }
   }
-  return { walk, wait, chop, inspect, travel, get clock() { return worldTime(progress.elapsed) } }
+  return { steps, preview, walk, wait, chop, inspect, travel, get clock() { return worldTime(progress.elapsed) } }
 }
 
 // Interpolate between seeded samples so neighboring tiles share contours.

@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { canStand, destinations, resume, type generateWorld, home, move, size } from '../world'
+import { canStand, resume, type generateWorld, home, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
 
@@ -109,7 +109,7 @@ export class KeepScene extends Phaser.Scene {
     const preview = this.add.graphics().setDepth(playerDepth - 1)
     const previewRoute = (target: { col: number, row: number }) => {
       preview.clear()
-      const route = move(this.world, player, target.col, target.row)
+      const route = trip.preview(target.col, target.row)
       if (!route.turns) return
       const start = position(player.col, player.row)
       const end = position(target.col, target.row)
@@ -127,7 +127,7 @@ export class KeepScene extends Phaser.Scene {
       const point = position(player.col, player.row)
       knightSprite.setPosition(point.x, point.y)
       name.setPosition(point.x, point.y - 3 * halfHeight - 2)
-      const steps = destinations(this.world, player)
+      const steps = trip.steps()
       for (const [index, step] of steps.entries()) {
         const tile = highlights[index] ??= this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
           .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1)
