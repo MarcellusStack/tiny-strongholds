@@ -71,7 +71,9 @@ test.each([[0, 4], [1, 8]])('waiting through dusk and dawn preserves memory and 
   expect(memory.tile.landmark).toBeUndefined()
   expect(trip.inspect(0, 2)).toBeUndefined()
   for (let i = 0; i < 20; i++) trip.wait()
-  expect(trip.inspect(range + 1, 0)).toEqual({ visible: true, tile: row[range + 1] })
+  expect(trip.inspect(range + 1, 0)).toEqual({
+    visible: true, tile: row[range + 1], tool: { selected: 'Pickaxe' },
+  })
 })
 
 test('daylight reaches seven tiles on open ground and eleven from a ridge', () => {
