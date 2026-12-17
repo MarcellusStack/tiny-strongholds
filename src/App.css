@@ -180,3 +180,50 @@ output {
   color: #bdbdc4;
   font: 1rem monospace;
 }
+
+header dialog[aria-label="Inventory"] {
+  width: 32rem;
+  gap: 0.6rem;
+}
+
+.pack-heading, .pack-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 0.5rem;
+}
+
+.pack-heading h2 { color: #ffda84; }
+.pack-detail { min-height: 4.25rem; font-size: 0.9rem; }
+.pack-detail select { display: block; min-width: 4rem; height: 44px; font: inherit; }
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  overflow: auto;
+}
+
+.slots button {
+  padding: 0.25rem;
+  background: #34353e;
+  color: inherit;
+  border: 1px solid #676874;
+  min-height: 64px;
+  font-size: 0.875rem;
+}
+
+.slots button:disabled { border-style: dashed; }
+.slots button[aria-pressed="true"] { border: 2px solid #ffda84; color: #ffda84; }
+.slots img { display: block; margin: auto; width: 32px; height: 32px; object-fit: cover; object-position: left; }
+
+@media (width < 480px) {
+  .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (height < 440px) {
+  .slots { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .slots button { min-height: 44px; }
+  .slots img { display: none; }
+}

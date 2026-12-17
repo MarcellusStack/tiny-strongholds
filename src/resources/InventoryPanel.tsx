@@ -1,0 +1,61 @@
+import { useState } from 'react'
+import { limits, transfer } from './inventory'
+import type { Adventure } from '../saves/autosave'
+import wood from '../../assets/UI/Icons/UI_icon_resources_wood.png'
+import stone from '../../assets/UI/Icons/UI_icon_resources_stone.png'
+import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
+
+const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
+
+export function Inventory({ adventure, close }: { adventure: Adventure, close: () => void }) {
+  const { inventory, gold } = adventure.progress
+  const [from, setFrom] = useState(-1)
+  const [quantity, setQuantity] = useState(0)
+  const [message, setMessage] = useState('Choose a stack to inspect or move.')
+  const source = inventory[from]
+
+  function choose(index: number) {
+    const target = inventory[index]
+    if (source && index !== from && (!target || target.item === source.item)) {
+      const left = transfer(inventory, from, index, quantity)
+      if (left < quantity) adventure.save()
+      setMessage(left ? `Slot full. Kept ${left} in slot ${from + 1}.` : `Moved ${quantity} to slot ${index + 1}.`)
+      setFrom(-1)
+    } else {
+      setFrom(index === from ? -1 : index)
+      setQuantity(target?.count ?? 0)
+      setMessage('Choose a stack to inspect or move.')
+    }
+  }
+
+  return <>
+    <div className="pack-heading">
+      <div>
+        <h2>Inventory</h2>
+        <p>{inventory.filter(Boolean).length}/{inventory.length} slots · Gold {gold}</p>
+      </div>
+      <button onClick={close}>Close</button>
+    </div>
+    <div className="slots">
+      {inventory.map((stack, index) => {
+        const label = stack ? `${stack.item} × ${stack.count}` : 'Empty'
+        const icon = stack && icons[stack.item]
+        return <button key={index} aria-label={`Slot ${index + 1}: ${label}`}
+          aria-pressed={from === index} disabled={!stack && !source} onClick={() => choose(index)}>
+          {icon && <img src={icon} alt="" />}
+          {stack ? label : index + 1}
+        </button>
+      })}
+    </div>
+    <div className="pack-detail" role="status">
+      {source ? <>
+        <span>{source.item} · {source.count}/{limits[source.item]}<br />Choose an empty or matching slot.</span>
+        <label>Quantity
+          <select value={quantity} onChange={event => setQuantity(Number(event.target.value))}>
+            {Array.from({ length: source.count }, (_, i) => <option key={i}>{i + 1}</option>)}
+          </select>
+        </label>
+      </> : message}
+    </div>
+  </>
+}

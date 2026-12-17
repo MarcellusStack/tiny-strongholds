@@ -17,6 +17,8 @@ Tap or click a gold tile to walk. Hold to inspect, drag to pan and pinch or use 
 
 Open Map, select a discovered tile and choose Travel to follow a known route at one turn per second. For four turns per second, choose Fast travel and confirm the warning. Canceling costs no turns. At either speed, tap anywhere, click or press Escape to stop. Switching apps also stops travel.
 
+Open **Inventory** and select a stack to see its limit. Choose a smaller quantity to split it, then select an empty slot or a matching stack. Any excess stays in the original slot. Packing saves automatically and costs no turns.
+
 Start creates a fresh adventure, even with the same seed. Worlds lists adventures saved in this browser profile. Choose one by seed, ID, day, turn and position, or bookmark its URL to return directly. A new world and each completed turn save locally in IndexedDB. If autosaving fails, use Retry save before switching.
 
 In **Worlds**, choose **Save manually** to keep one snapshot of the current adventure. Later turns leave it intact. **Restore** rolls the adventure back to that snapshot. **Export** downloads the snapshot as JSON. On another device, choose **Worlds → Import file** to open it. If the seed and world ID already match a local adventure, confirm replacement of its autosave or cancel to keep playing. The local manual snapshot stays intact.

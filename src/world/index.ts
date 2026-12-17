@@ -1,5 +1,7 @@
 import { worldTime } from '../core/clock'
 
+import { startingSupplies } from '../resources/inventory'
+
 export const size = 256
 export const home = size / 2
 // The village's two-tile clearing leaves another open step beyond the player.
@@ -62,7 +64,7 @@ export function rememberedTile({ terrain, elevation, passable, landmark }: Tile)
 }
 
 export function newProgress(player = startingPlayer) {
-  return { player, elapsed: 0, memory: new Map<number, Tile>(), pins: new Set<number>() }
+  return { ...startingSupplies(), player, elapsed: 0, memory: new Map<number, Tile>(), pins: new Set<number>() }
 }
 
 export function explore(world: Tile[][], player = startingPlayer) {

@@ -1,16 +1,18 @@
+import { startingSupplies, validSupplies } from '../resources/inventory'
 import { generateRegion, newProgress, size, startingPlayer } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
 export const versions = {
-  version: 2, generation: 1,
+  version: 3, generation: 1,
   regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: size, row: 0 }],
 } as const
 
 export function supported(version: number, generation: number) {
-  return (version === 1 || version === versions.version) && generation === versions.generation
+  return (version === 1 || version === 2 || version === versions.version) && generation === versions.generation
 }
 
-export function validLayout(saved: { version: number, regions?: unknown }) {
+export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown }) {
+  if (saved.version === 3 && !validSupplies(saved)) return false
   const { regions } = saved
   if (saved.version === 1) return regions === undefined
   return Array.isArray(regions) && regions.length === versions.regions.length &&
@@ -29,7 +31,7 @@ export type Save = ReturnType<typeof newProgress> & typeof versions & {
 export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
 type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player' | 'revision'> & { id: string }
 
-type StoredSave = Save | (Omit<Save, 'version' | 'regions'> & { version: 1 })
+type StoredSave = Save | (Omit<Save, 'version' | 'regions' | 'inventory' | 'gold'> & { version: 1 | 2 })
 
 function compatible(saved: StoredSave, seed: string) {
   return saved?.seed === seed && supported(saved.version, saved.generation) && validLayout(saved) &&
@@ -41,7 +43,7 @@ function compatible(saved: StoredSave, seed: string) {
 }
 
 function migrate(saved: StoredSave): Save {
-  return saved.version === 1 ? { ...saved, ...versions } : saved
+  return saved.version === 3 ? saved : { ...saved, ...versions, ...startingSupplies() }
 }
 
 function listWorlds(db: IDBDatabase, key: string[]) {

@@ -425,7 +425,9 @@ test.each(devices)('open a settled version 1 world at %i × %i', async (width, h
   await activate(page.getByRole('link', { name: /#legacy/ }))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
   const migrated = await legacySlot(page)
-  expect(migrated).toEqual({ ...legacy, version: 2, revision: 5, regions: [
+  expect(migrated).toEqual({ ...legacy, version: 3, revision: 5, gold: 0,
+    inventory: [{ item: 'Bread', count: 6 }, { item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }, ...Array(9).fill(null)],
+    regions: [
     { name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 },
   ] })
   await page.reload()
@@ -453,11 +455,11 @@ test('aborted upgrade leaves the old world intact until retry', async () => {
   expect(await legacySlot(page)).toEqual(legacy)
   await activate(button('Retry'))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
-  expect((await legacySlot(page)).version).toBe(2)
+  expect((await legacySlot(page)).version).toBe(3)
 }, 20000)
 
 test.each([
-  ['newer', { ...legacy, version: 3 }, /compatible game version/],
+  ['newer', { ...legacy, version: 4 }, /compatible game version/],
   ['damaged', { ...legacy, player: null }, /Original save kept/],
 ])('a %s local world stays intact on failed load', async (_, original, message) => {
   const { page } = await openMap(1280, 720, false)
@@ -878,3 +880,32 @@ test.each(devices)(
   },
   15000,
 )
+
+test.each(devices)('pack supplies at %i × %i without spending a turn', async (width, height, touch) => {
+  const { page, activate, button } = await openMap(width, height, touch)
+  await activate(button('Wait 1 turn'))
+  await activate(button('Inventory'))
+  await page.getByText('3/12 slots · Gold 0').waitFor()
+  await activate(button('Slot 1: Bread × 6'))
+  await page.getByLabel('Quantity').selectOption('2')
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  for (const control of [button('Slot 12: Empty'), button('Close'), page.getByLabel('Quantity')]) {
+    const box = await control.boundingBox()
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  }
+  await activate(button('Slot 12: Empty'))
+  await activate(button('Slot 12: Bread × 2'))
+  await activate(button('Slot 5: Empty'))
+  await activate(button('Close'))
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await page.reload()
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await activate(button('Inventory'))
+  await button('Slot 1: Bread × 4').waitFor()
+  await button('Slot 12: Empty').waitFor()
+  await activate(button('Slot 5: Bread × 2'))
+  await activate(button('Slot 1: Bread × 4'))
+  await button('Slot 1: Bread × 6').waitFor()
+  await activate(button('Close'))
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+}, 20000)

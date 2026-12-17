@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
+import { Inventory } from './resources/InventoryPanel'
 import { Worlds } from './saves/Worlds'
 import { openAdventure, SaveConflict, type Adventure, type SaveStatus } from './saves/autosave'
 
@@ -16,14 +17,14 @@ export default function App() {
   const [loading, setLoading] = useState<Loading>(0)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saving')
   const dialog = useRef<HTMLDialogElement>(null)
-  const [session, setSession] = useState<Adventure>()
+  const [panel, setPanel] = useState<{ name: 'Worlds' | 'Inventory', session: Adventure }>()
   const adventure = useRef<Adventure | null>(null)
 
-  function showWorlds() {
+  function showPanel(name: 'Worlds' | 'Inventory') {
     if (!adventure.current) return
     gameRef.current?.events.emit('cancelGesture')
     dialog.current?.showModal()
-    setSession(adventure.current)
+    setPanel({ name, session: adventure.current })
   }
 
   useEffect(() => {
@@ -84,11 +85,13 @@ export default function App() {
           <button disabled={saveStatus !== null}>Start</button>
         </form>
         <div className="world-controls">
-          <button disabled={saveStatus !== null || loading !== null} onClick={showWorlds}>Worlds</button>
+          <button disabled={saveStatus !== null || loading !== null} onClick={() => showPanel('Worlds')}>Worlds</button>
+          <button disabled={loading !== null} onClick={() => showPanel('Inventory')}>Inventory</button>
           <output>Signals sent: {signals}</output>
         </div>
-        <dialog ref={dialog} aria-label="Worlds" onKeyDown={event => event.stopPropagation()} onClose={() => setSession(undefined)}>
-          {session && <Worlds adventure={session} worldId={worldId} close={() => dialog.current?.close()} />}
+        <dialog ref={dialog} aria-label={panel?.name} onKeyDown={event => event.stopPropagation()} onClose={() => setPanel(undefined)}>
+          {panel?.name === 'Inventory' && <Inventory adventure={panel.session} close={() => dialog.current?.close()} />}
+          {panel?.name === 'Worlds' && <Worlds adventure={panel.session} worldId={worldId} close={() => dialog.current?.close()} />}
         </dialog>
       </header>
       <div className="game">

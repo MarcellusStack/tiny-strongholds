@@ -1,0 +1,42 @@
+export const limits = {
+  Wood: 99, Stone: 99, 'Iron ore': 99, Grain: 99, Flax: 99,
+  'Vegetable seeds': 99, 'Grain seeds': 99, 'Flax seeds': 99,
+  Planks: 50, Flour: 50, 'Iron ingots': 50, Cloth: 50, Herbs: 50,
+  Bread: 20, Fish: 20, Meat: 20, Vegetables: 20, 'Cooked meal': 20,
+  Sword: 1, Bow: 1,
+}
+
+type Stack = { item: keyof typeof limits, count: number }
+type Inventory = (Stack | null)[]
+
+export function startingSupplies() {
+  const inventory: Inventory = Array(12).fill(null)
+  inventory[0] = { item: 'Bread', count: 6 }
+  inventory[1] = { item: 'Wood', count: 8 }
+  inventory[2] = { item: 'Stone', count: 4 }
+  return { inventory, gold: 0 }
+}
+
+// Return the requested quantity that stayed in the source slot.
+export function transfer(slots: Inventory, from: number, to: number, quantity: number) {
+  const source = slots[from]
+  const target = slots[to]
+  if (!source || from === to || target === undefined || (target && target.item !== source.item) ||
+      !Number.isInteger(quantity) || quantity < 1 || quantity > source.count) return quantity
+
+  const count = target?.count ?? 0
+  const moved = Math.min(quantity, limits[source.item] - count)
+  slots[to] = { item: source.item, count: count + moved }
+  source.count -= moved
+  if (!source.count) slots[from] = null
+  return quantity - moved
+}
+
+export function validSupplies({ inventory, gold }: { inventory?: unknown, gold?: unknown }) {
+  return typeof gold === 'number' && Number.isSafeInteger(gold) && gold >= 0 &&
+    Array.isArray(inventory) && inventory.length === 12 &&
+    Array.from(inventory).every(stack => stack === null || (
+      typeof stack?.item === 'string' && Object.hasOwn(limits, stack.item) &&
+      Number.isInteger(stack.count) && stack.count > 0 && stack.count <= limits[stack.item as keyof typeof limits]
+    ))
+}

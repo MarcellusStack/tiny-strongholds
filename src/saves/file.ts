@@ -5,6 +5,7 @@ export function downloadSave(id: string, save: Save) {
   const { seed, player, elapsed, randomState, journey, memory, pins, version, generation } = save
   const json = JSON.stringify({
     id, seed, player, elapsed, randomState, journey, version, generation, regions: save.regions,
+    inventory: save.inventory, gold: save.gold,
     memory: [...memory.keys()], pins: [...pins], buildings: save.buildings,
   })
   const link = document.createElement('a')
@@ -51,6 +52,10 @@ export function readSave(json: string) {
     ...versions,
     ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
     seed, elapsed, randomState, revision: 0, pins: new Set(pins),
+  }
+  if (data.version === 3) {
+    save.inventory = data.inventory
+    save.gold = data.gold
   }
   if (data.buildings !== undefined) {
     if (!Array.isArray(data.buildings)) throw invalid
