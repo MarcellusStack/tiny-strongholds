@@ -1,4 +1,5 @@
 import { worldTime } from '../core/clock'
+import { wildStock } from '../resources/gathering'
 import { collect, startingSupplies } from '../resources/inventory'
 
 export const size = 256
@@ -6,7 +7,6 @@ export const home = size / 2
 export const woodlandTrees = 3
 export const depositSize = 3
 export const turnsPerTree = 20
-const turnsPerFish = 10
 // The village's two-tile clearing leaves another open step beyond the player.
 export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
 
@@ -211,14 +211,9 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       const nearby = Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) <= 1
       const canChop = nearby && tool?.selected === 'Axe'
       const canMine = nearby && tool?.selected === 'Pickaxe' && deposit?.remaining
-      const harvested = progress.harvestedAt?.[row * size + col]
-      const fishIn = tile.terrain === 'Water'
-        ? harvested === undefined ? 0 : Math.max(0, harvested + turnsPerFish - progress.elapsed)
-        : undefined
-      const herbs = tile.terrain === 'Brush' && !deposit ? harvested === undefined : undefined
-      const wild = nearby && tool?.selected === 'Fishing rod' && fishIn === 0 ? 'Fish' as const
-        : nearby && herbs ? 'Herbs' as const : undefined
-      return { visible: true, tile, tool, trees, deposit, fishIn, herbs, wild,
+      const stock = wildStock(tile, progress.harvestedAt?.[row * size + col], progress.elapsed)
+      const wild = nearby && !tool?.missing ? stock?.available : undefined
+      return { visible: true, tile, tool, trees, deposit, stock, wild,
         canChop: canChop || undefined, canMine: canMine ? true : undefined }
     }
     const tile = memory.get(row * size + col)
@@ -455,7 +450,7 @@ function gatheringTool(tile: Tile) {
   if (tile.terrain === 'Water') return 'Fishing rod'
 }
 
-type Tile = {
+export type Tile = {
   threat?: string
   encounter?: string
   landmark?: 'Trading village' | 'Riverside' | 'Foothill site' | 'Hunt area' | 'Surface ore' | 'Ruins' | 'Shrine' | 'Abandoned camp'

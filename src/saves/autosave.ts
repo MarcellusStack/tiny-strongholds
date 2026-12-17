@@ -1,3 +1,4 @@
+import { wildResource } from '../resources/gathering'
 import { basicTools, startingSupplies, validSupplies } from '../resources/inventory'
 import { depositSize, generateRegion, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
@@ -209,8 +210,5 @@ export function validResources(world: Adventure['world'], { trees, deposits, har
   const tileAt = (key: string) => world[Math.floor(+key / size)][+key % size]
   return Object.keys(trees).every(key => tileAt(key).terrain === 'Woodland') &&
     Object.keys(deposits ?? {}).every(key => mineral(tileAt(key))) &&
-    Object.keys(harvestedAt ?? {}).every(key => {
-      const tile = tileAt(key)
-      return tile.terrain === 'Water' || (tile.terrain === 'Brush' && !mineral(tile))
-    })
+    Object.keys(harvestedAt ?? {}).every(key => wildResource(tileAt(key)))
 }
