@@ -13,13 +13,18 @@ test('import restores markers and rejects progress that cannot safely reopen', (
   const buildings = [{ name: 'Keep', col: 130, row: 128 }]
   expect(read({ buildings }).save.buildings).toEqual(buildings)
   expect(() => read({ buildings: [{ name: 'Keep', col: -1, row: 0 }] })).toThrow('Invalid save')
-  expect(save.version).toBe(4)
+  expect(save.version).toBe(5)
+  expect(save.trees).toEqual({})
   expect(save.inventory[0]).toEqual({ item: 'Bread', count: 6 })
   const version3 = { version: 3, regions: save.regions, gold: 123, inventory: [...save.inventory] }
   expect(read(version3).save.gold).toBe(123)
   expect(read(version3).save.toolBelt).toEqual(['Axe', 'Pickaxe', 'Fishing rod'])
   const partial = { ...version3, version: 4, toolBelt: ['Pickaxe'] }
   expect(read(partial).save.toolBelt).toEqual(['Pickaxe'])
+  const current = { ...partial, version: 5, trees: { 32897: 0 } }
+  expect(read({ ...current, memory: [32897] }).save.memory.get(32897).terrain).toBe('Grass')
+  expect(() => read({ ...current, trees: { 32896: 0 } })).toThrow('Invalid save')
+  expect(() => read({ ...current, trees: { 65536: 1 } })).toThrow('Invalid save')
   for (const toolBelt of [undefined, ['Bread'], ['Axe', 'Axe'], 'Axe']) {
     expect(() => read({ ...partial, toolBelt })).toThrow('Invalid save')
   }

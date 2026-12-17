@@ -223,6 +223,34 @@ test.each(devices)('preview a woodland shortcut and take the village road at %i 
   await page.getByText('Day 1 · Turn 2 · Daylight').waitFor()
 }, 25000)
 
+test.each(devices)('chop woodland and reopen the clearing at %i × %i', async (width, height, hasTouch) => {
+  const { page, canvas, activate, button } = await openMap(width, height, hasTouch)
+  await activate(canvas, await canvasPosition(canvas, 512, 176))
+  const details = page.locator('.inspection output')
+  expect(await details.innerText()).toContain('3 trees')
+  const chop = button('Quick chop · 1 turn')
+  const box = await chop.boundingBox()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  expect(box.y + box.height).toBeLessThanOrEqual(height)
+  await activate(chop)
+  expect(await details.innerText()).toContain('2 trees')
+  if (hasTouch) await page.setViewportSize({ width: height, height: width })
+  expect(await details.innerText()).toContain('+2 wood')
+  await page.reload()
+  await page.getByText('Day 1 · Turn 3 ·').waitFor()
+  await activate(canvas)
+  expect(await details.innerText()).toContain('2 trees')
+  await activate(chop)
+  await activate(chop)
+  await page.reload()
+  await page.getByText('Day 1 · Turn 5 ·').waitFor()
+  await activate(canvas)
+  expect(await details.innerText()).toMatch(/Grass.*0 trees/s)
+  expect(await chop.count()).toBe(0)
+  await activate(button('Inventory'))
+  await button('Slot 2: Wood × 14').waitFor()
+}, 25000)
+
 test.each(devices)('wait through dusk and dawn with a tile selected at %i × %i', async (width, height, hasTouch) => {
   const { page, canvas, activate } = await openMap(width, height, hasTouch, '?seed=Aldren')
   await activate(page.getByRole('button', { name: 'Zoom out' }))
@@ -430,7 +458,7 @@ test.each(devices)('open a settled version 1 world at %i × %i', async (width, h
   await activate(page.getByRole('link', { name: /#legacy/ }))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
   const migrated = await legacySlot(page)
-  expect(migrated).toEqual({ ...legacy, version: 4, revision: 5, gold: 0, toolBelt: ['Axe', 'Pickaxe', 'Fishing rod'],
+  expect(migrated).toEqual({ ...legacy, version: 5, trees: {}, revision: 5, gold: 0, toolBelt: ['Axe', 'Pickaxe', 'Fishing rod'],
     inventory: [{ item: 'Bread', count: 6 }, { item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }, ...Array(9).fill(null)],
     regions: [
     { name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 },
@@ -460,11 +488,11 @@ test('aborted upgrade leaves the old world intact until retry', async () => {
   expect(await legacySlot(page)).toEqual(legacy)
   await activate(button('Retry'))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
-  expect((await legacySlot(page)).version).toBe(4)
+  expect((await legacySlot(page)).version).toBe(5)
 }, 20000)
 
 test.each([
-  ['newer', { ...legacy, version: 5 }, /compatible game version/],
+  ['newer', { ...legacy, version: 6 }, /compatible game version/],
   ['damaged', { ...legacy, player: null }, /Original save kept/],
 ])('a %s local world stays intact on failed load', async (_, original, message) => {
   const { page } = await openMap(1280, 720, false)

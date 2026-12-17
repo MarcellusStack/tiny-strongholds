@@ -33,6 +33,21 @@ export function transfer(slots: Inventory, from: number, to: number, quantity: n
   return quantity - moved
 }
 
+export function collect(slots: Inventory, harvest: Stack) {
+  const packed = [...slots, { ...harvest }]
+  const source = slots.length
+  for (const empty of [false, true]) {
+    for (const [index, slot] of slots.entries()) {
+      if ((slot === null) !== empty) continue
+      if (!transfer(packed, source, index, packed[source]!.count)) {
+        slots.splice(0, slots.length, ...packed.slice(0, source))
+        return true
+      }
+    }
+  }
+  return false
+}
+
 export function validSupplies({ inventory, gold }: { inventory?: unknown, gold?: unknown }) {
   return typeof gold === 'number' && Number.isSafeInteger(gold) && gold >= 0 &&
     Array.isArray(inventory) && inventory.length === 12 &&

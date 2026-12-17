@@ -8,7 +8,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   travel: (fast: boolean) => void, stop: () => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
-  function show(details?: string, map = false, marked?: boolean, traveling = false) {
+  function show(details?: string, map = false, marked?: boolean, traveling = false, chop?: () => void) {
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>
@@ -37,7 +37,10 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
             }}>Confirm</button>
           </dialog>
         </>}
-        {!map && !traveling && details && <button onClick={onClose}>Close</button>}
+        {!map && !traveling && details && <div className="routes">
+          {chop && <button onClick={chop}>Quick chop · 1 turn</button>}
+          <button onClick={onClose}>Close</button>
+        </div>}
       </div>
     </>)
   }

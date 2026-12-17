@@ -422,7 +422,7 @@ export class KeepScene extends Phaser.Scene {
       showSelection()
       if (!inspectOnly && col === home && row === home) send()
     })
-    function showSelection() {
+    function showSelection(message?: string) {
       highlight.setVisible(!!selection)
       if (!selection) return panel.show(undefined, !!savedExploration)
       const { col, row, via } = selection
@@ -440,11 +440,19 @@ export class KeepScene extends Phaser.Scene {
       else if (landmark === 'Foothill site') details += '\nFoothill site · Defense'
       else if (landmark) details += '\n' + landmark
       if (view.tool) details += view.tool.selected ? '\nTool: ' + view.tool.selected : '\nMissing tool: ' + view.tool.missing
+      if (view.trees !== undefined) details += ` · ${view.trees} ${view.trees === 1 ? 'tree' : 'trees'}`
+      if (message) details += '\n' + message
       details += via
       if (view.tile.encounter) details += '\nEncounter'
       const marked = pins.has(tileKey(col, row))
       if (savedExploration && marked) details += '\nCustom marker'
-      panel.show(details, !!savedExploration, marked)
+      panel.show(details, !!savedExploration, marked, false, view.canChop ? () => {
+        cancel()
+        const result = trip.chop(col, row)
+        showPlayer()
+        draw()
+        showSelection('wood' in result ? `+${result.wood} wood` : result.reason)
+      } : undefined)
     }
     const pause = () => stop('Travel paused · App switched', true)
     const interrupt = (event: MouseEvent | KeyboardEvent) => {

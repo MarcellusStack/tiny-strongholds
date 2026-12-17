@@ -1,9 +1,9 @@
 import { basicTools, startingSupplies, validSupplies } from '../resources/inventory'
-import { generateRegion, newProgress, size, startingPlayer } from '../world'
+import { generateRegion, newProgress, size, startingPlayer, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
 export const versions = {
-  version: 4, generation: 1,
+  version: 5, generation: 1,
   regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: size, row: 0 }],
 } as const
 
@@ -11,7 +11,11 @@ export function supported(version: number, generation: number) {
   return Number.isInteger(version) && version >= 1 && version <= versions.version && generation === versions.generation
 }
 
-export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown, toolBelt?: unknown }) {
+export function validLayout(saved: { version: number, regions?: unknown, inventory?: unknown, gold?: unknown, toolBelt?: unknown, trees?: unknown }) {
+  const { trees } = saved
+  if (saved.version >= 5 && (!trees || typeof trees !== 'object' || Object.getPrototypeOf(trees) !== Object.prototype ||
+      !Object.entries(trees).every(([key, count]) => String(+key) === key && Number.isInteger(+key) &&
+        +key >= 0 && +key < size ** 2 && Number.isInteger(count) && count >= 0 && count < woodlandTrees))) return false
   if (saved.version >= 3 && !validSupplies(saved)) return false
   const { toolBelt } = saved
   if (saved.version >= 4 && (!Array.isArray(toolBelt) || toolBelt.length > basicTools.length ||
@@ -34,8 +38,9 @@ export type Save = ReturnType<typeof newProgress> & typeof versions & {
 export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
 type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player' | 'revision'> & { id: string }
 
-type StoredSave = Save | (Omit<Save, 'version' | 'toolBelt'> & { version: 3 }) |
-  (Omit<Save, 'version' | 'regions' | 'inventory' | 'gold' | 'toolBelt'> & { version: 1 | 2 })
+type Legacy = Omit<Save, 'version' | 'trees'>
+type StoredSave = Save | (Legacy & { version: 4 }) | (Omit<Legacy, 'toolBelt'> & { version: 3 }) |
+  (Omit<Legacy, 'regions' | 'inventory' | 'gold' | 'toolBelt'> & { version: 1 | 2 })
 
 function compatible(saved: StoredSave, seed: string) {
   return saved?.seed === seed && supported(saved.version, saved.generation) && validLayout(saved) &&
@@ -47,7 +52,7 @@ function compatible(saved: StoredSave, seed: string) {
 }
 
 export function savedSupplies(saved: StoredSave) {
-  if (saved.version === 3 || saved.version === versions.version) {
+  if (saved.version === 3 || saved.version === 4 || saved.version === versions.version) {
     const toolBelt = saved.version === 3 ? [...basicTools] : saved.toolBelt
     return { inventory: saved.inventory, gold: saved.gold, toolBelt }
   }
@@ -55,7 +60,7 @@ export function savedSupplies(saved: StoredSave) {
 }
 
 function migrate(saved: StoredSave): Save {
-  return saved.version === versions.version ? saved : { ...saved, ...versions, ...savedSupplies(saved) }
+  return saved.version === versions.version ? saved : { ...saved, ...versions, ...savedSupplies(saved), trees: {} }
 }
 
 function listWorlds(db: IDBDatabase, key: string[]) {

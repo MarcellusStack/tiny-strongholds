@@ -1,11 +1,11 @@
-import { canStand, generateRegion, newProgress, rememberedTile, size, startingPlayer } from '../world'
+import { canStand, generateRegion, newProgress, rememberedTile, restoreTrees, size, startingPlayer } from '../world'
 import { type Save, savedSupplies, supported, validLayout, versions } from './autosave'
 
 export function downloadSave(id: string, save: Save) {
   const { seed, player, elapsed, randomState, journey, memory, pins, version, generation } = save
   const json = JSON.stringify({
     id, seed, player, elapsed, randomState, journey, version, generation, regions: save.regions,
-    inventory: save.inventory, gold: save.gold, toolBelt: save.toolBelt,
+    inventory: save.inventory, gold: save.gold, toolBelt: save.toolBelt, trees: save.trees,
     memory: [...memory.keys()], pins: [...pins], buildings: save.buildings,
   })
   const link = document.createElement('a')
@@ -62,7 +62,10 @@ export function readSave(json: string) {
       save.buildings.push({ name: 'Keep', col: building.col, row: building.row })
     }
   }
-  // Generation 1 has static terrain. Rebuild remembered ground without revealing live encounters.
+  if (data.version >= 5) {
+    save.trees = data.trees
+    restoreTrees(region.world, save.trees)
+  }
   for (const key of memory) {
     save.memory.set(key, rememberedTile(region.world[Math.floor(key / size)][key % size]))
   }

@@ -1,8 +1,9 @@
 import { worldTime } from '../core/clock'
-import { startingSupplies } from '../resources/inventory'
+import { collect, startingSupplies } from '../resources/inventory'
 
 export const size = 256
 export const home = size / 2
+export const woodlandTrees = 3
 // The village's two-tile clearing leaves another open step beyond the player.
 export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
 
@@ -63,7 +64,8 @@ export function rememberedTile({ terrain, elevation, passable, landmark }: Tile)
 }
 
 export function newProgress(player = startingPlayer) {
-  return { ...startingSupplies(), player, elapsed: 0, memory: new Map<number, Tile>(), pins: new Set<number>() }
+  const trees: Record<number, number> = {}
+  return { ...startingSupplies(), player, elapsed: 0, trees, memory: new Map<number, Tile>(), pins: new Set<number>() }
 }
 
 export function explore(world: Tile[][], player = startingPlayer) {
@@ -71,6 +73,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 }
 
 export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>, onTurn?: () => void) {
+  restoreTrees(world, progress.trees)
   let player = progress.player
   const { memory } = progress
 
@@ -151,11 +154,24 @@ export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>
       const tile = world[row][col]
       const required = gatheringTool(tile)
       const tool = required && (progress.toolBelt.includes(required) ? { selected: required } : { missing: required })
-      return { visible: true, tile, tool }
+      const trees = progress.trees[row * size + col] ?? (tile.terrain === 'Woodland' ? woodlandTrees : undefined)
+      const canChop = tool?.selected === 'Axe' && Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) <= 1
+      return { visible: true, tile, tool, trees, canChop: canChop || undefined }
     }
     const tile = memory.get(row * size + col)
     if (tile) return { visible: false, tile }
   }
+
+  function chop(col: number, row: number) {
+    const view = inspect(col, row)
+    if (!view?.canChop || !view.trees) return { turns: 0 }
+    const wood = 1 + Number(player.identity === startingPlayer.identity)
+    if (!collect(progress.inventory, { item: 'Wood', count: wood })) return { turns: 0, reason: 'Inventory full' }
+    progress.trees[row * size + col] = view.trees - 1
+    if (view.trees === 1) view.tile.terrain = 'Grass'
+    return resolve({ player, turns: 1, wood })
+  }
+
   function* visibleTiles() {
     for (let y = player.row - radius; y <= player.row + radius; y++) {
       for (let x = player.col - radius; x <= player.col + radius; x++) {
@@ -207,7 +223,7 @@ export function resume(world: Tile[][], progress: ReturnType<typeof newProgress>
       return { player, reason }
     }
   }
-  return { walk, wait, inspect, travel, get clock() { return worldTime(progress.elapsed) } }
+  return { walk, wait, chop, inspect, travel, get clock() { return worldTime(progress.elapsed) } }
 }
 
 // Interpolate between seeded samples so neighboring tiles share contours.
@@ -339,6 +355,14 @@ function placeLandmarks(world: Tile[][], random: () => number) {
     }
   }
   return true
+}
+
+export function restoreTrees(world: Tile[][], trees: Record<number, number>) {
+  for (const [key, count] of Object.entries(trees)) {
+    const tile = world[Math.floor(+key / size)]?.[+key % size]
+    if (tile?.terrain !== 'Woodland') throw new Error('Invalid save file. Expected woodland.')
+    if (!count) tile.terrain = 'Grass'
+  }
 }
 
 function gatheringTool(tile: Tile) {
