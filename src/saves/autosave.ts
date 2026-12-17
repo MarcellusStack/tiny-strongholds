@@ -202,6 +202,7 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
 export type Adventure = Awaited<ReturnType<typeof openAdventure>>
 
 export function validResources(world: Adventure['world'], { trees, deposits }: Save) {
-  return Object.keys(trees).every(key => world[Math.floor(+key / size)][+key % size].terrain === 'Woodland') &&
-    Object.keys(deposits ?? {}).every(key => mineral(world[Math.floor(+key / size)][+key % size]))
+  const tileAt = (key: string) => world[Math.floor(+key / size)][+key % size]
+  return Object.keys(trees).every(key => tileAt(key).terrain === 'Woodland') &&
+    Object.keys(deposits ?? {}).every(key => mineral(tileAt(key)))
 }
