@@ -33,6 +33,13 @@
   gap: 0.25rem;
 }
 
+.routes:has(> strong) {
+  max-height: min(10.5rem, calc(100cqh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  overflow: auto;
+  width: 7rem;
+  flex: none;
+}
+
 .inspection dialog {
   max-width: min(18rem, 75vw);
   background: #22232a;

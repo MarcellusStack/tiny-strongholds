@@ -230,3 +230,41 @@ test('remembered grass grants no woodland shortcut until the player sees the tre
   trip.walk(0, 0)
   expect(trip.walk(2, 0).turns).toBe(1)
 })
+
+test('drops merge underfoot and only a successful pickup spends a turn', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const world = [[0, 1, 2].map(() => ({ terrain: 'Grass', passable: true, elevation: 0 }))]
+  const trip = resume(world, progress)
+  trip.drop(0, 2)
+  trip.drop(0, 4)
+  trip.drop(1, 3)
+  expect(trip.inspect(0, 0).loot).toEqual([{ item: 'Bread', count: 6 }, { item: 'Wood', count: 3 }])
+  expect(progress.elapsed).toBe(0)
+  expect(trip.take(0, 0, 'Wood').turns).toBe(1)
+  expect(progress.inventory[1].count).toBe(6)
+  expect(trip.take(0, 0).turns).toBe(1)
+  expect(trip.inspect(0, 0).loot).toBeUndefined()
+  expect(trip.take(0, 0).turns).toBe(0)
+  expect(progress.inventory[0].count).toBe(6)
+  expect(progress.elapsed).toBe(2)
+})
+
+test('Take All skips blocked items, fills partial stacks and leaves overflow across reload', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const world = [[0, 1, 2].map(() => ({ terrain: 'Grass', passable: true, elevation: 0 }))]
+  const trip = resume(world, progress)
+  trip.drop(0, 6)
+  trip.drop(1, 8)
+  progress.inventory.fill({ item: 'Stone', count: 99 })
+  progress.inventory[0] = { item: 'Wood', count: 96 }
+  trip.walk(1, 0)
+  trip.walk(2, 0)
+  expect(trip.take(0, 0).turns).toBe(0)
+  trip.walk(1, 0)
+  expect(trip.take(0, 0).turns).toBe(1)
+  expect(progress.inventory[0].count).toBe(99)
+  const restored = resume(world, structuredClone(progress))
+  expect(restored.take(0, 0).turns).toBe(0)
+  expect(restored.inspect(0, 0).loot).toEqual([{ item: 'Bread', count: 6 }, { item: 'Wood', count: 5 }])
+  expect(restored.clock.turn).toBe(5)
+})

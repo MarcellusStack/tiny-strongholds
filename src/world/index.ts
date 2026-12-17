@@ -1,6 +1,6 @@
 import { worldTime } from '../core/clock'
 import { wildStock } from '../resources/gathering'
-import { collect, startingSupplies } from '../resources/inventory'
+import { collect, pack, startingSupplies, type Stack } from '../resources/inventory'
 
 export const size = 256
 export const home = size / 2
@@ -83,6 +83,7 @@ export type Progress = ReturnType<typeof newProgress> & {
   buildings?: (Point & { name: 'Keep' })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
+  loot?: Record<number, Stack[]>
   harvestedAt?: Record<number, number>
 }
 
@@ -213,11 +214,42 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       const canMine = nearby && tool?.selected === 'Pickaxe' && deposit?.remaining
       const stock = wildStock(tile, progress.harvestedAt?.[row * size + col], progress.elapsed)
       const wild = nearby && !tool?.missing ? stock?.available : undefined
-      return { visible: true, tile, tool, trees, deposit, stock, wild,
+      return { visible: true, tile, loot: nearby ? progress.loot?.[row * size + col] : undefined, tool, trees, deposit, stock, wild,
         canChop: canChop || undefined, canMine: canMine ? true : undefined }
     }
     const tile = memory.get(row * size + col)
     if (tile) return { visible: false, tile }
+  }
+
+  function drop(slot: number, count: number) {
+    const stack = progress.inventory[slot]
+    if (!stack || !Number.isInteger(count) || count < 1 || count > stack.count) return false
+    const piles = progress.loot ??= {}
+    const pile = piles[player.row * size + player.col] ??= []
+    const existing = pile.find(entry => entry.item === stack.item)
+    if (existing) existing.count += count
+    else pile.push({ item: stack.item, count })
+    stack.count -= count
+    if (!stack.count) progress.inventory[slot] = null
+    return true
+  }
+
+  function take(col: number, row: number, item?: Stack['item']) {
+    const pile = inspect(col, row)?.loot
+    if (!pile) return { turns: 0 }
+    let taken = 0
+    for (const stack of pile) {
+      if (item && stack.item !== item) continue
+      const count = pack(progress.inventory, item ? { item, count: 1 } : stack)
+      stack.count -= count
+      taken += count
+    }
+    if (!taken) return { turns: 0 }
+    const remaining = pile.filter(stack => stack.count)
+    const key = row * size + col
+    if (remaining.length) progress.loot![key] = remaining
+    else delete progress.loot![key]
+    return resolve({ player, turns: 1, taken })
   }
 
   function harvestYield(hit: boolean, base = 1) {
@@ -308,7 +340,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
   return {
-    steps, preview, walk, wait, chop, mine, inspect, travel,
+    steps, preview, walk, wait, drop, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },

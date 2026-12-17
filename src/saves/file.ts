@@ -6,7 +6,7 @@ export function downloadSave(id: string, save: Save) {
   const json = JSON.stringify({
     id, seed, player, elapsed, randomState, journey, version, generation, regions: save.regions,
     inventory: save.inventory, gold: save.gold, toolBelt: save.toolBelt, trees: save.trees,
-    harvestedAt: save.harvestedAt,
+    harvestedAt: save.harvestedAt, loot: save.loot,
     growth: save.growth, deposits: save.deposits, memory: [...memory.keys()], pins: [...pins], buildings: save.buildings,
     rememberedGrass: [...memory].filter(([, tile]) => tile.terrain === 'Grass').map(([key]) => key),
   })
@@ -69,6 +69,7 @@ export function readSave(json: string) {
     save.growth = data.growth
     save.deposits = data.deposits
     save.harvestedAt = data.harvestedAt
+    save.loot = data.loot
     if (!validResources(region.world, save)) throw invalid
   }
   for (const key of memory) {

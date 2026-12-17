@@ -1,5 +1,5 @@
 import { wildResource } from '../resources/gathering'
-import { basicTools, startingSupplies, validSupplies } from '../resources/inventory'
+import { basicTools, limits, startingSupplies, validSupplies } from '../resources/inventory'
 import { depositSize, generateRegion, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
@@ -12,17 +12,29 @@ export function supported(version: number, generation: number) {
   return Number.isInteger(version) && version >= 1 && version <= versions.version && generation === versions.generation
 }
 
-function validCounts(counts: unknown, capacity: number, minimum = 0) {
+function validTiles(counts: unknown, valid: (value: unknown) => boolean) {
   return counts && typeof counts === 'object' && Object.getPrototypeOf(counts) === Object.prototype &&
     Object.entries(counts).every(([key, count]) => String(+key) === key && Number.isInteger(+key) &&
-      +key >= 0 && +key < size ** 2 && Number.isInteger(count) && count >= minimum && count < capacity)
+      +key >= 0 && +key < size ** 2 && valid(count))
+}
+
+function validCounts(counts: unknown, capacity: number, minimum = 0) {
+  return validTiles(counts, count => typeof count === 'number' && Number.isInteger(count) && count >= minimum && count < capacity)
+}
+
+function validPile(pile: unknown) {
+  return Array.isArray(pile) && pile.length > 0 && Array.from(pile).every(stack =>
+    typeof stack?.item === 'string' && Object.hasOwn(limits, stack.item) &&
+    Number.isSafeInteger(stack.count) && stack.count > 0) &&
+    new Set(pile.map(stack => stack.item)).size === pile.length
 }
 
 export function validLayout(saved: {
   version: number, elapsed: number, regions?: unknown, inventory?: unknown, gold?: unknown,
-  toolBelt?: unknown, trees?: unknown, growth?: unknown, deposits?: unknown, harvestedAt?: unknown
+  toolBelt?: unknown, trees?: unknown, growth?: unknown, deposits?: unknown, harvestedAt?: unknown, loot?: unknown
 }) {
   const { trees, growth, deposits, harvestedAt } = saved
+  if (saved.loot !== undefined && (saved.version < 5 || !validTiles(saved.loot, validPile))) return false
   if (harvestedAt !== undefined && (saved.version < 5 || !validCounts(harvestedAt, saved.elapsed + 1, 1))) return false
   if (saved.version >= 5 && !validCounts(trees, woodlandTrees)) return false
   if (deposits !== undefined && (saved.version < 5 || !validCounts(deposits, depositSize))) return false

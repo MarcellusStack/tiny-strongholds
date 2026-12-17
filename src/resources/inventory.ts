@@ -7,7 +7,7 @@ export const limits = {
 }
 
 export const basicTools = ['Axe', 'Pickaxe', 'Fishing rod'] as const
-type Stack = { item: keyof typeof limits, count: number }
+export type Stack = { item: keyof typeof limits, count: number }
 type Inventory = (Stack | null)[]
 
 export function startingSupplies() {
@@ -34,18 +34,22 @@ export function transfer(slots: Inventory, from: number, to: number, quantity: n
 }
 
 export function collect(slots: Inventory, harvest: Stack) {
-  const packed = [...slots, { ...harvest }]
+  const packed = [...slots]
+  if (pack(packed, harvest) !== harvest.count) return false
+  slots.splice(0, slots.length, ...packed)
+  return true
+}
+
+export function pack(slots: Inventory, stack: Stack) {
   const source = slots.length
+  slots.push({ ...stack })
   for (const empty of [false, true]) {
     for (const [index, slot] of slots.entries()) {
-      if ((slot === null) !== empty) continue
-      if (!transfer(packed, source, index, packed[source]!.count)) {
-        slots.splice(0, slots.length, ...packed.slice(0, source))
-        return true
-      }
+      if (!slots[source]) break
+      if ((slot === null) === empty) transfer(slots, source, index, slots[source].count)
     }
   }
-  return false
+  return stack.count - (slots.pop()?.count ?? 0)
 }
 
 export function validSupplies({ inventory, gold }: { inventory?: unknown, gold?: unknown }) {

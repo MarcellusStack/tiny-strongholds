@@ -1,6 +1,7 @@
 import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { worldTime } from '../core/clock'
+import type { Stack } from '../resources/inventory'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
 import './Inspection.css'
 
@@ -9,7 +10,8 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   travel: (fast: boolean) => void, stop: () => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
-  function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: Harvest) {
+  function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: Harvest,
+    loot?: { pile: Stack[], take: (item?: Stack['item']) => void }) {
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>
@@ -39,6 +41,12 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!map && !traveling && details && <div className="routes">
+          {loot && <>
+            <strong>Loot · 1 turn</strong>
+            <button onClick={() => loot.take()}>Take All</button>
+            {loot.pile.map(({ item, count }) =>
+              <button key={item} onClick={() => loot.take(item)}>Take 1 {item} ({count})</button>)}
+          </>}
           {harvest && <button onClick={() => harvest.run()}>Quick {harvest.action} · 1 turn</button>}
           {harvest && harvest.action !== 'forage' && <ManualHarvest {...harvest} />}
           <button onClick={onClose}>Close</button>

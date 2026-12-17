@@ -7,7 +7,9 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
-export function Inventory({ adventure, close }: { adventure: Adventure, close: () => void }) {
+export function Inventory({ adventure, close, drop }: {
+  adventure: Adventure, close: () => void, drop: (slot: number, count: number) => void
+}) {
   const { inventory, gold, toolBelt } = adventure.progress
   const [from, setFrom] = useState(-1)
   const [quantity, setQuantity] = useState(0)
@@ -50,12 +52,17 @@ export function Inventory({ adventure, close }: { adventure: Adventure, close: (
     </div>
     <div className="pack-detail" role="status">
       {source ? <>
-        <span>{source.item} · {source.count}/{limits[source.item]}<br />Choose an empty or matching slot.</span>
+        <span>{source.item} · {source.count}/{limits[source.item]}<br />Move or drop</span>
         <label>Quantity
           <select value={quantity} onChange={event => setQuantity(Number(event.target.value))}>
             {Array.from({ length: source.count }, (_, i) => <option key={i}>{i + 1}</option>)}
           </select>
         </label>
+        <button onClick={() => {
+          drop(from, quantity)
+          setMessage(`Dropped ${quantity} ${source.item} on your tile.`)
+          setFrom(-1)
+        }}>Drop</button>
       </> : message}
     </div>
   </>

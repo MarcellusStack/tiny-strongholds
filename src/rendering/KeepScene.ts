@@ -198,7 +198,7 @@ export class KeepScene extends Phaser.Scene {
             const bounds = new Phaser.Geom.Rectangle(x - unit / 2, y - 3.25 * unit, 2.25 * unit, 1.75 * unit)
             flagTargets.push({ col, row, bounds })
           }
-          const resource = !savedExploration && camera.zoom >= 1 && view.wild
+          const resource = !savedExploration && camera.zoom >= 1 && (view.loot ? 'Loot' : view.wild)
           const title = landmark && resource ? landmark + '\n' + resource : landmark || resource
           if (title && (title !== 'Trading village' || camera.zoom < 1)) {
             const marker = markers[marked++] ??= this.add.text(0, 0, '', {
@@ -207,7 +207,7 @@ export class KeepScene extends Phaser.Scene {
             }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
             if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
             const label = savedExploration && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : title
-            const exhausted = landmark === 'Surface ore' && view.deposit?.remaining === 0
+            const exhausted = !view.loot && landmark === 'Surface ore' && view.deposit?.remaining === 0
             const underfoot = resource && player.col === col && player.row === row
             marker.setText(exhausted ? 'Exhausted' : label).setPosition(x, underfoot ? y + 40 : y)
               .setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
@@ -471,7 +471,22 @@ export class KeepScene extends Phaser.Scene {
         draw()
         showSelection('wood' in result ? `+${result.wood} wood` : 'item' in result ? `+${result.count} ${result.item.toLowerCase()}` : result.reason)
       }
-      panel.show(details, !!savedExploration, marked, false, action && { action, run: harvest })
+      panel.show(details, !!savedExploration, marked, false, action && { action, run: harvest }, view.loot && {
+        pile: view.loot,
+        take(item) {
+          cancel()
+          const result = trip.take(col, row, item)
+          showPlayer()
+          draw()
+          showSelection('taken' in result ? `Picked up ${result.taken}` : 'Inventory full')
+        },
+      })
+    }
+    function dropItem(slot: number, count: number) {
+      if (!trip.drop(slot, count)) return
+      save()
+      draw()
+      showSelection()
     }
     const pause = () => stop('Travel paused · App switched', true)
     const interrupt = (event: MouseEvent | KeyboardEvent) => {
@@ -488,6 +503,7 @@ export class KeepScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', pause, options)
     this.game.events.on('blur', cancel)
     this.game.events.on('cancelGesture', cancel)
+    this.game.events.on('dropItem', dropItem)
     this.scale.on('resize', cancel)
     this.scale.on('resize', draw)
     this.events.once('shutdown', () => {
@@ -496,6 +512,7 @@ export class KeepScene extends Phaser.Scene {
       panel.unmount()
       this.game.events.off('blur', cancel)
       this.game.events.off('cancelGesture', cancel)
+      this.game.events.off('dropItem', dropItem)
       this.game.events.off('mapZoom', zoom)
       this.game.events.off('mapCenter', recenter)
       this.scale.off('resize', cancel)
