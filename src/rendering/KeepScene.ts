@@ -482,9 +482,7 @@ export class KeepScene extends Phaser.Scene {
         },
       })
     }
-    function dropItem(slot: number, count: number) {
-      if (!trip.drop(slot, count)) return
-      save()
+    function lootChanged() {
       draw()
       showSelection()
     }
@@ -503,7 +501,7 @@ export class KeepScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', pause, options)
     this.game.events.on('blur', cancel)
     this.game.events.on('cancelGesture', cancel)
-    this.game.events.on('dropItem', dropItem)
+    this.game.events.on('lootChanged', lootChanged)
     this.scale.on('resize', cancel)
     this.scale.on('resize', draw)
     this.events.once('shutdown', () => {
@@ -512,7 +510,7 @@ export class KeepScene extends Phaser.Scene {
       panel.unmount()
       this.game.events.off('blur', cancel)
       this.game.events.off('cancelGesture', cancel)
-      this.game.events.off('dropItem', dropItem)
+      this.game.events.off('lootChanged', lootChanged)
       this.game.events.off('mapZoom', zoom)
       this.game.events.off('mapCenter', recenter)
       this.scale.off('resize', cancel)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { limits, transfer } from '../resources/inventory'
+import { drop } from '../world'
 import type { Adventure } from '../saves/autosave'
 import wood from '../../assets/UI/Icons/UI_icon_resources_wood.png'
 import stone from '../../assets/UI/Icons/UI_icon_resources_stone.png'
@@ -7,8 +8,8 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
-export function Inventory({ adventure, close, drop }: {
-  adventure: Adventure, close: () => void, drop: (slot: number, count: number) => void
+export function Inventory({ adventure, close, onDrop }: {
+  adventure: Adventure, close: () => void, onDrop: () => void
 }) {
   const { inventory, gold, toolBelt } = adventure.progress
   const [from, setFrom] = useState(-1)
@@ -59,8 +60,11 @@ export function Inventory({ adventure, close, drop }: {
           </select>
         </label>
         <button onClick={() => {
-          drop(from, quantity)
-          setMessage(`Dropped ${quantity} ${source.item} on your tile.`)
+          if (drop(adventure.progress, from, quantity)) {
+            adventure.save()
+            onDrop()
+            setMessage(`Dropped ${quantity} ${source.item} on your tile.`)
+          } else setMessage('Pile full. Kept the items in your pack.')
           setFrom(-1)
         }}>Drop</button>
       </> : message}

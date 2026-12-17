@@ -52,11 +52,14 @@ export function pack(slots: Inventory, stack: Stack) {
   return stack.count - (slots.pop()?.count ?? 0)
 }
 
+export function validStack(stack: unknown): stack is Stack {
+  return !!stack && typeof stack === 'object' && 'item' in stack && 'count' in stack &&
+    typeof stack.item === 'string' && Object.hasOwn(limits, stack.item) &&
+    typeof stack.count === 'number' && Number.isSafeInteger(stack.count) && stack.count > 0
+}
+
 export function validSupplies({ inventory, gold }: { inventory?: unknown, gold?: unknown }) {
   return typeof gold === 'number' && Number.isSafeInteger(gold) && gold >= 0 &&
     Array.isArray(inventory) && inventory.length === 12 &&
-    Array.from(inventory).every(stack => stack === null || (
-      typeof stack?.item === 'string' && Object.hasOwn(limits, stack.item) &&
-      Number.isInteger(stack.count) && stack.count > 0 && stack.count <= limits[stack.item as keyof typeof limits]
-    ))
+    Array.from(inventory).every(stack => stack === null || (validStack(stack) && stack.count <= limits[stack.item]))
 }

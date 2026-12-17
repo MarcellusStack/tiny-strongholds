@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { newProgress, resume, startingPlayer } from '../src/world'
+import { drop, newProgress, resume, startingPlayer } from '../src/world'
 import { transfer } from '../src/resources/inventory'
 
 test('a successful manual harvest adds one unit without consuming extra stock or turns', () => {
@@ -231,13 +231,25 @@ test('remembered grass grants no woodland shortcut until the player sees the tre
   expect(trip.walk(2, 0).turns).toBe(1)
 })
 
-test('drops merge underfoot and only a successful pickup spends a turn', () => {
+function lootJourney() {
   const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
   const world = [[0, 1, 2].map(() => ({ terrain: 'Grass', passable: true, elevation: 0 }))]
-  const trip = resume(world, progress)
-  trip.drop(0, 2)
-  trip.drop(0, 4)
-  trip.drop(1, 3)
+  return { progress, world, trip: resume(world, progress) }
+}
+
+test('a drop that would overflow an imported pile keeps the pack and save intact', () => {
+  const { progress } = lootJourney()
+  progress.loot = { 0: [{ item: 'Bread', count: Number.MAX_SAFE_INTEGER }] }
+  const before = structuredClone(progress)
+  expect(drop(progress, 0, 1)).toBe(false)
+  expect(progress).toEqual(before)
+})
+
+test('drops merge underfoot and only a successful pickup spends a turn', () => {
+  const { progress, trip } = lootJourney()
+  drop(progress, 0, 2)
+  drop(progress, 0, 4)
+  drop(progress, 1, 3)
   expect(trip.inspect(0, 0).loot).toEqual([{ item: 'Bread', count: 6 }, { item: 'Wood', count: 3 }])
   expect(progress.elapsed).toBe(0)
   expect(trip.take(0, 0, 'Wood').turns).toBe(1)
@@ -250,11 +262,9 @@ test('drops merge underfoot and only a successful pickup spends a turn', () => {
 })
 
 test('Take All skips blocked items, fills partial stacks and leaves overflow across reload', () => {
-  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
-  const world = [[0, 1, 2].map(() => ({ terrain: 'Grass', passable: true, elevation: 0 }))]
-  const trip = resume(world, progress)
-  trip.drop(0, 6)
-  trip.drop(1, 8)
+  const { progress, world, trip } = lootJourney()
+  drop(progress, 0, 6)
+  drop(progress, 1, 8)
   progress.inventory.fill({ item: 'Stone', count: 99 })
   progress.inventory[0] = { item: 'Wood', count: 96 }
   trip.walk(1, 0)

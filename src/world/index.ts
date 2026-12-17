@@ -87,6 +87,22 @@ export type Progress = ReturnType<typeof newProgress> & {
   harvestedAt?: Record<number, number>
 }
 
+export function drop(progress: Progress, slot: number, count: number) {
+  const { inventory, player } = progress
+  const stack = inventory[slot]
+  if (!stack || !Number.isInteger(count) || count < 1 || count > stack.count) return false
+  const piles = progress.loot ??= {}
+  const pile = piles[player.row * size + player.col] ??= []
+  const existing = pile.find(entry => entry.item === stack.item)
+  if (existing) {
+    if (!Number.isSafeInteger(existing.count + count)) return false
+    existing.count += count
+  } else pile.push({ item: stack.item, count })
+  stack.count -= count
+  if (!stack.count) inventory[slot] = null
+  return true
+}
+
 export function resume(world: Tile[][], progress: Progress, onTurn?: () => void) {
   for (const [key, count] of Object.entries(progress.trees)) {
     if (!count) world[Math.floor(+key / size)][+key % size].terrain = 'Grass'
@@ -221,19 +237,6 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     if (tile) return { visible: false, tile }
   }
 
-  function drop(slot: number, count: number) {
-    const stack = progress.inventory[slot]
-    if (!stack || !Number.isInteger(count) || count < 1 || count > stack.count) return false
-    const piles = progress.loot ??= {}
-    const pile = piles[player.row * size + player.col] ??= []
-    const existing = pile.find(entry => entry.item === stack.item)
-    if (existing) existing.count += count
-    else pile.push({ item: stack.item, count })
-    stack.count -= count
-    if (!stack.count) progress.inventory[slot] = null
-    return true
-  }
-
   function take(col: number, row: number, item?: Stack['item']) {
     const pile = inspect(col, row)?.loot
     if (!pile) return { turns: 0 }
@@ -340,7 +343,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
   return {
-    steps, preview, walk, wait, drop, take, chop, mine, inspect, travel,
+    steps, preview, walk, wait, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },

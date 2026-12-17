@@ -97,7 +97,7 @@ export default function App() {
         </div>
         <dialog ref={dialog} aria-label={panel?.name} onKeyDown={event => event.stopPropagation()} onClose={() => setPanel(undefined)}>
           {panel?.name === 'Inventory' && <Inventory adventure={panel.session} close={() => dialog.current?.close()}
-            drop={(slot, count) => gameRef.current?.events.emit('dropItem', slot, count)} />}
+            onDrop={() => gameRef.current?.events.emit('lootChanged')} />}
           {panel?.name === 'Worlds' && <Worlds adventure={panel.session} worldId={worldId} close={() => dialog.current?.close()} />}
           {saveError}
         </dialog>

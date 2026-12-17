@@ -1,5 +1,5 @@
 import { wildResource } from '../resources/gathering'
-import { basicTools, limits, startingSupplies, validSupplies } from '../resources/inventory'
+import { basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
 import { depositSize, generateRegion, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
@@ -23,9 +23,7 @@ function validCounts(counts: unknown, capacity: number, minimum = 0) {
 }
 
 function validPile(pile: unknown) {
-  return Array.isArray(pile) && pile.length > 0 && Array.from(pile).every(stack =>
-    typeof stack?.item === 'string' && Object.hasOwn(limits, stack.item) &&
-    Number.isSafeInteger(stack.count) && stack.count > 0) &&
+  return Array.isArray(pile) && pile.length > 0 && Array.from(pile).every(validStack) &&
     new Set(pile.map(stack => stack.item)).size === pile.length
 }
 
