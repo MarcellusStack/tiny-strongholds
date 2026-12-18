@@ -496,7 +496,7 @@ export class KeepScene extends Phaser.Scene {
       if (trip.consume(slot).turns) refreshInventory()
     }
     function toggleTorch() {
-      trip.toggleTorch()
+      if (!trip.toggleTorch().changed) return
       updateVitals()
       save()
       refreshInventory()

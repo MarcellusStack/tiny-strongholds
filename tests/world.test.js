@@ -46,7 +46,7 @@ test.each([0, 1])('torchlight lasts 30 lit turns at elevation %i', elevation => 
   const trip = explore([row], ranger)
   const edge = elevation ? 11 : 7
   for (let i = 0; i < 12; i++) trip.wait()
-  trip.toggleTorch()
+  expect(trip.toggleTorch()).toEqual({ changed: true, turns: 0 })
   for (let i = 0; i < 28; i++) trip.wait()
   expect(trip.inspect(edge, 0).visible).toBe(true)
   expect(trip.inspect(edge + 1, 0)).toBeUndefined()
@@ -59,7 +59,7 @@ test.each([0, 1])('torchlight lasts 30 lit turns at elevation %i', elevation => 
   expect(trip.inspect(edge, 0).visible).toBe(true)
   trip.wait()
   expect(trip.inspect(edge, 0).visible).toBe(false)
-  trip.toggleTorch()
+  expect(trip.toggleTorch()).toEqual({ changed: false, turns: 0 })
   expect(trip.inspect(edge, 0).visible).toBe(false)
 })
 

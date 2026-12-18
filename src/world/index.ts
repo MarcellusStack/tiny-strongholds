@@ -166,9 +166,10 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
 
   function toggleTorch() {
-    if (!progress.torchTurns) return
+    if (!progress.torchTurns) return { changed: false, turns: 0 }
     progress.torchLit = !progress.torchLit
     enter(player)
+    return { changed: true, turns: 0 }
   }
 
   function sightRadius(from: Point) {
