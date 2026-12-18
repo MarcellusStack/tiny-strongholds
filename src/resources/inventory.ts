@@ -1,12 +1,17 @@
 export const limits = {
   Wood: 99, Stone: 99, 'Iron ore': 99, Grain: 99, Flax: 99,
   'Vegetable seeds': 99, 'Grain seeds': 99, 'Flax seeds': 99,
-  Planks: 50, Flour: 50, 'Iron ingots': 50, Cloth: 50, Herbs: 50,
+  Planks: 50, Flour: 50, 'Iron ingots': 50, Cloth: 50, Herbs: 50, 'Healing mixture': 20,
   Bread: 20, Fish: 20, Meat: 20, Vegetables: 20, 'Cooked meal': 20,
   'Cooked meat': 20, Stew: 20, Sword: 1, Bow: 1,
 }
 
 export const basicTools = ['Axe', 'Pickaxe', 'Fishing rod'] as const
+export const upgrades = { 'Stone axe': 'Axe', 'Iron pickaxe': 'Pickaxe' } as const
+export type Tool = typeof basicTools[number] | keyof typeof upgrades
+export function baseTool(tool: Tool) {
+  return tool === 'Stone axe' || tool === 'Iron pickaxe' ? upgrades[tool] : tool
+}
 export type Stack = { item: keyof typeof limits, count: number }
 type Inventory = (Stack | null)[]
 
@@ -15,7 +20,7 @@ export function startingSupplies() {
   inventory[0] = { item: 'Bread', count: 6 }
   inventory[1] = { item: 'Wood', count: 8 }
   inventory[2] = { item: 'Stone', count: 4 }
-  return { inventory, gold: 0, toolBelt: [...basicTools] }
+  return { inventory, gold: 0, toolBelt: [...basicTools] as Tool[] }
 }
 
 // Return the requested quantity that stayed in the source slot.

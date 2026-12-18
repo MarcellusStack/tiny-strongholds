@@ -278,3 +278,52 @@ test('Take All skips blocked items, fills partial stacks and leaves overflow acr
   expect(restored.inspect(0, 0).loot).toEqual([{ item: 'Bread', count: 6 }, { item: 'Wood', count: 5 }])
   expect(restored.clock.turn).toBe(5)
 })
+
+test('craft a stone axe across split stacks and automatically use it on every chop', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const trip = resume([[{ terrain: 'Woodland' }]], progress)
+  transfer(progress.inventory, 1, 4, 7)
+  expect(trip.craft('Stone axe').turns).toBe(1)
+  expect(progress.inventory[1]).toBeNull()
+  expect(progress.inventory[4].count).toBe(6)
+  expect(progress.inventory[2].count).toBe(1)
+  expect(progress.toolBelt).toEqual(['Stone axe', 'Pickaxe', 'Fishing rod'])
+  expect(trip.craft('Stone axe').turns).toBe(0)
+  expect(progress.elapsed).toBe(1)
+  expect(trip.chop(0, 0).wood).toBe(3)
+  expect(trip.chop(0, 0, true).wood).toBe(4)
+})
+
+test('blocked crafts preserve the pack and time, including when output needs a new slot', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const trip = resume([[{ terrain: 'Rough ground' }]], progress)
+  progress.inventory.fill({ item: 'Wood', count: 99 })
+  progress.inventory[0] = { item: 'Herbs', count: 3 }
+  const before = structuredClone(progress)
+  expect(trip.craft('Healing mixture').reason).toBe('Inventory full')
+  expect(trip.craft('Stone axe').reason).toContain('Missing 3 Stone')
+  expect(trip.craft('Iron pickaxe').reason).toContain('Mine')
+  expect(trip.craft('Stew').turns).toBe(0)
+  expect(progress).toEqual(before)
+  progress.inventory[0].count = 2
+  expect(trip.craft('Healing mixture').turns).toBe(1)
+  expect(progress.inventory[0]).toEqual({ item: 'Healing mixture', count: 1 })
+  progress.health = 50
+  trip.consume(0)
+  expect(progress.health).toBe(80)
+})
+
+test('wild gathering reveals stew and mining unlocks the pickaxe across reload', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  const world = [[{ terrain: 'Brush' }, { terrain: 'Water' }], [{ terrain: 'Foothills', landmark: 'Surface ore' }]]
+  const trip = resume(world, progress)
+  expect(trip.craft('Stew').reason).toBe('Undiscovered')
+  trip.forage(0, 0)
+  trip.fish(1, 0)
+  trip.mine(0, 1, true)
+  trip.mine(0, 1)
+  const restored = resume(world, structuredClone(progress))
+  expect(restored.craft('Stew').turns).toBe(1)
+  expect(restored.craft('Iron pickaxe').turns).toBe(1)
+  expect(restored.mine(0, 1).count).toBe(2)
+})

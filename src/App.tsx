@@ -104,6 +104,7 @@ export default function App() {
         <dialog ref={dialog} aria-label={panel?.name} onKeyDown={event => event.stopPropagation()} onClose={() => setPanel(undefined)}>
           {panel?.name === 'Inventory' && <Inventory adventure={panel.session} close={() => dialog.current?.close()}
             torch={vitals} onToggleTorch={() => gameRef.current?.events.emit('toggleTorch')}
+            onCraft={recipe => gameRef.current?.events.emit('craft', recipe)}
             onConsume={slot => gameRef.current?.events.emit('consume', slot)}
             onDrop={() => gameRef.current?.events.emit('lootChanged')} />}
           {panel?.name === 'Worlds' && <Worlds adventure={panel.session} worldId={worldId} close={() => dialog.current?.close()} />}

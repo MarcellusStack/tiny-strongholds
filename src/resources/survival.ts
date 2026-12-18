@@ -19,6 +19,7 @@ export function effect(item: Stack['item'], hunger: number) {
     case 'Cooked meat': return { food: 35, healing }
     case 'Cooked meal':
     case 'Stew': return { food: 50, perception: stewDuration }
+    case 'Healing mixture': return { food: 0, healing: Math.round(healing * 2.5) }
     case 'Herbs': return { food: 0, healing }
   }
 }

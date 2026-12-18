@@ -38,6 +38,17 @@ Plant seeds in a field. Show four stages as the crop grows from **planted** to *
 
 These are initial playtest values. A nearby river shortens growth time. A nearby windmill increases farm yield. Each harvest returns enough seeds to replant the same area, sometimes with a surplus. Merchants sell seeds.
 
+## Hand crafting
+
+Open Inventory and choose Crafting. Each craft takes one turn. The pack must have room for the result after spending ingredients. These costs are playtest defaults.
+
+| Recipe | Available | Cost | Result |
+| --- | --- | --- | --- |
+| Healing mixture | From the start | 2 herbs | Use for 30 health when well fed, 25 when normal or 13 when hungry or starving. Stacks to 20. |
+| Stone axe | From the start | Axe, 2 wood, 3 stone | Replaces the axe on the belt and adds 1 wood per chop. |
+| Iron pickaxe | Mine any deposit | Pickaxe, 2 wood, 3 iron ore | Replaces the pickaxe on the belt and adds 1 mineral per strike. |
+| Stew | Hidden until the first catch or herb harvest | 1 fish, 1 herb | One serving of stew. |
+
 ## Production chains
 
 Players can operate every production building themselves. Choose a quantity to craft one item per turn. Allow interruption between items and keep completed items. Assigning a worker automates production.

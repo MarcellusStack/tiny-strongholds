@@ -1125,6 +1125,30 @@ test.each(devices)('toggle torchlight and reload at %i × %i', async (width, hei
   await page.getByRole('dialog').getByText('29 turns left').waitFor()
 }, 20000)
 
+test.each(devices)('craft and reload at %i × %i', async (width, height, touch) => {
+  const { page, activate, button } = await openMap(width, height, touch)
+  await activate(button('Inventory'))
+  await activate(button('Crafting'))
+  await page.getByText('Missing 2 Herbs').waitFor()
+  await page.getByText('Locked · Mine a deposit first').waitFor()
+  expect(await button('Craft Stew').count()).toBe(0)
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  const craft = button('Craft Stone axe')
+  const box = await craft.boundingBox()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  await activate(craft)
+  await page.getByText('Equipped', { exact: true }).waitFor()
+  await activate(button('Close'))
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await button('Worlds').and(page.locator(':enabled')).waitFor()
+  await page.reload()
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await activate(button('Inventory'))
+  await page.getByText(/Stone axe · Pickaxe/).waitFor()
+  await button('Slot 2: Wood × 6').waitFor()
+  await button('Slot 3: Stone × 1').waitFor()
+}, 20000)
+
 test.each(devices)('eat and reload at %i × %i', async (width, height, touch) => {
   const { page, activate, button } = await openMap(width, height, touch)
   await button('Wait 1 turn').evaluate(wait => {

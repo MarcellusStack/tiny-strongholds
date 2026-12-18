@@ -1,3 +1,4 @@
+import type { Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
@@ -492,6 +493,9 @@ export class KeepScene extends Phaser.Scene {
         },
       })
     }
+    function craft(recipe: Recipe) {
+      if (trip.craft(recipe).turns) refreshInventory()
+    }
     function consume(slot: number) {
       if (trip.consume(slot).turns) refreshInventory()
     }
@@ -521,6 +525,7 @@ export class KeepScene extends Phaser.Scene {
     this.game.events.on('blur', cancel)
     this.game.events.on('cancelGesture', cancel)
     this.game.events.on('lootChanged', refreshInventory)
+    this.game.events.on('craft', craft)
     this.game.events.on('consume', consume)
     this.game.events.on('toggleTorch', toggleTorch)
     this.scale.on('resize', cancel)
@@ -532,6 +537,7 @@ export class KeepScene extends Phaser.Scene {
       this.game.events.off('blur', cancel)
       this.game.events.off('cancelGesture', cancel)
       this.game.events.off('lootChanged', refreshInventory)
+      this.game.events.off('craft', craft)
       this.game.events.off('consume', consume)
       this.game.events.off('toggleTorch', toggleTorch)
       this.game.events.off('mapZoom', zoom)

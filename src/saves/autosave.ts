@@ -1,6 +1,6 @@
 import { wildResource } from '../resources/gathering'
 import { initialVitals, stewDuration } from '../resources/survival'
-import { basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
+import { baseTool, basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
 import { depositSize, generateRegion, initialTorch, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
@@ -54,7 +54,7 @@ export function validLayout(saved: {
   if (saved.version >= 3 && !validSupplies(saved)) return false
   const { toolBelt } = saved
   if (saved.version >= 4 && (!Array.isArray(toolBelt) || toolBelt.length > basicTools.length ||
-      new Set(toolBelt).size !== toolBelt.length || !Array.from(toolBelt).every(tool => basicTools.includes(tool)))) return false
+      new Set(toolBelt.map(baseTool)).size !== toolBelt.length || !Array.from(toolBelt).every(tool => basicTools.includes(baseTool(tool))))) return false
   const { regions } = saved
   if (saved.version === 1) return regions === undefined
   return Array.isArray(regions) && regions.length === versions.regions.length &&

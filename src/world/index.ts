@@ -1,7 +1,8 @@
+import { prepareCraft, type Recipe } from '../resources/crafting'
 import { worldTime } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
 import { wildStock } from '../resources/gathering'
-import { collect, pack, startingSupplies, type Stack } from '../resources/inventory'
+import { baseTool, collect, pack, startingSupplies, type Stack } from '../resources/inventory'
 
 export const size = 256
 export const home = size / 2
@@ -152,6 +153,14 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return action
   }
 
+  function craft(recipe: Recipe) {
+    const plan = prepareCraft(progress, recipe)
+    if ('reason' in plan) return { turns: 0, reason: plan.reason }
+    progress.inventory = plan.inventory
+    progress.toolBelt = plan.toolBelt
+    return resolve({ player, turns: 1 })
+  }
+
   function consume(slot: number) {
     const stack = progress.inventory[slot]
     const meal = stack && effect(stack.item, progress.hunger)
@@ -243,11 +252,12 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       const item = mineral(tile)
       const deposit = item && { item, remaining: progress.deposits?.[row * size + col] ?? depositSize } as const
       const required = deposit ? 'Pickaxe' : gatheringTool(tile)
-      const tool = required && (progress.toolBelt.includes(required) ? { selected: required } : { missing: required })
+      const selected = progress.toolBelt.find(tool => baseTool(tool) === required)
+      const tool = required && (selected ? { selected } : { missing: required })
       const trees = progress.trees[row * size + col] ?? (tile.terrain === 'Woodland' ? woodlandTrees : undefined)
       const nearby = Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) <= 1
-      const canChop = nearby && tool?.selected === 'Axe'
-      const canMine = nearby && tool?.selected === 'Pickaxe' && deposit?.remaining
+      const canChop = nearby && required === 'Axe' && !!selected
+      const canMine = nearby && required === 'Pickaxe' && selected && deposit?.remaining
       const stock = wildStock(tile, progress.harvestedAt?.[row * size + col], progress.elapsed)
       const wild = nearby && !tool?.missing ? stock?.available : undefined
       return { visible: true, tile, loot: nearby ? progress.loot?.[row * size + col] : undefined, tool, trees, deposit, stock, wild,
@@ -292,7 +302,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const view = inspect(col, row)
     if (!view?.canMine || !view.deposit) return { turns: 0 }
     const { item, remaining } = view.deposit
-    const count = harvestYield(hit)
+    const count = harvestYield(hit, view.tool?.selected === 'Iron pickaxe' ? 2 : 1)
     if (!collect(progress.inventory, { item, count })) return { turns: 0, reason: 'Inventory full' }
     const deposits = progress.deposits ??= {}
     deposits[row * size + col] = remaining - 1
@@ -302,7 +312,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   function chop(col: number, row: number, hit = false) {
     const view = inspect(col, row)
     if (!view?.canChop || !view.trees) return { turns: 0 }
-    const wood = harvestYield(hit, 1 + Number(player.identity === startingPlayer.identity))
+    const wood = harvestYield(hit, 1 + Number(player.identity === startingPlayer.identity) + Number(view.tool?.selected === 'Stone axe'))
     if (!collect(progress.inventory, { item: 'Wood', count: wood })) return { turns: 0, reason: 'Inventory full' }
     const index = row * size + col
     progress.trees[index] = view.trees - 1
@@ -363,7 +373,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
   return {
-    steps, preview, walk, wait, toggleTorch, consume, take, chop, mine, inspect, travel,
+    steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },

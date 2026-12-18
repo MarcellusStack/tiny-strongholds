@@ -1,3 +1,4 @@
+import { knownRecipes, prepareCraft, recipes, type Recipe } from '../resources/crafting'
 import { useState } from 'react'
 import { limits, transfer } from '../resources/inventory'
 import { effect, hungerState } from '../resources/survival'
@@ -9,11 +10,13 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
-export function Inventory({ adventure, close, onDrop, onConsume, torch, onToggleTorch }: {
+export function Inventory({ adventure, close, onDrop, onCraft, onConsume, torch, onToggleTorch }: {
+  onCraft: (recipe: Recipe) => void
   torch: typeof initialTorch, onToggleTorch: () => void
   adventure: Adventure, close: () => void, onDrop: () => void, onConsume: (slot: number) => void
 }) {
   const { inventory, gold, toolBelt, hunger, health } = adventure.progress
+  const [crafting, setCrafting] = useState(false)
   const [from, setFrom] = useState(-1)
   const [quantity, setQuantity] = useState(0)
   const [message, setMessage] = useState('Choose a stack to inspect or move.')
@@ -37,12 +40,34 @@ export function Inventory({ adventure, close, onDrop, onConsume, torch, onToggle
   return <>
     <div className="pack-heading">
       <div>
-        <h2>Inventory</h2>
+        <h2>{crafting ? 'Crafting' : 'Inventory'}</h2>
         <p>{inventory.filter(Boolean).length}/{inventory.length} slots · Gold {gold}</p>
       </div>
+      <button onClick={() => {
+        setCrafting(!crafting)
+        setFrom(-1)
+        setMessage(crafting ? 'Choose a stack to inspect or move.' : 'Craft one item per turn.')
+      }}>{crafting ? 'Back' : 'Crafting'}</button>
       <button onClick={close}>Close</button>
     </div>
     <p><strong>Tool belt</strong> · {toolBelt.join(' · ') || 'Empty'}</p>
+    {crafting ? <>
+      <p role="status">{message}</p>
+      {knownRecipes(adventure.progress).map(recipe => {
+        const { reason } = prepareCraft(adventure.progress, recipe)
+        return <div key={recipe} className="pack-detail">
+          <div>
+            <strong>{recipe}</strong><br />
+            {recipes[recipe].map(({ item, count }) => count + ' ' + item).join(' · ')}
+            {reason && <p>{reason}</p>}
+          </div>
+          <button aria-label={'Craft ' + recipe} disabled={!!reason} onClick={() => {
+            onCraft(recipe)
+            setMessage('Made ' + recipe + ' · 1 turn')
+          }}>Craft</button>
+        </div>
+      })}
+    </> : <>
     <p>Health {health} · Hunger {hunger} · {hungerState(hunger)}</p>
     <div className="pack-heading">
       <button disabled={!torch.torchTurns} onClick={onToggleTorch}>
@@ -92,5 +117,6 @@ export function Inventory({ adventure, close, onDrop, onConsume, torch, onToggle
         setFrom(-1)
       }}>{meal.food ? 'Eat' : 'Use'} 1 {source.item}</button>
     </div>}
+    </>}
   </>
 }
