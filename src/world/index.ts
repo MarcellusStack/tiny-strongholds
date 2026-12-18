@@ -1,4 +1,5 @@
 import { worldTime } from '../core/clock'
+import { advanceVitals, effect, initialVitals } from '../resources/survival'
 import { wildStock } from '../resources/gathering'
 import { collect, pack, startingSupplies, type Stack } from '../resources/inventory'
 
@@ -72,7 +73,7 @@ export function rememberedTile({ terrain, elevation, passable, landmark }: Tile)
 
 export function newProgress(player = startingPlayer) {
   const trees: Record<number, number> = {}
-  return { ...startingSupplies(), player, elapsed: 0, trees, memory: new Map<number, Tile>(), pins: new Set<number>() }
+  return { ...startingSupplies(), ...initialVitals, player, elapsed: 0, trees, memory: new Map<number, Tile>(), pins: new Set<number>() }
 }
 
 export function explore(world: Tile[][], player = startingPlayer) {
@@ -132,7 +133,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return returning
   }
 
-  function resolve<T extends { turns: number, player: typeof startingPlayer }>(action: T, choppedIndex?: number) {
+  function resolve<T extends { turns: number, player: typeof startingPlayer, meal?: ReturnType<typeof effect> }>(action: T, choppedIndex?: number) {
     if (action.turns) {
       const returning = growTrees(action.player, choppedIndex)
       // Even a hidden tree can block a sightline. Remember the view before moving.
@@ -140,6 +141,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
         for (const { x, y, tile } of visibleTiles()) memory.set(y * size + x, rememberedTile(tile))
       }
       progress.elapsed += action.turns
+      advanceVitals(progress, action.meal)
       enter(action.player)
       for (const tile of returning) tile.terrain = 'Woodland'
       progress.player = player
@@ -148,13 +150,22 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return action
   }
 
+  function consume(slot: number) {
+    const stack = progress.inventory[slot]
+    const meal = stack && effect(stack.item, progress.hunger)
+    if (!stack || !meal) return { turns: 0 }
+    stack.count--
+    if (!stack.count) progress.inventory[slot] = null
+    return resolve({ player, turns: 1, meal })
+  }
+
   function wait() {
     return resolve({ player, turns: 1 })
   }
 
   function sightRadius(from: Point) {
     const base = worldTime(progress.elapsed).phase === 'Night' ? 4 : 7
-    return base + (world[from.row][from.col].elevation > 0 ? 4 : 0)
+    return base + (progress.perceptionTurns ? 1 : 0) + (world[from.row][from.col].elevation > 0 ? 4 : 0)
   }
 
   function blocksSight(x: number, y: number) {
@@ -343,7 +354,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
   return {
-    steps, preview, walk, wait, take, chop, mine, inspect, travel,
+    steps, preview, walk, wait, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },

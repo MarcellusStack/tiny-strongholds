@@ -3,7 +3,7 @@ export const limits = {
   'Vegetable seeds': 99, 'Grain seeds': 99, 'Flax seeds': 99,
   Planks: 50, Flour: 50, 'Iron ingots': 50, Cloth: 50, Herbs: 50,
   Bread: 20, Fish: 20, Meat: 20, Vegetables: 20, 'Cooked meal': 20,
-  Sword: 1, Bow: 1,
+  'Cooked meat': 20, Stew: 20, Sword: 1, Bow: 1,
 }
 
 export const basicTools = ['Axe', 'Pickaxe', 'Fishing rod'] as const

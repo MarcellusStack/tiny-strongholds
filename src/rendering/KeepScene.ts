@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
 import { canStand, resume, type generateWorld, home, size } from '../world'
 import type { Adventure } from '../saves/autosave'
+import type { initialVitals } from '../resources/survival'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
 
 import terrain from '../../assets/Environment/Terrain/Main/env_terrain_main.png'
@@ -57,16 +58,19 @@ export class KeepScene extends Phaser.Scene {
   private readonly signal: () => void
   private readonly report: (state: Loading) => void
   private readonly inspection: HTMLElement
+  private readonly reportVitals: (values: typeof initialVitals) => void
 
   private readonly adventure: Adventure
 
-  constructor(adventure: Adventure, signal: () => void, report: (state: Loading) => void, inspection: HTMLElement) {
+  constructor(adventure: Adventure, signal: () => void, report: (state: Loading) => void, inspection: HTMLElement,
+    reportVitals: (values: typeof initialVitals) => void) {
     super('keep')
     this.adventure = adventure
     this.world = adventure.world
     this.signal = signal
     this.report = report
     this.inspection = inspection
+    this.reportVitals = reportVitals
   }
 
   preload() {
@@ -92,8 +96,14 @@ export class KeepScene extends Phaser.Scene {
     const { pins } = progress
     let player = progress.player
     let journey: typeof progress.journey
+    const updateVitals = () => {
+      const { health, hunger, perceptionTurns } = progress
+      this.reportVitals({ health, hunger, perceptionTurns })
+    }
+    updateVitals()
     const trip = resume(this.world, progress, () => {
       progress.journey = journey
+      updateVitals()
       save()
     })
     const spawn = position(player.col, player.row)
@@ -482,7 +492,10 @@ export class KeepScene extends Phaser.Scene {
         },
       })
     }
-    function lootChanged() {
+    function consume(slot: number) {
+      if (trip.consume(slot).turns) refreshInventory()
+    }
+    function refreshInventory() {
       draw()
       showSelection()
     }
@@ -501,7 +514,8 @@ export class KeepScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', pause, options)
     this.game.events.on('blur', cancel)
     this.game.events.on('cancelGesture', cancel)
-    this.game.events.on('lootChanged', lootChanged)
+    this.game.events.on('lootChanged', refreshInventory)
+    this.game.events.on('consume', consume)
     this.scale.on('resize', cancel)
     this.scale.on('resize', draw)
     this.events.once('shutdown', () => {
@@ -510,7 +524,8 @@ export class KeepScene extends Phaser.Scene {
       panel.unmount()
       this.game.events.off('blur', cancel)
       this.game.events.off('cancelGesture', cancel)
-      this.game.events.off('lootChanged', lootChanged)
+      this.game.events.off('lootChanged', refreshInventory)
+      this.game.events.off('consume', consume)
       this.game.events.off('mapZoom', zoom)
       this.game.events.off('mapCenter', recenter)
       this.scale.off('resize', cancel)

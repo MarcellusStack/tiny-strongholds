@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { limits, transfer } from '../resources/inventory'
+import { effect, hungerState } from '../resources/survival'
 import { drop } from '../world'
 import type { Adventure } from '../saves/autosave'
 import wood from '../../assets/UI/Icons/UI_icon_resources_wood.png'
@@ -8,14 +9,15 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
-export function Inventory({ adventure, close, onDrop }: {
-  adventure: Adventure, close: () => void, onDrop: () => void
+export function Inventory({ adventure, close, onDrop, onConsume }: {
+  adventure: Adventure, close: () => void, onDrop: () => void, onConsume: (slot: number) => void
 }) {
-  const { inventory, gold, toolBelt } = adventure.progress
+  const { inventory, gold, toolBelt, hunger, health } = adventure.progress
   const [from, setFrom] = useState(-1)
   const [quantity, setQuantity] = useState(0)
   const [message, setMessage] = useState('Choose a stack to inspect or move.')
   const source = inventory[from]
+  const meal = source && effect(source.item, hunger)
 
   function choose(index: number) {
     const target = inventory[index]
@@ -40,6 +42,7 @@ export function Inventory({ adventure, close, onDrop }: {
       <button onClick={close}>Close</button>
     </div>
     <p><strong>Tool belt</strong> · {toolBelt.join(' · ') || 'Empty'}</p>
+    <p>Health {health} · Hunger {hunger} · {hungerState(hunger)}</p>
     <div className="slots">
       {inventory.map((stack, index) => {
         const label = stack ? `${stack.item} × ${stack.count}` : 'Empty'
@@ -69,5 +72,18 @@ export function Inventory({ adventure, close, onDrop }: {
         }}>Drop</button>
       </> : message}
     </div>
+    {source && meal && <div className="pack-detail">
+      <span>
+        {meal.food > 0 && <>+{meal.food} hunger<br /></>}
+        {meal.healing && <>+{meal.healing} health<br /></>}
+        {meal.perception && <>+1 Perception for {meal.perception} turns<br /></>}
+        Costs 1 turn
+      </span>
+      <button onClick={() => {
+        onConsume(from)
+        setMessage(`Used 1 ${source.item} · 1 turn`)
+        setFrom(-1)
+      }}>{meal.food ? 'Eat' : 'Use'} 1 {source.item}</button>
+    </div>}
   </>
 }

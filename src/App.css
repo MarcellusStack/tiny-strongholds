@@ -134,6 +134,19 @@ form button { padding-inline: 0.6rem; }
   position: relative;
 }
 
+.vitals {
+  position: absolute;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  background: #17181eee;
+  color: #ffda84;
+  border-radius: 4px;
+  font: 0.875rem system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 .game > .save-error {
   position: absolute;
   background: #22232a;
@@ -224,7 +237,9 @@ header dialog[aria-label="Inventory"] {
 }
 
 @media (height < 440px) {
-  .slots { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  header dialog[aria-label="Inventory"] { gap: 0.25rem; padding-block: 0.5rem; }
+  .pack-detail { min-height: 44px; }
+  .slots { grid-template-columns: repeat(6, minmax(0, 1fr)); flex-shrink: 0; }
   .slots button { min-height: 44px; }
   .slots img { display: none; }
 }

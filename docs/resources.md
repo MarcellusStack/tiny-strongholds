@@ -97,6 +97,10 @@ The hunger meter starts full at 100 and loses one point every two turns. A full 
 
 Health recovery comes from sleep, healing foods, medicinal herbs, and potions. Walking alone restores zero health. Include basic healing mixtures in the demo and expand alchemy in a later release.
 
+Health starts at 100. Each turn that starts starving costs one health unless you eat food. Health and hunger stay between 0 and 100. On even turns, hunger falls before food replenishes it.
+
+Eating one food or using one herb takes one turn. Cooked meat and herbs restore 12 health when well fed, 10 when normal, and 5 when hungry or starving, based on hunger before the action. Stew grants +1 Perception (one extra tile of sight) for ten turns. Another serving refreshes the duration. Older saves start with full meters and existing cooked meals count as stew.
+
 ## Torchlight
 
 A torch supplies 30 lit turns. Switch it off to preserve the remaining duration. See [visibility](blueprint.md#movement-and-visibility) for sight ranges.

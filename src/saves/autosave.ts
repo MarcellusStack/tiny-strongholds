@@ -1,10 +1,11 @@
 import { wildResource } from '../resources/gathering'
+import { initialVitals } from '../resources/survival'
 import { basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
 import { depositSize, generateRegion, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
 export const versions = {
-  version: 5, generation: 1,
+  version: 6, generation: 1,
   regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: size, row: 0 }],
 } as const
 
@@ -28,10 +29,16 @@ function validPile(pile: unknown) {
 }
 
 export function validLayout(saved: {
+  health?: unknown, hunger?: unknown, perceptionTurns?: unknown,
   version: number, elapsed: number, regions?: unknown, inventory?: unknown, gold?: unknown,
   toolBelt?: unknown, trees?: unknown, growth?: unknown, deposits?: unknown, harvestedAt?: unknown, loot?: unknown
 }) {
   const { trees, growth, deposits, harvestedAt } = saved
+  if (saved.version >= 6) {
+    const meter = (value: unknown, max: number) =>
+      typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
+    if (!meter(saved.health, 100) || !meter(saved.hunger, 100) || !meter(saved.perceptionTurns, 10)) return false
+  }
   if (saved.loot !== undefined && (saved.version < 5 || !validTiles(saved.loot, validPile))) return false
   if (harvestedAt !== undefined && (saved.version < 5 || !validCounts(harvestedAt, saved.elapsed + 1, 1))) return false
   if (saved.version >= 5 && !validCounts(trees, woodlandTrees)) return false
@@ -61,8 +68,9 @@ export type Save = Progress & typeof versions & {
 export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
 type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player' | 'revision'> & { id: string }
 
-type Legacy = Omit<Save, 'version' | 'trees'>
-type StoredSave = Save | (Legacy & { version: 4 }) | (Omit<Legacy, 'toolBelt'> & { version: 3 }) |
+type Legacy = Omit<Save, 'version' | 'trees' | keyof typeof initialVitals>
+type StoredSave = Save | (Legacy & { version: 5, trees: Save['trees'] }) |
+  (Legacy & { version: 4 }) | (Omit<Legacy, 'toolBelt'> & { version: 3 }) |
   (Omit<Legacy, 'regions' | 'inventory' | 'gold' | 'toolBelt'> & { version: 1 | 2 })
 
 function compatible(saved: StoredSave, seed: string) {
@@ -75,7 +83,7 @@ function compatible(saved: StoredSave, seed: string) {
 }
 
 export function savedSupplies(saved: StoredSave) {
-  if (saved.version === 3 || saved.version === 4 || saved.version === versions.version) {
+  if (saved.version === 3 || saved.version === 4 || saved.version === 5 || saved.version === versions.version) {
     const toolBelt = saved.version === 3 ? [...basicTools] : saved.toolBelt
     return { inventory: saved.inventory, gold: saved.gold, toolBelt }
   }
@@ -83,7 +91,9 @@ export function savedSupplies(saved: StoredSave) {
 }
 
 function migrate(saved: StoredSave): Save {
-  return saved.version === versions.version ? saved : { ...saved, ...versions, ...savedSupplies(saved), trees: {} }
+  return saved.version === versions.version ? saved : {
+    ...saved, ...versions, ...savedSupplies(saved), ...initialVitals, trees: saved.version === 5 ? saved.trees : {},
+  }
 }
 
 function listWorlds(db: IDBDatabase, key: string[]) {
@@ -155,6 +165,7 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
       const close = () => db.close()
       db.onversionchange = close
       const key = [seed, id]
+      const { world, randomState } = generateRegion(seed)
       const read = db.transaction('worlds', 'readwrite')
       const store = read.objectStore('worlds')
       const record = store.get(key)
@@ -169,6 +180,11 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
           return
         }
         saved = migrate(original)
+        if (!validResources(world, saved)) {
+          failure = new SaveConflict('Invalid resource data.')
+          read.abort()
+          return
+        }
         if (saved !== original) {
           saved.revision++
           store.put(saved, key)
@@ -179,12 +195,6 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
         reject(failure ?? read.error)
       }
       read.oncomplete = () => {
-        const { world, randomState } = generateRegion(seed)
-        if (saved && !validResources(world, saved)) {
-          close()
-          reject(new SaveConflict('Invalid resource data.'))
-          return
-        }
         const progress: Save = saved ?? { ...newProgress(), seed, ...versions, randomState, revision: 0 }
         let latest = 0
         async function save() {

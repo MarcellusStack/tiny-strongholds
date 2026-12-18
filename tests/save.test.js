@@ -13,7 +13,8 @@ test('import restores markers and rejects progress that cannot safely reopen', (
   const buildings = [{ name: 'Keep', col: 130, row: 128 }]
   expect(read({ buildings }).save.buildings).toEqual(buildings)
   expect(() => read({ buildings: [{ name: 'Keep', col: -1, row: 0 }] })).toThrow('Invalid save')
-  expect(save.version).toBe(5)
+  expect(save.version).toBe(6)
+  expect(save).toMatchObject({ health: 100, hunger: 100, perceptionTurns: 0 })
   expect(save.trees).toEqual({})
   expect(save.inventory[0]).toEqual({ item: 'Bread', count: 6 })
   const version3 = { version: 3, regions: save.regions, gold: 123, inventory: [...save.inventory] }
@@ -22,6 +23,12 @@ test('import restores markers and rejects progress that cannot safely reopen', (
   const partial = { ...version3, version: 4, toolBelt: ['Pickaxe'] }
   expect(read(partial).save.toolBelt).toEqual(['Pickaxe'])
   const current = { ...partial, version: 5, trees: { 32897: 0 } }
+  const vitals = { health: 62, hunger: 18, perceptionTurns: 3 }
+  const fed = { ...current, version: 6, ...vitals }
+  expect(read(fed).save).toMatchObject(vitals)
+  for (const invalid of [{ health: 101 }, { hunger: -1 }, { hunger: 3.5 }, { perceptionTurns: 11 }]) {
+    expect(() => read({ ...fed, ...invalid })).toThrow('Invalid save')
+  }
   const loot = { 32897: [{ item: 'Wood', count: 110 }] }
   expect(read({ ...current, loot }).save.loot).toEqual(loot)
   for (const invalid of [{ 65536: loot[32897] }, { 1: [] }, { 1: [{ item: 'Wood', count: -1 }] },

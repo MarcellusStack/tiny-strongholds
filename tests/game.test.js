@@ -602,7 +602,8 @@ test.each(devices)('open a settled version 1 world at %i × %i', async (width, h
   await activate(page.getByRole('link', { name: /#legacy/ }))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
   const migrated = await legacySlot(page)
-  expect(migrated).toEqual({ ...legacy, version: 5, trees: {}, revision: 5, gold: 0, toolBelt: ['Axe', 'Pickaxe', 'Fishing rod'],
+  expect(migrated).toEqual({ ...legacy, version: 6, health: 100, hunger: 100, perceptionTurns: 0,
+    trees: {}, revision: 5, gold: 0, toolBelt: ['Axe', 'Pickaxe', 'Fishing rod'],
     inventory: [{ item: 'Bread', count: 6 }, { item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }, ...Array(9).fill(null)],
     regions: [
     { name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 },
@@ -632,11 +633,11 @@ test('aborted upgrade leaves the old world intact until retry', async () => {
   expect(await legacySlot(page)).toEqual(legacy)
   await activate(button('Retry'))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
-  expect((await legacySlot(page)).version).toBe(5)
+  expect((await legacySlot(page)).version).toBe(6)
 }, 20000)
 
 test.each([
-  ['newer', { ...legacy, version: 6 }, /compatible game version/],
+  ['newer', { ...legacy, version: 7 }, /compatible game version/],
   ['damaged', { ...legacy, player: null }, /Original save kept/],
   ['damaged woodland', {
     ...legacy, version: 5, trees: { 32896: 0 }, gold: 0, inventory: Array(12).fill(null), toolBelt: [],
@@ -1094,6 +1095,27 @@ test.each(devices)('recover ground loot at %i × %i across reload', async (width
   expect(await all.count()).toBe(0)
   await activate(button('Inventory'))
   await button('Slot 1: Bread × 6').waitFor()
+}, 20000)
+
+test.each(devices)('eat and reload at %i × %i', async (width, height, touch) => {
+  const { page, activate, button } = await openMap(width, height, touch)
+  await activate(button('Wait 1 turn'))
+  await activate(button('Wait 1 turn'))
+  await page.getByText('Health 100 · Hunger 99 · Well fed').waitFor()
+  await activate(button('Inventory'))
+  await activate(button('Slot 1: Bread × 6'))
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  const eat = button('Eat 1 Bread')
+  const box = await eat.boundingBox()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  await activate(eat)
+  await activate(button('Close'))
+  await page.getByText('Day 1 · Turn 4 ·').waitFor()
+  await page.reload()
+  await page.getByText('Day 1 · Turn 4 ·').waitFor()
+  await page.getByText('Health 100 · Hunger 100 · Well fed').waitFor()
+  await activate(button('Inventory'))
+  await button('Slot 1: Bread × 5').waitFor()
 }, 20000)
 
 test.each(devices)('pack supplies at %i × %i without spending a turn', async (width, height, touch) => {
