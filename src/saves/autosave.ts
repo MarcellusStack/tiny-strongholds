@@ -1,5 +1,5 @@
 import { wildResource } from '../resources/gathering'
-import { initialVitals } from '../resources/survival'
+import { initialVitals, stewDuration } from '../resources/survival'
 import { basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
 import { depositSize, generateRegion, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
@@ -37,7 +37,8 @@ export function validLayout(saved: {
   if (saved.version >= 6) {
     const meter = (value: unknown, max: number) =>
       typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
-    if (!meter(saved.health, 100) || !meter(saved.hunger, 100) || !meter(saved.perceptionTurns, 10)) return false
+    if (!meter(saved.health, initialVitals.health) || !meter(saved.hunger, initialVitals.hunger) ||
+        !meter(saved.perceptionTurns, stewDuration)) return false
   }
   if (saved.loot !== undefined && (saved.version < 5 || !validTiles(saved.loot, validPile))) return false
   if (harvestedAt !== undefined && (saved.version < 5 || !validCounts(harvestedAt, saved.elapsed + 1, 1))) return false
