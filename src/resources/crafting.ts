@@ -1,5 +1,5 @@
 import type { Progress } from '../world'
-import { collect, upgrades, type Stack } from './inventory'
+import { collect, isUpgrade, upgrades, type Stack } from './inventory'
 
 export const recipes = {
   'Healing mixture': [{ item: 'Herbs', count: 2 }],
@@ -22,16 +22,18 @@ export function prepareCraft(progress: Progress, recipe: Recipe) {
   if (recipe === 'Iron pickaxe' && !Object.keys(progress.deposits ?? {}).length) {
     return { reason: 'Locked · Mine a deposit first' }
   }
-  if (recipe === 'Stone axe' || recipe === 'Iron pickaxe') {
+  if (isUpgrade(recipe)) {
     const base = upgrades[recipe]
     if (!toolBelt.includes(base)) return { reason: toolBelt.includes(recipe) ? 'Equipped' : 'Requires ' + base }
     toolBelt[toolBelt.indexOf(base)] = recipe
   }
 
+  // Empty small stacks first so the result can fit in a full pack.
+  const slots = [...inventory.entries()].sort(([, a], [, b]) => (a?.count ?? 0) - (b?.count ?? 0))
   const missing = []
   for (const { item, count } of recipes[recipe]) {
     let needed = count
-    for (const [index, stack] of inventory.entries()) {
+    for (const [index, stack] of slots) {
       if (!needed || stack?.item !== item) continue
       const used = Math.min(needed, stack.count)
       inventory[index] = used === stack.count ? null : { item, count: stack.count - used }
@@ -40,7 +42,7 @@ export function prepareCraft(progress: Progress, recipe: Recipe) {
     if (needed) missing.push(needed + ' ' + item)
   }
   if (missing.length) return { reason: 'Missing ' + missing.join(', ') }
-  if ((recipe === 'Healing mixture' || recipe === 'Stew') && !collect(inventory, { item: recipe, count: 1 })) {
+  if (!isUpgrade(recipe) && !collect(inventory, { item: recipe, count: 1 })) {
     return { reason: 'Inventory full' }
   }
   return { inventory, toolBelt }

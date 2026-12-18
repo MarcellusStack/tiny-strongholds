@@ -493,8 +493,10 @@ export class KeepScene extends Phaser.Scene {
         },
       })
     }
-    function craft(recipe: Recipe) {
-      if (trip.craft(recipe).turns) refreshInventory()
+    function craft(recipe: Recipe, report: (reason?: string) => void) {
+      const result = trip.craft(recipe)
+      if (result.turns) refreshInventory()
+      report('reason' in result ? result.reason : undefined)
     }
     function consume(slot: number) {
       if (trip.consume(slot).turns) refreshInventory()

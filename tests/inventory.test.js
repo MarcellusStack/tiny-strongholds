@@ -327,3 +327,14 @@ test('wild gathering reveals stew and mining unlocks the pickaxe across reload',
   expect(restored.craft('Iron pickaxe').turns).toBe(1)
   expect(restored.mine(0, 1).count).toBe(2)
 })
+
+test('crafting frees a small split stack when the pack is full', () => {
+  const progress = newProgress({ ...startingPlayer, col: 0, row: 0 })
+  progress.inventory.fill({ item: 'Wood', count: 99 })
+  progress.inventory[0] = { item: 'Herbs', count: 3 }
+  progress.inventory[9] = { item: 'Herbs', count: 1 }
+  const trip = resume([[{ terrain: 'Brush' }]], progress)
+  expect(trip.craft('Healing mixture').turns).toBe(1)
+  expect(progress.inventory[0]).toEqual({ item: 'Herbs', count: 2 })
+  expect(progress.inventory[9]).toEqual({ item: 'Healing mixture', count: 1 })
+})

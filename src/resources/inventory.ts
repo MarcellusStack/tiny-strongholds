@@ -9,8 +9,12 @@ export const limits = {
 export const basicTools = ['Axe', 'Pickaxe', 'Fishing rod'] as const
 export const upgrades = { 'Stone axe': 'Axe', 'Iron pickaxe': 'Pickaxe' } as const
 export type Tool = typeof basicTools[number] | keyof typeof upgrades
+export function isUpgrade(item: string): item is keyof typeof upgrades {
+  return Object.hasOwn(upgrades, item)
+}
+
 export function baseTool(tool: Tool) {
-  return tool === 'Stone axe' || tool === 'Iron pickaxe' ? upgrades[tool] : tool
+  return isUpgrade(tool) ? upgrades[tool] : tool
 }
 export type Stack = { item: keyof typeof limits, count: number }
 type Inventory = (Stack | null)[]

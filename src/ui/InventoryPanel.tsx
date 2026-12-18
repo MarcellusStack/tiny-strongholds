@@ -11,7 +11,7 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
 export function Inventory({ adventure, close, onDrop, onCraft, onConsume, torch, onToggleTorch }: {
-  onCraft: (recipe: Recipe) => void
+  onCraft: (recipe: Recipe, report: (reason?: string) => void) => void
   torch: typeof initialTorch, onToggleTorch: () => void
   adventure: Adventure, close: () => void, onDrop: () => void, onConsume: (slot: number) => void
 }) {
@@ -62,8 +62,7 @@ export function Inventory({ adventure, close, onDrop, onCraft, onConsume, torch,
             {reason && <p>{reason}</p>}
           </div>
           <button aria-label={'Craft ' + recipe} disabled={!!reason} onClick={() => {
-            onCraft(recipe)
-            setMessage('Made ' + recipe + ' · 1 turn')
+            onCraft(recipe, reason => setMessage(reason ?? ('Made ' + recipe + ' · 1 turn')))
           }}>Craft</button>
         </div>
       })}
