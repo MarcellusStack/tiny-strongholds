@@ -1,11 +1,11 @@
 import { wildResource } from '../resources/gathering'
 import { initialVitals, stewDuration } from '../resources/survival'
 import { basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
-import { depositSize, generateRegion, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
+import { depositSize, generateRegion, initialTorch, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
 export const versions = {
-  version: 6, generation: 1,
+  version: 7, generation: 1,
   regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: size, row: 0 }],
 } as const
 
@@ -30,6 +30,7 @@ function validPile(pile: unknown) {
 
 export function validLayout(saved: {
   health?: unknown, hunger?: unknown, perceptionTurns?: unknown,
+  torchLit?: unknown, torchTurns?: unknown,
   version: number, elapsed: number, regions?: unknown, inventory?: unknown, gold?: unknown,
   toolBelt?: unknown, trees?: unknown, growth?: unknown, deposits?: unknown, harvestedAt?: unknown, loot?: unknown
 }) {
@@ -39,6 +40,8 @@ export function validLayout(saved: {
       typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
     if (!meter(saved.health, initialVitals.health) || !meter(saved.hunger, initialVitals.hunger) ||
         !meter(saved.perceptionTurns, stewDuration)) return false
+    if (saved.version >= 7 && (typeof saved.torchLit !== 'boolean' ||
+        !meter(saved.torchTurns, initialTorch.torchTurns) || (saved.torchLit && !saved.torchTurns))) return false
   }
   if (saved.loot !== undefined && (saved.version < 5 || !validTiles(saved.loot, validPile))) return false
   if (harvestedAt !== undefined && (saved.version < 5 || !validCounts(harvestedAt, saved.elapsed + 1, 1))) return false
@@ -69,8 +72,9 @@ export type Save = Progress & typeof versions & {
 export type SaveStatus = 'saving' | 'failed' | 'conflict' | null
 type WorldSummary = Pick<Save, 'seed' | 'elapsed' | 'player' | 'revision'> & { id: string }
 
-type Legacy = Omit<Save, 'version' | 'trees' | keyof typeof initialVitals>
-type StoredSave = Save | (Legacy & { version: 5, trees: Save['trees'] }) |
+type BeforeTorch = Omit<Save, 'version' | keyof typeof initialTorch>
+type Legacy = Omit<BeforeTorch, 'trees' | keyof typeof initialVitals>
+type StoredSave = Save | (BeforeTorch & { version: 6 }) | (Legacy & { version: 5, trees: Save['trees'] }) |
   (Legacy & { version: 4 }) | (Omit<Legacy, 'toolBelt'> & { version: 3 }) |
   (Omit<Legacy, 'regions' | 'inventory' | 'gold' | 'toolBelt'> & { version: 1 | 2 })
 
@@ -84,7 +88,7 @@ function compatible(saved: StoredSave, seed: string) {
 }
 
 export function savedSupplies(saved: StoredSave) {
-  if (saved.version === 3 || saved.version === 4 || saved.version === 5 || saved.version === versions.version) {
+  if ('inventory' in saved && saved.version >= 3) {
     const toolBelt = saved.version === 3 ? [...basicTools] : saved.toolBelt
     return { inventory: saved.inventory, gold: saved.gold, toolBelt }
   }
@@ -92,8 +96,10 @@ export function savedSupplies(saved: StoredSave) {
 }
 
 function migrate(saved: StoredSave): Save {
-  return saved.version === versions.version ? saved : {
-    ...saved, ...versions, ...savedSupplies(saved), ...initialVitals, trees: saved.version === 5 ? saved.trees : {},
+  if (saved.version === versions.version) return saved
+  if (saved.version === 6) return { ...saved, ...versions, ...initialTorch }
+  return {
+    ...saved, ...versions, ...savedSupplies(saved), ...initialVitals, ...initialTorch, trees: saved.version === 5 ? saved.trees : {},
   }
 }
 

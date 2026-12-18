@@ -7,6 +7,7 @@ export function downloadSave(id: string, save: Save) {
     id, seed, player, elapsed, randomState, journey, version, generation, regions: save.regions,
     inventory: save.inventory, gold: save.gold, toolBelt: save.toolBelt, trees: save.trees,
     health: save.health, hunger: save.hunger, perceptionTurns: save.perceptionTurns,
+    torchLit: save.torchLit, torchTurns: save.torchTurns,
     harvestedAt: save.harvestedAt, loot: save.loot,
     growth: save.growth, deposits: save.deposits, memory: [...memory.keys()], pins: [...pins], buildings: save.buildings,
     rememberedGrass: [...memory].filter(([, tile]) => tile.terrain === 'Grass').map(([key]) => key),
@@ -64,6 +65,10 @@ export function readSave(json: string) {
       if (building?.name !== 'Keep' || !validPoint(building)) throw invalid
       save.buildings.push({ name: 'Keep', col: building.col, row: building.row })
     }
+  }
+  if (data.version >= 7) {
+    save.torchLit = data.torchLit
+    save.torchTurns = data.torchTurns
   }
   if (data.version >= 6) {
     save.health = data.health

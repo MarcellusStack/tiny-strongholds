@@ -3,6 +3,7 @@ import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
 import { Inventory } from './ui/InventoryPanel'
+import { initialTorch } from './world'
 import { hungerState, initialVitals } from './resources/survival'
 import { Worlds } from './saves/Worlds'
 import { openAdventure, SaveConflict, type Adventure, type SaveStatus } from './saves/autosave'
@@ -14,7 +15,7 @@ export default function App() {
   const host = useRef<HTMLDivElement>(null)
   const gameRef = useRef<Phaser.Game | null>(null)
   const [signals, setSignals] = useState(0)
-  const [vitals, setVitals] = useState(initialVitals)
+  const [vitals, setVitals] = useState({ ...initialVitals, ...initialTorch })
   const inspection = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState<Loading>(0)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saving')
@@ -102,6 +103,7 @@ export default function App() {
         </div>
         <dialog ref={dialog} aria-label={panel?.name} onKeyDown={event => event.stopPropagation()} onClose={() => setPanel(undefined)}>
           {panel?.name === 'Inventory' && <Inventory adventure={panel.session} close={() => dialog.current?.close()}
+            torch={vitals} onToggleTorch={() => gameRef.current?.events.emit('toggleTorch')}
             onConsume={slot => gameRef.current?.events.emit('consume', slot)}
             onDrop={() => gameRef.current?.events.emit('lootChanged')} />}
           {panel?.name === 'Worlds' && <Worlds adventure={panel.session} worldId={worldId} close={() => dialog.current?.close()} />}
@@ -113,6 +115,7 @@ export default function App() {
         {loading === null && <div className="vitals">
           Health {vitals.health} · Hunger {vitals.hunger} · {hungerState(vitals.hunger)}
           {vitals.perceptionTurns > 0 && <div>Perception +1 · {vitals.perceptionTurns} turns</div>}
+          {vitals.torchLit && <div>Torch · {vitals.torchTurns} {vitals.torchTurns === 1 ? 'turn' : 'turns'}</div>}
         </div>}
         {!panel && saveError}
         {loading !== null && (

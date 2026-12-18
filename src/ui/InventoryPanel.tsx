@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { limits, transfer } from '../resources/inventory'
 import { effect, hungerState } from '../resources/survival'
-import { drop } from '../world'
+import { drop, type initialTorch } from '../world'
 import type { Adventure } from '../saves/autosave'
 import wood from '../../assets/UI/Icons/UI_icon_resources_wood.png'
 import stone from '../../assets/UI/Icons/UI_icon_resources_stone.png'
@@ -9,7 +9,8 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
-export function Inventory({ adventure, close, onDrop, onConsume }: {
+export function Inventory({ adventure, close, onDrop, onConsume, torch, onToggleTorch }: {
+  torch: typeof initialTorch, onToggleTorch: () => void
   adventure: Adventure, close: () => void, onDrop: () => void, onConsume: (slot: number) => void
 }) {
   const { inventory, gold, toolBelt, hunger, health } = adventure.progress
@@ -43,6 +44,12 @@ export function Inventory({ adventure, close, onDrop, onConsume }: {
     </div>
     <p><strong>Tool belt</strong> · {toolBelt.join(' · ') || 'Empty'}</p>
     <p>Health {health} · Hunger {hunger} · {hungerState(hunger)}</p>
+    <div className="pack-heading">
+      <button disabled={!torch.torchTurns} onClick={onToggleTorch}>
+        {torch.torchLit ? 'Extinguish torch' : 'Light torch'}
+      </button>
+      <span>{torch.torchTurns} {torch.torchTurns === 1 ? 'turn' : 'turns'} left</span>
+    </div>
     <div className="slots">
       {inventory.map((stack, index) => {
         const label = stack ? `${stack.item} × ${stack.count}` : 'Empty'

@@ -602,7 +602,7 @@ test.each(devices)('open a settled version 1 world at %i × %i', async (width, h
   await activate(page.getByRole('link', { name: /#legacy/ }))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
   const migrated = await legacySlot(page)
-  expect(migrated).toEqual({ ...legacy, version: 6, health: 100, hunger: 100, perceptionTurns: 0,
+  expect(migrated).toEqual({ ...legacy, version: 7, torchLit: false, torchTurns: 30, health: 100, hunger: 100, perceptionTurns: 0,
     trees: {}, revision: 5, gold: 0, toolBelt: ['Axe', 'Pickaxe', 'Fishing rod'],
     inventory: [{ item: 'Bread', count: 6 }, { item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }, ...Array(9).fill(null)],
     regions: [
@@ -633,11 +633,11 @@ test('aborted upgrade leaves the old world intact until retry', async () => {
   expect(await legacySlot(page)).toEqual(legacy)
   await activate(button('Retry'))
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
-  expect((await legacySlot(page)).version).toBe(6)
+  expect((await legacySlot(page)).version).toBe(7)
 }, 20000)
 
 test.each([
-  ['newer', { ...legacy, version: 7 }, /compatible game version/],
+  ['newer', { ...legacy, version: 8 }, /compatible game version/],
   ['damaged', { ...legacy, player: null }, /Original save kept/],
   ['damaged woodland', {
     ...legacy, version: 5, trees: { 32896: 0 }, gold: 0, inventory: Array(12).fill(null), toolBelt: [],
@@ -1095,6 +1095,34 @@ test.each(devices)('recover ground loot at %i × %i across reload', async (width
   expect(await all.count()).toBe(0)
   await activate(button('Inventory'))
   await button('Slot 1: Bread × 6').waitFor()
+}, 20000)
+
+test.each(devices)('toggle torchlight and reload at %i × %i', async (width, height, touch) => {
+  const { page, activate, button } = await openMap(width, height, touch)
+  await button('Wait 1 turn').evaluate(wait => {
+    for (let turn = 0; turn < 40; turn++) wait.click()
+  })
+  await activate(button('Inventory'))
+  const light = button('Light torch')
+  const box = await light.boundingBox()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  await activate(light)
+  await activate(button('Close'))
+  await activate(button('Wait 1 turn'))
+  await button('Worlds').and(page.locator(':enabled')).waitFor()
+  await page.reload()
+  await page.getByText('Day 1 · Turn 42 · Night').waitFor()
+  await page.locator('.vitals').getByText('Torch · 29 turns').waitFor()
+  await activate(button('Inventory'))
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  await activate(button('Extinguish torch'))
+  await activate(button('Close'))
+  await button('Worlds').and(page.locator(':enabled')).waitFor()
+  await page.reload()
+  await page.getByText('Day 1 · Turn 42 · Night').waitFor()
+  await activate(button('Inventory'))
+  await light.waitFor()
+  await page.getByRole('dialog').getByText('29 turns left').waitFor()
 }, 20000)
 
 test.each(devices)('eat and reload at %i × %i', async (width, height, touch) => {

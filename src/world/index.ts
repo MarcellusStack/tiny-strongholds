@@ -8,6 +8,7 @@ export const home = size / 2
 export const woodlandTrees = 3
 export const depositSize = 3
 export const turnsPerTree = 20
+export const initialTorch = { torchTurns: 30, torchLit: false }
 // The village's two-tile clearing leaves another open step beyond the player.
 export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
 
@@ -73,7 +74,7 @@ export function rememberedTile({ terrain, elevation, passable, landmark }: Tile)
 
 export function newProgress(player = startingPlayer) {
   const trees: Record<number, number> = {}
-  return { ...startingSupplies(), ...initialVitals, player, elapsed: 0, trees, memory: new Map<number, Tile>(), pins: new Set<number>() }
+  return { ...startingSupplies(), ...initialVitals, ...initialTorch, player, elapsed: 0, trees, memory: new Map<number, Tile>(), pins: new Set<number>() }
 }
 
 export function explore(world: Tile[][], player = startingPlayer) {
@@ -142,6 +143,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       }
       progress.elapsed += action.turns
       advanceVitals(progress, action.meal)
+      if (progress.torchLit && --progress.torchTurns === 0) progress.torchLit = false
       enter(action.player)
       for (const tile of returning) tile.terrain = 'Woodland'
       progress.player = player
@@ -163,8 +165,14 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return resolve({ player, turns: 1 })
   }
 
+  function toggleTorch() {
+    if (!progress.torchTurns) return
+    progress.torchLit = !progress.torchLit
+    enter(player)
+  }
+
   function sightRadius(from: Point) {
-    const base = worldTime(progress.elapsed).phase === 'Night' ? 4 : 7
+    const base = worldTime(progress.elapsed).phase === 'Night' && !progress.torchLit ? 4 : 7
     return base + (progress.perceptionTurns ? 1 : 0) + (world[from.row][from.col].elevation > 0 ? 4 : 0)
   }
 
@@ -354,7 +362,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
   return {
-    steps, preview, walk, wait, consume, take, chop, mine, inspect, travel,
+    steps, preview, walk, wait, toggleTorch, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },

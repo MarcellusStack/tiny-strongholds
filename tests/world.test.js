@@ -40,6 +40,29 @@ test('travel follows discovered shortcuts one turn at a time and stops at a bloc
   expect(trip.travel(6, 0)).toBe('No known route')
 })
 
+test.each([0, 1])('torchlight lasts 30 lit turns at elevation %i', elevation => {
+  const row = Array(13).fill(field)
+  row[0] = { ...field, elevation }
+  const trip = explore([row], ranger)
+  const edge = elevation ? 11 : 7
+  for (let i = 0; i < 12; i++) trip.wait()
+  trip.toggleTorch()
+  for (let i = 0; i < 28; i++) trip.wait()
+  expect(trip.inspect(edge, 0).visible).toBe(true)
+  expect(trip.inspect(edge + 1, 0)).toBeUndefined()
+  trip.toggleTorch()
+  expect(trip.inspect(edge, 0).visible).toBe(false)
+  trip.wait()
+  trip.toggleTorch()
+  trip.wait()
+  expect(trip.clock.turn).toBe(43)
+  expect(trip.inspect(edge, 0).visible).toBe(true)
+  trip.wait()
+  expect(trip.inspect(edge, 0).visible).toBe(false)
+  trip.toggleTorch()
+  expect(trip.inspect(edge, 0).visible).toBe(false)
+})
+
 test('walking and waiting share 40 daylight turns and 20 night turns', () => {
   const trip = explore([[field, road, road, field]], ranger)
   expect(trip.clock).toEqual({ day: 1, turn: 1, phase: 'Daylight', remaining: 40 })

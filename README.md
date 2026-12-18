@@ -17,6 +17,8 @@ Tap or click a gold tile to walk. Hold to inspect, drag to pan and pinch or use 
 
 Open Map, select a discovered tile and choose Travel to follow a known route at one turn per second. For four turns per second, choose Fast travel and confirm the warning. Canceling costs no turns. At either speed, tap anywhere, click or press Escape to stop. Switching apps also stops travel.
 
+In **Inventory**, choose **Light torch** to see seven tiles at night, plus four on elevated ground. Each turn spent lit uses one of 30 turns, even in daylight. **Extinguish torch** saves the remaining light. Switching costs no turns.
+
 Open **Inventory** to see your tool belt. Hold on visible woodland, rough ground, foothills, surface ore, or water to see the selected tool or which one you need. Tools take no slots and never wear out.
 
 Use **Quick mine** with a pickaxe on your tile or an adjacent tile. Rough ground and foothills yield stone. Surface ore yields iron ore instead. Each turn gives one unit until the deposit runs out after three strikes.
