@@ -1125,6 +1125,73 @@ test.each(devices)('toggle torchlight and reload at %i × %i', async (width, hei
   await page.getByRole('dialog').getByText('29 turns left').waitFor()
 }, 20000)
 
+test.each(['Missing 2 Herbs', 'Inventory full'])('batch stops after one item on %s', async reason => {
+  const { page, activate, button } = await openMap(1280, 720, false)
+  const full = reason === 'Inventory full'
+  const inventory = full
+    ? [{ item: 'Herbs', count: 6 }, { item: 'Healing mixture', count: 19 }, ...Array(10).fill({ item: 'Wood', count: 99 })]
+    : [{ item: 'Herbs', count: 2 }, ...Array(11).fill(null)]
+  await legacySlot(page, { write: {
+    ...legacy, version: 3, gold: 0, inventory,
+    regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 }],
+  } })
+  await page.goto(url + '?seed=7&world=legacy')
+  await activate(button('Inventory'))
+  await activate(button('Crafting'))
+  await page.getByLabel('Healing mixture quantity').selectOption('3')
+  await activate(button('Craft Healing mixture'))
+  await page.getByRole('dialog').getByRole('status').filter({ hasText: reason }).waitFor()
+  await activate(button('Back'))
+  await button(full ? 'Slot 2: Healing mixture × 20' : 'Slot 1: Healing mixture × 1').waitFor()
+  if (full) await button('Slot 1: Herbs × 4').waitFor()
+  await activate(button('Close'))
+  await page.getByText('Day 1 · Turn 14 ·').waitFor()
+}, 20000)
+
+test.each(devices)('stop a batch and reload at %i × %i', async (width, height, touch) => {
+  const { page, activate, button } = await openMap(width, height, touch)
+  const start = async () => {
+    await legacySlot(page, { write: {
+      ...legacy, version: 3, gold: 0,
+      inventory: [{ item: 'Herbs', count: 6 }, ...Array(11).fill(null)],
+      regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 }],
+    } })
+    await page.goto(url + '?seed=7&world=legacy')
+    await activate(button('Inventory'))
+    await activate(button('Crafting'))
+  }
+  await start()
+  await page.getByLabel('Healing mixture quantity').selectOption('3')
+  await page.getByText('6 Herbs · 3 turns').waitFor()
+  await pauseClock(page)
+  await activate(button('Craft Healing mixture'))
+  await page.clock.fastForward(1000)
+  await page.getByText(/1 remaining/).waitFor()
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  const stop = button('Stop')
+  const box = await stop.boundingBox()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  await activate(stop)
+  await page.clock.fastForward(2000)
+  await page.clock.resume()
+  await activate(button('Close'))
+  await button('Worlds').and(page.locator(':enabled')).waitFor()
+  await page.reload()
+  await page.getByText('Day 1 · Turn 15 ·').waitFor()
+  await activate(button('Inventory'))
+  await button('Slot 1: Herbs × 2').waitFor()
+  await button('Slot 2: Healing mixture × 2').waitFor()
+  if (!touch) {
+    const batch = await legacySlot(page)
+    await start()
+    await activate(button('Craft Healing mixture'))
+    await activate(button('Craft Healing mixture'))
+    await activate(button('Close'))
+    await button('Worlds').and(page.locator(':enabled')).waitFor()
+    expect(await legacySlot(page)).toEqual(batch)
+  }
+}, 25000)
+
 test.each(devices)('craft and reload at %i × %i', async (width, height, touch) => {
   const { page, activate, button } = await openMap(width, height, touch)
   await activate(button('Inventory'))

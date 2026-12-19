@@ -1,6 +1,6 @@
 import { knownRecipes, prepareCraft, recipes, type Recipe } from '../resources/crafting'
-import { useState } from 'react'
-import { limits, transfer } from '../resources/inventory'
+import { useEffect, useRef, useState } from 'react'
+import { isUpgrade, limits, transfer } from '../resources/inventory'
 import { effect, hungerState } from '../resources/survival'
 import { drop, type initialTorch } from '../world'
 import type { Adventure } from '../saves/autosave'
@@ -22,6 +22,49 @@ export function Inventory({ adventure, close, onDrop, onCraft, onConsume, torch,
   const [message, setMessage] = useState('Choose a stack to inspect or move.')
   const source = inventory[from]
   const meal = source && effect(source.item, hunger)
+  const [amounts, setAmounts] = useState<Partial<Record<Recipe, number>>>({})
+  const [running, setRunning] = useState<Recipe>()
+  const timer = useRef<number | undefined>(undefined)
+
+  function stop() {
+    clearTimeout(timer.current)
+    timer.current = undefined
+    setRunning(undefined)
+    setMessage('Batch stopped. Completed items kept.')
+  }
+
+  useEffect(() => {
+    const pause = () => {
+      if (timer.current !== undefined) stop()
+    }
+    window.addEventListener('blur', pause)
+    document.addEventListener('visibilitychange', pause)
+    return () => {
+      clearTimeout(timer.current)
+      window.removeEventListener('blur', pause)
+      document.removeEventListener('visibilitychange', pause)
+    }
+  }, [])
+
+  function craft(recipe: Recipe, amount: number) {
+    let remaining = amount
+    function next() {
+      if (document.hidden) return stop()
+      onCraft(recipe, reason => {
+        if (!reason) remaining--
+        if (reason || !remaining) {
+          timer.current = undefined
+          setRunning(undefined)
+          setMessage(reason ?? `Made ${amount} × ${recipe} · ${amount} turn${amount === 1 ? '' : 's'}`)
+          return
+        }
+        setRunning(recipe)
+        setMessage(`${recipe} · ${remaining} remaining`)
+        timer.current = window.setTimeout(next, 800)
+      })
+    }
+    next()
+  }
 
   function choose(index: number) {
     const target = inventory[index]
@@ -43,7 +86,7 @@ export function Inventory({ adventure, close, onDrop, onCraft, onConsume, torch,
         <h2>{crafting ? 'Crafting' : 'Inventory'}</h2>
         <p>{inventory.filter(Boolean).length}/{inventory.length} slots · Gold {gold}</p>
       </div>
-      <button onClick={() => {
+      <button disabled={!!running} onClick={() => {
         setCrafting(!crafting)
         setFrom(-1)
         setMessage(crafting ? 'Choose a stack to inspect or move.' : 'Craft one item per turn.')
@@ -55,15 +98,21 @@ export function Inventory({ adventure, close, onDrop, onCraft, onConsume, torch,
       <p role="status">{message}</p>
       {knownRecipes(adventure.progress).map(recipe => {
         const { reason } = prepareCraft(adventure.progress, recipe)
+        const amount = amounts[recipe] ?? 1
         return <div key={recipe} className="pack-detail">
           <div>
             <strong>{recipe}</strong><br />
-            {recipes[recipe].map(({ item, count }) => count + ' ' + item).join(' · ')}
+            <div>{recipes[recipe].map(({ item, count }) => count * amount + ' ' + item).join(' · ')}
+              {' · '}{amount} turn{amount === 1 ? '' : 's'}</div>
             {reason && <p>{reason}</p>}
           </div>
-          <button aria-label={'Craft ' + recipe} disabled={!!reason} onClick={() => {
-            onCraft(recipe, reason => setMessage(reason ?? ('Made ' + recipe + ' · 1 turn')))
-          }}>Craft</button>
+          {!isUpgrade(recipe) && <select aria-label={recipe + ' quantity'} disabled={!!running}
+            value={amount} onChange={event => setAmounts({ ...amounts, [recipe]: Number(event.target.value) })}>
+            {Array.from({ length: limits[recipe] }, (_, i) => <option key={i}>{i + 1}</option>)}
+          </select>}
+          {running === recipe ? <button onClick={stop}>Stop</button> :
+            <button aria-label={'Craft ' + recipe} disabled={!!reason || !!running}
+              onClick={() => craft(recipe, amount)}>Craft</button>}
         </div>
       })}
     </> : <>
