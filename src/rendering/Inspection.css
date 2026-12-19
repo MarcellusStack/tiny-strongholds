@@ -1,5 +1,5 @@
 .build { display: grid; gap: 0.25rem; flex: none; }
-.selection output { overflow-wrap: anywhere; }
+.selection output { overflow-wrap: anywhere; max-height: 10rem; overflow: auto; }
 .inspection dialog form { flex-direction: column; }
 .inspection dialog input { display: block; width: 100%; margin-top: 0.5rem; }
 

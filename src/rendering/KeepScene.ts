@@ -1,7 +1,7 @@
 import type { Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { distance, hutCost, influence, keepCost } from '../buildings/placement'
+import { hutCost, influence, keepCost, strongholdAt } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
@@ -151,7 +151,7 @@ export class KeepScene extends Phaser.Scene {
       const point = position(player.col, player.row)
       knightSprite.setPosition(point.x, point.y)
       name.setPosition(point.x, point.y - 3 * halfHeight - 2)
-      const steps = trip.steps().filter(step => !placing || (!step.via && !trip.placement(step.col, step.row, placing === 'Keep').reason))
+      const steps = trip.steps().filter(step => !placing || (!step.via && !trip.placement(step.col, step.row, placing).reason))
       for (const [index, step] of steps.entries()) {
         const tile = highlights[index] ??= this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
           .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1)
@@ -465,7 +465,8 @@ export class KeepScene extends Phaser.Scene {
       if (!placing || !selection) return
       cancel()
       const { col, row } = selection
-      if ((placing === 'Keep') !== (name !== undefined) || !trip.build(col, row, name).turns) return showSelection()
+      const building = placing === 'Keep' ? { name: placing, stronghold: name ?? '' } : { name: placing }
+      if (!trip.build(col, row, building).turns) return showSelection()
       placing = undefined
       showPlayer()
       draw()
@@ -486,7 +487,7 @@ export class KeepScene extends Phaser.Scene {
         if (selection) {
           const { col, row } = selection
           const { x, y } = position(col, row)
-          const { reason } = trip.placement(col, row, keep)
+          const { reason } = trip.placement(col, row, placing)
           if (keep && !reason) showInfluence(col, row)
           highlight.setPosition(x, y).setStrokeStyle(8, reason ? 0xda6456 : 0xffffff)
           details += (trip.inspect(col, row)?.tile.terrain ?? 'Unexplored') + ' (' + col + ', ' + row + ')\n' + (reason ?? 'Ready')
@@ -504,12 +505,12 @@ export class KeepScene extends Phaser.Scene {
       let details = `Tile (${col}, ${row})\n`
       if (!view) return panel.show(details + 'Unexplored' + via, { map })
       const { terrain, elevation, landmark } = view.tile
-      if (view.tile.building === 'Keep' && !map) {
-        const keep = progress.buildings?.find(site => site.col === col && site.row === row)
-        const huts = progress.buildings?.filter(site => site.name === 'Hut' && distance(site, { col, row }) <= influence)
+      const settlement = view.tile.building === 'Keep' && !map && strongholdAt(progress, selection)
+      if (settlement) {
         showInfluence(col, row)
-        details = (message ?? keep?.stronghold ?? 'Stronghold') + '\nWooden Keep · Level 1'
-        details += '\nInfluence: ' + influence + ' tiles\nPopulation cap: 5\nManaged huts: ' + (huts?.length ?? 0)
+        details = (message ?? settlement.name) + '\nWooden Keep · Level 1'
+        details += '\nInfluence: ' + influence + ' tiles\nPopulation cap: 5\nManaged huts: ' + settlement.huts.length
+        for (const hut of settlement.huts) details += '\nHut (' + hut.col + ', ' + hut.row + ')'
         return panel.show(details)
       }
       if (view.tile.building === 'Hut' && !map) {

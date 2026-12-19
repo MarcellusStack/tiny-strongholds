@@ -112,18 +112,18 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
 
-  function placement(col: number, row: number, keep = false) {
-    return planBuilding(world, progress, col, row, keep)
+  function placement(col: number, row: number, kind: Tile['building'] = 'Hut') {
+    return planBuilding(world, progress, col, row, kind)
   }
 
-  function build(col: number, row: number, stronghold?: string) {
-    stronghold = stronghold?.trim()
-    if (stronghold !== undefined && !validName(stronghold)) return { turns: 0, reason: 'Enter a name' }
-    const plan = placement(col, row, stronghold !== undefined)
+  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: 'Hut' } = { name: 'Hut' }) {
+    const { name } = building
+    const stronghold = name === 'Keep' ? building.stronghold.trim() : undefined
+    if (name === 'Keep' && !validName(stronghold)) return { turns: 0, reason: 'Enter a name' }
+    const plan = placement(col, row, name)
     if ('reason' in plan) return { turns: 0, reason: plan.reason }
     progress.inventory = plan.inventory
     progress.buildings ??= []
-    const name = stronghold ? 'Keep' : 'Hut'
     progress.buildings.push({ col, row, name, stronghold })
     occupy(col, row, name)
     return resolve({ player, turns: 1 })

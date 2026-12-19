@@ -1,4 +1,4 @@
-import { keepSite, validName } from '../buildings/placement'
+import { distance, keepSite, keepSpacing, validName } from '../buildings/placement'
 import { wildResource } from '../resources/gathering'
 import { initialVitals, stewDuration } from '../resources/survival'
 import { baseTool, basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
@@ -238,12 +238,17 @@ export function validResources(world: Adventure['world'], { trees, deposits, har
   if (buildings !== undefined) {
     if (!Array.isArray(buildings)) return false
     const occupied = new Set([player.row * size + player.col])
+    const keeps: typeof buildings = []
     for (const site of buildings) {
       if (!Number.isInteger(site?.col) || !Number.isInteger(site.row)) return false
       const { col, row, name } = site
       const tile = world[row]?.[col]
       const key = row * size + col
       if (!canStand(tile) || occupied.has(key)) return false
+      if (name === 'Keep') {
+        if (keeps.some(other => distance(site, other) < keepSpacing)) return false
+        keeps.push(site)
+      }
       if (site.stronghold !== undefined && (name !== 'Keep' || !validName(site.stronghold) ||
           !keepSite(trees[key] === 0 ? { ...tile, terrain: 'Grass' } : tile))) return false
       if (name !== 'Keep' && (name !== 'Hut' || tile.landmark || tile.encounter ||

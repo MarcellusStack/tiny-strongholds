@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { strongholdAt } from '../src/buildings/placement'
 import { generateWorld, newProgress, resume } from '../src/world'
 
 const grass = () => ({ terrain: 'Grass', elevation: 0, passable: true })
@@ -71,6 +72,13 @@ test('a full salvage pile rejects the entire refund without spending a turn', ()
   expect(progress).toEqual(before)
 })
 
+test('a keep manages huts through the eighth tile, including diagonals', () => {
+  const keep = { name: 'Keep', col: 10, row: 10, stronghold: 'Alder Hall' }
+  const hut = { name: 'Hut', col: 18, row: 18 }
+  const progress = { buildings: [keep, hut, { ...hut, col: 19 }] }
+  expect(strongholdAt(progress, keep)).toEqual({ name: 'Alder Hall', huts: [hut] })
+})
+
 test.each(['Riverside', 'Foothill site'])('found a named keep at %s', landmark => {
   const world = generateWorld('Aldren')
   const row = world.findIndex(line => line.some(tile => tile.landmark === landmark))
@@ -79,8 +87,8 @@ test.each(['Riverside', 'Foothill site'])('found a named keep at %s', landmark =
     .find(p => world[p.row][p.col].passable)
   const progress = newProgress(player)
   const trip = resume(world, progress)
-  expect(trip.build(col, row, '   ').turns).toBe(0)
-  expect(trip.build(col, row, ' Alder Hall ').turns).toBe(1)
+  expect(trip.build(col, row, { name: 'Keep', stronghold: '   ' }).turns).toBe(0)
+  expect(trip.build(col, row, { name: 'Keep', stronghold: ' Alder Hall ' }).turns).toBe(1)
   expect(progress.buildings).toEqual([{ name: 'Keep', stronghold: 'Alder Hall', col, row }])
   expect(progress.inventory.slice(1, 3)).toEqual([null, null])
   expect(progress.elapsed).toBe(1)

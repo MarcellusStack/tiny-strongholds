@@ -8,9 +8,17 @@ export const hutRefund = hutCost.map(({ item, count }) => ({ item, count: Math.f
 
 export const keepCost: Stack[] = [{ item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }]
 export const influence = 8
+export const keepSpacing = 50
 
 export function distance(a: Point, b: Point) {
   return Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row))
+}
+
+export function strongholdAt({ buildings = [] }: Progress, center: Point) {
+  const keep = buildings.find(site => site.name === 'Keep' && distance(site, center) === 0)
+  if (!keep) return
+  const huts = buildings.filter(site => site.name === 'Hut' && distance(site, keep) <= influence)
+  return { name: keep.stronghold ?? 'Stronghold', huts }
 }
 
 export function keepSite(tile: Tile) {
@@ -22,7 +30,8 @@ export function validName(name: unknown) {
   return typeof name === 'string' && name.length <= 32 && !!name.trim() && name === name.trim()
 }
 
-export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, keep: boolean) {
+export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, kind: Tile['building']) {
+  const keep = kind === 'Keep'
   const { player } = progress
   // Without corner cutting every diagonal can be replaced by two cardinal steps.
   function countUnreachableBuildings(blocked?: Tile) {
@@ -47,8 +56,8 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
     return { reason: 'Choose an adjacent tile' }
   if (tile.building || (!keep && tile.landmark) || tile.encounter) return { reason: 'Occupied' }
   if (keep && !keepSite(tile)) return { reason: 'Requires clear grass or foothills' }
-  if (keep && progress.buildings?.some(site => site.name === 'Keep' && distance(site, { col, row }) < 50))
-    return { reason: 'Keep must be 50 tiles away' }
+  if (keep && progress.buildings?.some(site => site.name === 'Keep' && distance(site, { col, row }) < keepSpacing))
+    return { reason: `Keep must be ${keepSpacing} tiles away` }
   if (!keep && tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
   if (!neighbors(world, player).some(p => p.col === col && p.row === row))
     return { reason: 'Blocked approach' }
