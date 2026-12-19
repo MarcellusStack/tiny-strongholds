@@ -1,5 +1,5 @@
 import { canStand, neighbors, type Point } from './neighbors'
-import { hutRefund, planBuilding, validName } from '../buildings/placement'
+import { capacities, hutRefund, isStorage, planBuilding, validName, type Building, type Storage } from '../buildings/placement'
 import { prepareCraft, type Recipe } from '../resources/crafting'
 import { worldTime } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
@@ -69,7 +69,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 }
 
 export type Progress = ReturnType<typeof newProgress> & {
-  buildings?: (Point & { name: 'Keep' | 'Hut', stronghold?: string })[]
+  buildings?: (Point & { name: Building, stronghold?: string, slots?: (Stack | null)[] })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
   loot?: Record<number, Stack[]>
@@ -104,7 +104,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   let player = progress.player
   const { memory } = progress
 
-  function occupy(col: number, row: number, building: 'Keep' | 'Hut') {
+  function occupy(col: number, row: number, building: Building) {
     const tile = world[row][col]
     tile.building = building
     tile.passable = false
@@ -116,17 +116,37 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return planBuilding(world, progress, col, row, kind)
   }
 
-  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: 'Hut' } = { name: 'Hut' }) {
+  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: 'Hut' | Storage } = { name: 'Hut' }) {
     const { name } = building
     const stronghold = name === 'Keep' ? building.stronghold.trim() : undefined
     if (name === 'Keep' && !validName(stronghold)) return { turns: 0, reason: 'Enter a name' }
     const plan = placement(col, row, name)
     if ('reason' in plan) return { turns: 0, reason: plan.reason }
     progress.inventory = plan.inventory
+    for (const slots of plan.stores) slots.splice(0, slots.length, ...plan.stored.splice(0, slots.length))
     progress.buildings ??= []
-    progress.buildings.push({ col, row, name, stronghold })
+    const slots = isStorage(name) ? Array(capacities[name]).fill(null) : undefined
+    progress.buildings.push({ col, row, name, stronghold, slots })
     occupy(col, row, name)
     return resolve({ player, turns: 1 })
+  }
+
+  function storageAt(col: number, row: number) {
+    const site = progress.buildings?.find(site => site.col === col && site.row === row)
+    if (site?.slots && neighbors(world, site).some(p => p.col === player.col && p.row === player.row))
+      return site.slots
+  }
+
+  function moveStack(col: number, row: number, action: 'Deposit' | 'Withdraw', index: number, count: number) {
+    const slots = storageAt(col, row)
+    if (!slots) return 0
+    const [from, to] = action === 'Deposit' ? [progress.inventory, slots] : [slots, progress.inventory]
+    const stack = from[index]
+    if (!stack || !Number.isInteger(count) || count < 1 || count > stack.count) return 0
+    const moved = pack(to, { item: stack.item, count })
+    stack.count -= moved
+    if (!stack.count) from[index] = null
+    return moved
   }
 
   function canDismantle(col: number, row: number) {
@@ -415,7 +435,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
   return {
-    placement, build, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
+    placement, build, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },
@@ -564,7 +584,7 @@ function gatheringTool(tile: Tile) {
 }
 
 export type Tile = {
-  building?: 'Keep' | 'Hut'
+  building?: Building
   threat?: string
   encounter?: string
   landmark?: 'Trading village' | 'Riverside' | 'Foothill site' | 'Hunt area' | 'Surface ore' | 'Ruins' | 'Shrine' | 'Abandoned camp'

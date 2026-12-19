@@ -1,7 +1,7 @@
 import type { Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { hutCost, influence, keepAt, keepCost, strongholdAt } from '../buildings/placement'
+import { costs, influence, isStorage, keepAt, strongholdAt, type Building } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
@@ -14,6 +14,9 @@ import Bridge from '../../rendering/bridge.svg?no-inline'
 import Road from './road.svg?no-inline'
 import Keep from '../../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
 import Hut from '../../assets/Environment/Buildings/House Small/env_buildings_house_small.png'
+import Chest from './chest.svg?no-inline'
+import Storehouse from '../../assets/Environment/Buildings/House Big/env_buildings_house_big.png'
+import Warehouse from '../../assets/Environment/Buildings/Tower/env_buildings_tower.png'
 import village from '../../assets/Environment/Buildings/Village/env_buildings_village.png'
 import Woodland from '../../assets/Environment/Terrain/Trees/env_trees_pines.png'
 import Brush from '../../assets/Environment/Terrain/Trees/env_trees_oaks.png'
@@ -21,7 +24,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Keep, Hut, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Keep, Hut, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -137,7 +140,7 @@ export class KeepScene extends Phaser.Scene {
       }
       return route
     }
-    let placing: 'Keep' | 'Hut' | undefined
+    let placing: Building | undefined
     const area = this.add.graphics().setDepth(sceneryDepth - 1)
     function showInfluence(col: number, row: number) {
       const { x, y } = position(col, row)
@@ -470,7 +473,7 @@ export class KeepScene extends Phaser.Scene {
       placing = undefined
       showPlayer()
       draw()
-      showSelection(name ? name.trim() + ' founded' : 'Hut built')
+      showSelection(name ? name.trim() + ' founded' : building.name + ' built')
       const { x, y } = position(col, row)
       const glow = this.add.polygon(x, y, diamond, 0xffda85, 0.75).setOrigin(0).setDepth(playerDepth)
       this.tweens.add({ targets: glow, alpha: 0, y: y - 64, duration: 450, onComplete: () => glow.destroy() })
@@ -485,16 +488,21 @@ export class KeepScene extends Phaser.Scene {
       highlight.setVisible(!!selection)
       if (placing) {
         const keep = placing === 'Keep'
-        const cost = (keep ? keepCost : hutCost).map(stack => stack.count + ' ' + stack.item).join(' · ')
-        let details = (keep ? 'Wooden Keep' : 'Hut') + ' · 1 turn\n' + cost + '\n'
+        const plan = selection && trip.placement(selection.col, selection.row, placing)
+        const available = plan && 'available' in plan ? plan.available : undefined
+        const cost = costs[placing].map((stack, i) =>
+          (available ? available[i] + '/' : '') + stack.count + ' ' + stack.item).join(' · ')
+        let details = (keep ? 'Wooden Keep' : placing) + ' · 1 turn\n'
+        if (available) details += 'Pack + storage (5 tiles)\n'
+        details += cost + '\n'
         if (keep) details += 'Influence: ' + influence + ' tiles\n'
         let confirm
         if (selection) {
           const { col, row } = selection
           const { x, y } = position(col, row)
-          const { reason } = trip.placement(col, row, placing)
+          const reason = plan?.reason
           if (keep && !reason) showInfluence(col, row)
-          if (!keep && !reason) details += hutLocation(col, row) + '\n'
+          if (placing === 'Hut' && !reason) details += hutLocation(col, row) + '\n'
           highlight.setPosition(x, y).setStrokeStyle(8, reason ? 0xda6456 : 0xffffff)
           details += (trip.inspect(col, row)?.tile.terrain ?? 'Unexplored') + ' (' + col + ', ' + row + ')\n' + (reason ?? 'Ready')
           if (!reason) confirm = confirmBuild
@@ -519,6 +527,20 @@ export class KeepScene extends Phaser.Scene {
         details += '\n' + terrain + ' · Elevation ' + elevation
         for (const hut of settlement.huts) details += '\nHut (' + hut.col + ', ' + hut.row + ')'
         return panel.show(details)
+      }
+      if (isStorage(view.tile.building) && !map) {
+        const slots = trip.storageAt(col, row)
+        details += (message ?? view.tile.building) + '\n'
+        if (!slots) return panel.show(details + 'Move adjacent on an open side.')
+        details += slots.filter(Boolean).length + '/' + slots.length + ' slots'
+        return panel.show(details, { storage: {
+          Deposit: progress.inventory, Withdraw: slots,
+          move(action, index, count) {
+            const moved = trip.moveStack(col, row, action, index, count)
+            if (moved) save()
+            showSelection(moved < count ? view.tile.building + ' · Destination full' : undefined)
+          },
+        } })
       }
       if (view.tile.building === 'Hut' && !map) {
         const nearby = trip.canDismantle(col, row)

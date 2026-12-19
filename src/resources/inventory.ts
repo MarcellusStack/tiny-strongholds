@@ -69,6 +69,10 @@ export function validStack(stack: unknown): stack is Stack {
 
 export function validSupplies({ inventory, gold }: { inventory?: unknown, gold?: unknown }) {
   return typeof gold === 'number' && Number.isSafeInteger(gold) && gold >= 0 &&
-    Array.isArray(inventory) && inventory.length === 12 &&
+    validSlots(inventory, 12)
+}
+
+export function validSlots(inventory: unknown, capacity: number) {
+  return Array.isArray(inventory) && inventory.length === capacity &&
     Array.from(inventory).every(stack => stack === null || (validStack(stack) && stack.count <= limits[stack.item]))
 }

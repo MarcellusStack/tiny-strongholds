@@ -1,4 +1,6 @@
 .build { display: grid; gap: 0.25rem; flex: none; }
+.build dialog[open] { display: grid; gap: 0.5rem; }
+.build dialog button { padding-inline: 1rem; }
 .selection output { overflow-wrap: anywhere; max-height: 10rem; overflow: auto; }
 .inspection dialog form { flex-direction: column; }
 .inspection dialog input { display: block; width: 100%; margin-top: 0.5rem; }

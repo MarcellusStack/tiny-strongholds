@@ -4,6 +4,42 @@ import { generateWorld, newProgress, resume } from '../src/world'
 
 const grass = () => ({ terrain: 'Grass', elevation: 0, passable: true })
 
+test.each([['Chest', 20], ['Storehouse', 50], ['Warehouse', 100]])('%s transfers partial stacks for free', (name, capacity) => {
+  const progress = newProgress({ col: 0, row: 0 })
+  progress.inventory[1].count = 30
+  progress.inventory[2].count = 30
+  const trip = resume([[grass(), grass()]], progress)
+  expect(trip.build(1, 0, { name }).turns).toBe(1)
+  const slots = progress.buildings[0].slots
+  expect(slots).toHaveLength(capacity)
+  const wood = progress.inventory[1].count
+  expect(trip.moveStack(1, 0, 'Deposit', 1, 3)).toBe(3)
+  expect(trip.moveStack(1, 0, 'Withdraw', 0, 1)).toBe(1)
+  expect(slots[0]).toEqual({ item: 'Wood', count: 2 })
+  expect(progress.inventory[1].count).toBe(wood - 2)
+  expect(progress.elapsed).toBe(1)
+})
+
+test('only stores within five tiles of the site supply a confirmed build', () => {
+  const progress = newProgress({ col: 1, row: 1 })
+  progress.inventory[1].count = 1
+  progress.buildings = [5, 6].map(col => ({
+    name: 'Chest', col, row: 0, slots: [{ item: 'Wood', count: 5 }, ...Array(19).fill(null)],
+  }))
+  const trip = resume([Array.from({ length: 7 }, grass), Array.from({ length: 7 }, grass)], progress)
+  const before = structuredClone(progress)
+  expect(trip.placement(0, 0).available).toEqual([6, 4])
+  expect(trip.build(0, 0, { name: 'Keep', stronghold: 'West' }).reason).toBe('Missing 2 Wood')
+  expect(trip.moveStack(5, 0, 'Withdraw', 0, 1)).toBe(0)
+  expect(progress).toEqual(before)
+  expect(trip.build(0, 0).turns).toBe(1)
+  expect(trip.build(0, 0).turns).toBe(0)
+  expect(progress.inventory[1]).toBeNull()
+  expect(progress.buildings[0].slots[0].count).toBe(2)
+  expect(progress.buildings[1].slots[0].count).toBe(5)
+  expect(progress.elapsed).toBe(1)
+})
+
 test('a hut consumes materials once and blocks walking after reload', () => {
   const progress = newProgress({ col: 0, row: 0 })
   const trip = resume([[grass(), grass()]], progress)

@@ -2,13 +2,13 @@ import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { worldTime } from '../core/clock'
 import type { Stack } from '../resources/inventory'
-import { hutRefund } from '../buildings/placement'
+import { capacities, hutRefund, type Building, type Storage } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
 import './Inspection.css'
 
 export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typeof worldTime>,
   onWait: () => void, onClose: () => void, toggleMap: () => void, toggleMarker: () => void,
-  travel: (fast: boolean) => void, stop: () => void, startBuild: (kind: 'Keep' | 'Hut') => void) {
+  travel: (fast: boolean) => void, stop: () => void, startBuild: (kind: Building) => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
   function show(details?: string, options: {
@@ -19,8 +19,13 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
     loot?: { pile: Stack[], take: (item?: Stack['item']) => void }
     placement?: { keep: boolean, confirm?: (name?: string) => void }
     hut?: { dismantle?: () => void }
+    storage?: {
+      Deposit: (Stack | null)[]
+      Withdraw: (Stack | null)[]
+      move: (action: 'Deposit' | 'Withdraw', slot: number, count: number) => void
+    }
   } = {}) {
-    const { map, marked, traveling, harvest, loot, placement, hut } = options
+    const { map, marked, traveling, harvest, loot, placement, hut, storage } = options
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>
@@ -37,6 +42,15 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
         {!map && !traveling && !details && <div className="build">
           <button onClick={() => startBuild('Hut')}>Build hut</button>
           <button onClick={() => startBuild('Keep')}>Found keep</button>
+          <button onClick={() => warning.current?.showModal()}>Storage</button>
+          <dialog ref={warning} aria-label="Build storage">
+            {(Object.keys(capacities) as Storage[]).map(name =>
+              <button key={name} onClick={() => {
+                warning.current?.close()
+                startBuild(name)
+              }}>{name} · {capacities[name]} slots</button>)}
+            <button onClick={() => warning.current?.close()}>Cancel</button>
+          </dialog>
         </div>}
         <output>{details ?? (map ? 'Select a discovered tile to mark it.' : 'No tile selected')}</output>
         {placement && <div className="routes">
@@ -72,6 +86,14 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
+          {storage && <>
+            <strong>Free transfers</strong>
+            {(['Withdraw', 'Deposit'] as const).map(action => storage[action].map((stack, index) =>
+              stack && (stack.count === 1 ? [1] : [stack.count, 1]).map(count =>
+                <button key={action + index + '-' + count} onClick={() => storage.move(action, index, count)}>
+                  {action} {count} {stack.item}
+                </button>)))}
+          </>}
           {hut && <>
             <button disabled={!hut.dismantle} onClick={() => warning.current?.showModal()}>Dismantle</button>
             <dialog ref={warning} aria-label="Dismantle hut" aria-describedby="refund">

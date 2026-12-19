@@ -9,6 +9,17 @@ export const hutRefund = hutCost.map(({ item, count }) => ({ item, count: Math.f
 export const keepCost: Stack[] = [{ item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }]
 export const influence = 8
 export const keepSpacing = 50
+export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
+export type Storage = keyof typeof capacities
+export type Building = 'Hut' | 'Keep' | Storage
+export const costs: Record<Building, Stack[]> = {
+  Hut: hutCost, Keep: keepCost, Chest: [{ item: 'Wood', count: 2 }],
+  Storehouse: hutCost, Warehouse: keepCost,
+}
+
+export function isStorage(name: unknown): name is Storage {
+  return typeof name === 'string' && Object.hasOwn(capacities, name)
+}
 
 export function distance(a: Point, b: Point) {
   return Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row))
@@ -34,7 +45,7 @@ export function validName(name: unknown) {
   return typeof name === 'string' && name.length <= 32 && !!name.trim() && name === name.trim()
 }
 
-export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, kind: Tile['building']) {
+export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, kind: Building) {
   const keep = kind === 'Keep'
   const { player } = progress
   // Without corner cutting every diagonal can be replaced by two cardinal steps.
@@ -67,5 +78,7 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
     return { reason: 'Blocked approach' }
   if (progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
     return { reason: 'Cuts off building access' }
-  return pay(progress, keep ? keepCost : hutCost)
+  const stores = (progress.buildings ?? []).flatMap(site =>
+    site.slots && distance(site, { col, row }) <= 5 ? [site.slots] : [])
+  return { ...pay(progress, costs[kind], stores), stores }
 }

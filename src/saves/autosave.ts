@@ -1,7 +1,7 @@
-import { distance, keepSite, keepSpacing, validName } from '../buildings/placement'
+import { capacities, distance, isStorage, keepSite, keepSpacing, validName } from '../buildings/placement'
 import { wildResource } from '../resources/gathering'
 import { initialVitals, stewDuration } from '../resources/survival'
-import { baseTool, basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
+import { baseTool, basicTools, startingSupplies, validSlots, validStack, validSupplies } from '../resources/inventory'
 import { canStand, depositSize, generateRegion, initialTorch, mineral, newProgress, type Progress, size, startingPlayer, turnsPerTree, woodlandTrees } from '../world'
 
 // Region origins reserve adjacent land without changing generation 1 tile indices.
@@ -251,7 +251,8 @@ export function validResources(world: Adventure['world'], { trees, deposits, har
       }
       if (site.stronghold !== undefined && (name !== 'Keep' || !validName(site.stronghold) ||
           !keepSite(trees[key] === 0 ? { ...tile, terrain: 'Grass' } : tile))) return false
-      if (name !== 'Keep' && (name !== 'Hut' || tile.landmark || tile.encounter ||
+      if (isStorage(name) ? !validSlots(site.slots, capacities[name]) : site.slots !== undefined) return false
+      if (name !== 'Keep' && ((name !== 'Hut' && !isStorage(name)) || tile.landmark || tile.encounter ||
           (tile.terrain !== 'Grass' && trees[key] !== 0))) return false
       occupied.add(key)
     }

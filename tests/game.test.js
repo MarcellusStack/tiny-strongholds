@@ -1366,6 +1366,26 @@ test.each(devices)('found a second keep beside a wilderness hut at %i × %i', as
   expect(await page.locator('.clock').innerText()).toContain('Turn 14')
 }, 20000)
 
+test.each(devices)('store supplies at %i × %i', async (width, height, touch) => {
+  const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
+  const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
+  await activate(button('Storage'))
+  await activate(button('Chest · 20 slots'))
+  await site()
+  await activate(button('Confirm'))
+  await activate(button('Deposit 6 Wood'))
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  await activate(button('Withdraw 1 Wood'))
+  await button('Withdraw 5 Wood').waitFor()
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await page.getByText('Tap the keep').waitFor()
+  await site()
+  await button('Withdraw 5 Wood').waitFor()
+  await button('Deposit 1 Wood').waitFor()
+  expect(await page.locator('.clock').innerText()).toContain('Turn 2')
+}, 20000)
+
 test.each(devices)('place a hut at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   const details = page.locator('.inspection output')
