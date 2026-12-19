@@ -1,7 +1,7 @@
 import type { Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { hutCost, influence, keepCost, strongholdAt } from '../buildings/placement'
+import { hutCost, influence, keepAt, keepCost, strongholdAt } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
@@ -476,8 +476,8 @@ export class KeepScene extends Phaser.Scene {
       this.tweens.add({ targets: glow, alpha: 0, y: y - 64, duration: 450, onComplete: () => glow.destroy() })
     }
     function hutLocation(col: number, row: number) {
-      const owner = strongholdAt(progress, { col, row })
-      return owner ? 'Stronghold: ' + owner.name : 'Wilderness'
+      const keep = keepAt(progress, { col, row })
+      return keep ? `Stronghold: ${keep.stronghold ?? 'Stronghold'} (${keep.col}, ${keep.row})` : 'Wilderness'
     }
 
     function showSelection(message?: string) {

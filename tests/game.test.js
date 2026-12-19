@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { beforeAll, expect, onTestFinished, test } from 'vitest'
+import { strongholdAt } from '../src/buildings/placement'
 
 let browser
 let url
@@ -1357,7 +1358,11 @@ test.each(devices)('found a second keep beside a wilderness hut at %i × %i', as
   await select(512, 304)
   expect(await details.innerText()).toMatch(/East.*Managed huts: 1.*Hut \(128, 129\)/s)
   await select(128, 240)
-  expect(await details.innerText()).toContain('Stronghold: East')
+  expect(await details.innerText()).toContain('Stronghold: East (130, 128)')
+  const saved = await legacySlot(page)
+  expect(strongholdAt(saved, { col: 80, row: 128 })).toEqual({
+    name: 'West', huts: [{ name: 'Hut', col: 80, row: 129 }],
+  })
   expect(await page.locator('.clock').innerText()).toContain('Turn 14')
 }, 20000)
 
