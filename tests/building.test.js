@@ -32,3 +32,29 @@ test('missing stone leaves wood in the pack', () => {
   expect(trip.build(1, 0)).toEqual({ turns: 0, reason: 'Missing 2 Stone' })
   expect(progress.inventory[1].count).toBe(8)
 })
+
+test('a remembered hut can only be dismantled once from a reachable neighbor', () => {
+  const progress = newProgress({ col: 0, row: 0 })
+  progress.buildings = [{ name: 'Hut', col: 9, row: 0 }]
+  const world = [Array.from({ length: 10 }, grass)]
+  const trip = resume(world, progress)
+  expect(trip.inspect(9, 0).tile.building).toBe('Hut')
+  expect(trip.dismantle(9, 0).turns).toBe(0)
+  expect(progress.elapsed).toBe(0)
+  for (let col = 1; col <= 8; col++) trip.walk(col, 0)
+  expect(trip.dismantle(9, 0).turns).toBe(1)
+  expect(trip.dismantle(9, 0).turns).toBe(0)
+  expect(progress.elapsed).toBe(9)
+  expect(progress.inventory.slice(1, 3)).toEqual([{ item: 'Wood', count: 10 }, { item: 'Stone', count: 5 }])
+  expect(trip.placement(9, 0).reason).toBeUndefined()
+})
+
+test('refund overflow joins existing loot on the cleared tile', () => {
+  const progress = newProgress({ col: 0, row: 0 })
+  progress.buildings = [{ name: 'Hut', col: 1, row: 0 }]
+  progress.inventory.fill({ item: 'Bread', count: 20 })
+  progress.loot = { 1: [{ item: 'Wood', count: 3 }] }
+  const trip = resume([[grass(), grass()]], progress)
+  expect(trip.dismantle(1, 0).turns).toBe(1)
+  expect(trip.inspect(1, 0).loot).toEqual([{ item: 'Wood', count: 5 }, { item: 'Stone', count: 1 }])
+})

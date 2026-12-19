@@ -488,6 +488,20 @@ export class KeepScene extends Phaser.Scene {
       let details = `Tile (${col}, ${row})\n`
       if (!view) return panel.show(details + 'Unexplored' + via, !!savedExploration)
       const { terrain, elevation, landmark } = view.tile
+      if (view.tile.building === 'Hut' && !savedExploration) {
+        const nearby = trip.canDismantle(col, row)
+        details += (message ?? 'Hut') + ' · Level 1\nHousing: 1\nDismantle · 1 turn'
+        if (!nearby) details += '\nMove adjacent on an open side.'
+        function dismantle() {
+          cancel()
+          const result = trip.dismantle(col, row)
+          showPlayer()
+          draw()
+          showSelection(result.turns ? 'Hut dismantled' : undefined)
+        }
+        return panel.show(details, false, undefined, false, undefined, undefined, undefined,
+          { dismantle: nearby ? dismantle : undefined })
+      }
       if (!view.visible) details += 'Remembered\n'
       const { herbs, fishIn } = view.stock ?? {}
       if (herbs !== undefined) details += herbs ? 'Wild herbs\n' : 'Herbs · Already picked\n'

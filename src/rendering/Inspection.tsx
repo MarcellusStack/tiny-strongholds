@@ -2,6 +2,7 @@ import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { worldTime } from '../core/clock'
 import type { Stack } from '../resources/inventory'
+import { hutRefund } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
 import './Inspection.css'
 
@@ -11,7 +12,8 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
   function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: Harvest,
-    loot?: { pile: Stack[], take: (item?: Stack['item']) => void }, placement?: { confirm?: () => void }) {
+    loot?: { pile: Stack[], take: (item?: Stack['item']) => void }, placement?: { confirm?: () => void },
+    hut?: { dismantle?: () => void }) {
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>
@@ -46,6 +48,17 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
+          {hut && <>
+            <button disabled={!hut.dismantle} onClick={() => warning.current?.showModal()}>Dismantle</button>
+            <dialog ref={warning} aria-label="Dismantle hut" aria-describedby="refund">
+              <div id="refund">Dismantle this hut for 1 turn? Recover {hutRefund.map(s => s.count + ' ' + s.item).join(' and ')}. Excess stays on the tile.</div>
+              <button onClick={() => warning.current?.close()}>Cancel</button>
+              <button onClick={() => {
+                warning.current?.close()
+                hut.dismantle?.()
+              }}>Confirm</button>
+            </dialog>
+          </>}
           {loot && <>
             <strong>Loot · 1 turn</strong>
             <button onClick={() => loot.take()}>Take All</button>

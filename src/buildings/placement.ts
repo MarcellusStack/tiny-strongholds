@@ -4,6 +4,7 @@ import type { Progress, Tile } from '../world'
 import { canStand, neighbors, type Point } from '../world/neighbors'
 
 export const hutCost: Stack[] = [{ item: 'Wood', count: 4 }, { item: 'Stone', count: 2 }]
+export const hutRefund = hutCost.map(({ item, count }) => ({ item, count: Math.floor(count / 2) }))
 
 export function planHut(world: Tile[][], progress: Progress, col: number, row: number) {
   const { player } = progress
