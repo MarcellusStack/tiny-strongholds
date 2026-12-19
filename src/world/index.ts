@@ -1,5 +1,5 @@
 import { canStand, neighbors, type Point } from './neighbors'
-import { hutRefund, planHut } from '../buildings/placement'
+import { hutRefund, planBuilding, validName } from '../buildings/placement'
 import { prepareCraft, type Recipe } from '../resources/crafting'
 import { worldTime } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
@@ -69,7 +69,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 }
 
 export type Progress = ReturnType<typeof newProgress> & {
-  buildings?: (Point & { name: 'Keep' | 'Hut' })[]
+  buildings?: (Point & { name: 'Keep' | 'Hut', stronghold?: string })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
   loot?: Record<number, Stack[]>
@@ -112,17 +112,20 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
 
-  function placement(col: number, row: number) {
-    return planHut(world, progress, col, row)
+  function placement(col: number, row: number, keep = false) {
+    return planBuilding(world, progress, col, row, keep)
   }
 
-  function build(col: number, row: number) {
-    const plan = placement(col, row)
+  function build(col: number, row: number, stronghold?: string) {
+    stronghold = stronghold?.trim()
+    if (stronghold !== undefined && !validName(stronghold)) return { turns: 0, reason: 'Enter a name' }
+    const plan = placement(col, row, stronghold !== undefined)
     if ('reason' in plan) return { turns: 0, reason: plan.reason }
     progress.inventory = plan.inventory
     progress.buildings ??= []
-    progress.buildings.push({ col, row, name: 'Hut' })
-    occupy(col, row, 'Hut')
+    const name = stronghold ? 'Keep' : 'Hut'
+    progress.buildings.push({ col, row, name, stronghold })
+    occupy(col, row, name)
     return resolve({ player, turns: 1 })
   }
 

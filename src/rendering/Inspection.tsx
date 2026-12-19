@@ -8,7 +8,7 @@ import './Inspection.css'
 
 export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typeof worldTime>,
   onWait: () => void, onClose: () => void, toggleMap: () => void, toggleMarker: () => void,
-  travel: (fast: boolean) => void, stop: () => void, startBuild: () => void) {
+  travel: (fast: boolean) => void, stop: () => void, startBuild: (kind: 'Keep' | 'Hut') => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
   function show(details?: string, options: {
@@ -17,7 +17,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
     traveling?: boolean
     harvest?: Harvest
     loot?: { pile: Stack[], take: (item?: Stack['item']) => void }
-    placement?: { confirm?: () => void }
+    placement?: { keep: boolean, confirm?: (name?: string) => void }
     hut?: { dismantle?: () => void }
   } = {}) {
     const { map, marked, traveling, harvest, loot, placement, hut } = options
@@ -34,10 +34,27 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
         {!placement && !traveling && <button aria-label={map ? 'Back' : 'World map'} onClick={toggleMap}>{map ? 'Back' : 'Map'}</button>}
       </div>
       <div className="selection">
-        {!map && !traveling && !details && <button onClick={startBuild}>Build hut</button>}
+        {!map && !traveling && !details && <div className="build">
+          <button onClick={() => startBuild('Hut')}>Build hut</button>
+          <button onClick={() => startBuild('Keep')}>Found keep</button>
+        </div>}
         <output>{details ?? (map ? 'Select a discovered tile to mark it.' : 'No tile selected')}</output>
         {placement && <div className="routes">
-          <button disabled={!placement.confirm} onClick={placement.confirm}>Confirm</button>
+          {placement.keep ? <>
+            <button disabled={!placement.confirm} onClick={() => warning.current?.showModal()}>Name keep</button>
+            <dialog ref={warning} aria-label="Found a stronghold">
+              <form onSubmit={event => {
+                event.preventDefault()
+                placement.confirm?.(event.currentTarget.stronghold.value)
+              }}>
+                <label>Stronghold name<input name="stronghold" required pattern=".*\S.*" maxLength={32} enterKeyHint="done" /></label>
+                <div>
+                  <button type="button" onClick={() => warning.current?.close()}>Back</button>
+                  <button>Found</button>
+                </div>
+              </form>
+            </dialog>
+          </> : <button disabled={!placement.confirm} onClick={() => placement.confirm?.()}>Confirm</button>}
           <button onClick={onClose}>Cancel</button>
         </div>}
         {map && marked !== undefined && <>

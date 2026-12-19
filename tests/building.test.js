@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { newProgress, resume } from '../src/world'
+import { generateWorld, newProgress, resume } from '../src/world'
 
 const grass = () => ({ terrain: 'Grass', elevation: 0, passable: true })
 
@@ -69,4 +69,20 @@ test('a full salvage pile rejects the entire refund without spending a turn', ()
   const before = structuredClone(progress)
   expect(trip.dismantle(1, 0)).toEqual({ turns: 0, reason: 'Loot pile full' })
   expect(progress).toEqual(before)
+})
+
+test.each(['Riverside', 'Foothill site'])('found a named keep at %s', landmark => {
+  const world = generateWorld('Aldren')
+  const row = world.findIndex(line => line.some(tile => tile.landmark === landmark))
+  const col = world[row].findIndex(tile => tile.landmark === landmark)
+  const player = [{ col: col - 1, row }, { col: col + 1, row }, { col, row: row - 1 }, { col, row: row + 1 }]
+    .find(p => world[p.row][p.col].passable)
+  const progress = newProgress(player)
+  const trip = resume(world, progress)
+  expect(trip.build(col, row, '   ').turns).toBe(0)
+  expect(trip.build(col, row, ' Alder Hall ').turns).toBe(1)
+  expect(progress.buildings).toEqual([{ name: 'Keep', stronghold: 'Alder Hall', col, row }])
+  expect(progress.inventory.slice(1, 3)).toEqual([null, null])
+  expect(progress.elapsed).toBe(1)
+  expect(trip.walk(col, row).turns).toBe(0)
 })

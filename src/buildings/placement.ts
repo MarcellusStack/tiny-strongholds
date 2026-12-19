@@ -6,7 +6,23 @@ import { canStand, neighbors, type Point } from '../world/neighbors'
 export const hutCost: Stack[] = [{ item: 'Wood', count: 4 }, { item: 'Stone', count: 2 }]
 export const hutRefund = hutCost.map(({ item, count }) => ({ item, count: Math.floor(count / 2) }))
 
-export function planHut(world: Tile[][], progress: Progress, col: number, row: number) {
+export const keepCost: Stack[] = [{ item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }]
+export const influence = 8
+
+export function distance(a: Point, b: Point) {
+  return Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row))
+}
+
+export function keepSite(tile: Tile) {
+  return !tile.encounter && (!tile.landmark || tile.landmark === 'Riverside' || tile.landmark === 'Foothill site') &&
+    (tile.terrain === 'Grass' || tile.terrain === 'Foothills')
+}
+
+export function validName(name: unknown) {
+  return typeof name === 'string' && name.length <= 32 && !!name.trim() && name === name.trim()
+}
+
+export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, keep: boolean) {
   const { player } = progress
   // Without corner cutting every diagonal can be replaced by two cardinal steps.
   function countUnreachableBuildings(blocked?: Tile) {
@@ -29,11 +45,14 @@ export function planHut(world: Tile[][], progress: Progress, col: number, row: n
   const tile = world[row]?.[col]
   if (Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) !== 1 || !tile)
     return { reason: 'Choose an adjacent tile' }
-  if (tile.building || tile.landmark || tile.encounter) return { reason: 'Occupied' }
-  if (tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
+  if (tile.building || (!keep && tile.landmark) || tile.encounter) return { reason: 'Occupied' }
+  if (keep && !keepSite(tile)) return { reason: 'Requires clear grass or foothills' }
+  if (keep && progress.buildings?.some(site => site.name === 'Keep' && distance(site, { col, row }) < 50))
+    return { reason: 'Keep must be 50 tiles away' }
+  if (!keep && tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
   if (!neighbors(world, player).some(p => p.col === col && p.row === row))
     return { reason: 'Blocked approach' }
   if (progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
     return { reason: 'Cuts off building access' }
-  return pay(progress, hutCost)
+  return pay(progress, keep ? keepCost : hutCost)
 }

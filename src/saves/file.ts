@@ -63,7 +63,7 @@ export function readSave(json: string) {
     save.buildings = []
     for (const building of data.buildings) {
       if ((building?.name !== 'Keep' && building?.name !== 'Hut') || !validPoint(building)) throw invalid
-      save.buildings.push({ name: building.name, col: building.col, row: building.row })
+      save.buildings.push({ name: building.name, stronghold: building.stronghold, col: building.col, row: building.row })
     }
   }
   if (data.version >= 7) {

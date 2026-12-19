@@ -1,3 +1,4 @@
+import { keepSite, validName } from '../buildings/placement'
 import { wildResource } from '../resources/gathering'
 import { initialVitals, stewDuration } from '../resources/survival'
 import { baseTool, basicTools, startingSupplies, validStack, validSupplies } from '../resources/inventory'
@@ -243,6 +244,8 @@ export function validResources(world: Adventure['world'], { trees, deposits, har
       const tile = world[row]?.[col]
       const key = row * size + col
       if (!canStand(tile) || occupied.has(key)) return false
+      if (site.stronghold !== undefined && (name !== 'Keep' || !validName(site.stronghold) ||
+          !keepSite(trees[key] === 0 ? { ...tile, terrain: 'Grass' } : tile))) return false
       if (name !== 'Keep' && (name !== 'Hut' || tile.landmark || tile.encounter ||
           (tile.terrain !== 'Grass' && trees[key] !== 0))) return false
       occupied.add(key)

@@ -106,6 +106,9 @@ test('import accepts a hut on grass and rejects overlapping structures', () => {
   }
   const read = buildings => readSave(JSON.stringify({ ...file, buildings }))
   expect(read([hut]).save.buildings).toEqual([hut])
+  const keep = { ...hut, name: 'Keep', stronghold: 'Alder Hall' }
+  expect(read([keep]).save.buildings).toEqual([keep])
+  expect(() => read([{ ...keep, stronghold: ' ' }])).toThrow('Invalid save')
   expect(() => read([hut, hut])).toThrow('Invalid save')
   expect(() => read([{ ...hut, col: 129 }])).toThrow('Invalid save')
 })

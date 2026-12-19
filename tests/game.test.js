@@ -1309,6 +1309,28 @@ test('retry a partial merge in a full inventory and keep the overflow on reload'
   await button('Slot 2: Bread × 20').waitFor()
 }, 20000)
 
+test.each(devices)('found a stronghold at %i × %i', async (width, height, touch) => {
+  const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
+  const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
+  await activate(button('Found keep'))
+  await site()
+  const details = page.locator('.inspection output')
+  expect(await details.innerText()).toContain('8 Wood · 4 Stone')
+  await activate(button('Name keep'))
+  const name = page.getByLabel('Stronghold name')
+  await activate(name)
+  await page.keyboard.insertText('Oak Hill')
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  await activate(button('Found'))
+  await page.getByText(/Oak Hill founded/).waitFor()
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await page.getByText('Tap the keep').waitFor()
+  await site()
+  expect(await details.innerText()).toMatch(/Oak Hill.*Influence: 8 tiles.*Population cap: 5/s)
+  expect(await page.locator('.clock').innerText()).toContain('Turn 2')
+}, 20000)
+
 test.each(devices)('place a hut at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   const details = page.locator('.inspection output')
