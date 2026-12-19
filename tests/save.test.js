@@ -96,3 +96,16 @@ test('import keeps remembered grass separate from regrown woodland and restores 
   expect(() => read({ growth: { 32896: 1 } })).toThrow('Invalid save')
   expect(() => read({ rememberedGrass: [32896] })).toThrow('Invalid save')
 })
+
+test('import accepts a hut on grass and rejects overlapping structures', () => {
+  const seed = '2'
+  const hut = { name: 'Hut', col: 130, row: 128 }
+  const file = {
+    version: 1, generation: 1, seed, id: 'hut', elapsed: 1, player: startingPlayer,
+    randomState: generateRegion(seed).randomState, memory: [], pins: [],
+  }
+  const read = buildings => readSave(JSON.stringify({ ...file, buildings }))
+  expect(read([hut]).save.buildings).toEqual([hut])
+  expect(() => read([hut, hut])).toThrow('Invalid save')
+  expect(() => read([{ ...hut, col: 129 }])).toThrow('Invalid save')
+})

@@ -1,10 +1,11 @@
-import { pay, prepareCraft, type Recipe } from '../resources/crafting'
+import { canStand, neighbors, type Point } from './neighbors'
+import { planHut } from '../buildings/placement'
+import { prepareCraft, type Recipe } from '../resources/crafting'
 import { worldTime } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
 import { wildStock } from '../resources/gathering'
 import { baseTool, collect, pack, startingSupplies, type Stack } from '../resources/inventory'
 
-export const hutCost: Stack[] = [{ item: 'Wood', count: 4 }, { item: 'Stone', count: 2 }]
 export const size = 256
 export const home = size / 2
 export const woodlandTrees = 3
@@ -14,25 +15,9 @@ export const initialTorch = { torchTurns: 30, torchLit: false }
 // The village's two-tile clearing leaves another open step beyond the player.
 export const startingPlayer = { col: home + 1, row: home, identity: 'Aldren (Human) Waldläufer' }
 
-export function canStand(tile: Tile | undefined) {
-  return tile?.passable && tile.landmark !== 'Trading village'
-}
+export { canStand }
 
-type Point = { col: number, row: number }
 type Destination = Point & { via?: Point }
-
-function neighbors(world: Tile[][], from: Point) {
-  const steps: Point[] = []
-  for (let row = from.row - 1; row <= from.row + 1; row++) {
-    for (let col = from.col - 1; col <= from.col + 1; col++) {
-      if (col === from.col && row === from.row || !canStand(world[row]?.[col])) continue
-      if (col !== from.col && row !== from.row &&
-        (!canStand(world[from.row][col]) || !canStand(world[row][from.col]))) continue
-      steps.push({ col, row })
-    }
-  }
-  return steps
-}
 
 export function destinations(world: Tile[][], player: typeof startingPlayer, plannedVia?: Point) {
   const steps: Destination[] = neighbors(world, player)
@@ -122,35 +107,8 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
 
-  // Without corner cutting every diagonal can be replaced by two cardinal steps.
-  function accessible(blocked?: Tile) {
-    const pending = new Set(progress.buildings?.map(({ col, row }) => world[row][col]))
-    const seen = new Set([world[player.row][player.col]])
-    const queue: Point[] = [player]
-    for (const { col, row } of queue) {
-      if (!pending.size) break
-      for (const [x, y] of [[col + 1, row], [col - 1, row], [col, row + 1], [col, row - 1]]) {
-        const tile = world[y]?.[x]
-        if (!tile || tile === blocked || seen.has(tile)) continue
-        if (pending.delete(tile) || !canStand(tile)) continue
-        seen.add(tile)
-        queue.push({ col: x, row: y })
-      }
-    }
-    return pending.size
-  }
-
   function placement(col: number, row: number) {
-    const tile = world[row]?.[col]
-    if (Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) !== 1 || !tile)
-      return { reason: 'Choose an adjacent tile' }
-    if (tile.building || tile.landmark || tile.encounter) return { reason: 'Occupied' }
-    if (tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
-    if (!neighbors(world, player).some(p => p.col === col && p.row === row))
-      return { reason: 'Blocked approach' }
-    if (progress.buildings?.length && accessible(tile) > accessible())
-      return { reason: 'Cuts off building access' }
-    return pay(progress, hutCost)
+    return planHut(world, progress, col, row)
   }
 
   function build(col: number, row: number) {
