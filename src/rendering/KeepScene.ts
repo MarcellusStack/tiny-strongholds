@@ -1,7 +1,7 @@
 import type { Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
+import { hutCost, canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
@@ -11,6 +11,7 @@ import river from '../../assets/Environment/Terrain/Main/env_terrain_water.png'
 import Water from '../../rendering/ripples.svg?no-inline'
 import Bridge from '../../rendering/bridge.svg?no-inline'
 import Road from './road.svg?no-inline'
+import Hut from '../../assets/Environment/Buildings/House Small/env_buildings_house_small.png'
 import village from '../../assets/Environment/Buildings/Village/env_buildings_village.png'
 import Woodland from '../../assets/Environment/Terrain/Trees/env_trees_pines.png'
 import Brush from '../../assets/Environment/Terrain/Trees/env_trees_oaks.png'
@@ -18,7 +19,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Hut, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -134,16 +135,17 @@ export class KeepScene extends Phaser.Scene {
       }
       return route
     }
+    let placing = false
     const showPlayer = () => {
       const point = position(player.col, player.row)
       knightSprite.setPosition(point.x, point.y)
       name.setPosition(point.x, point.y - 3 * halfHeight - 2)
-      const steps = trip.steps()
+      const steps = trip.steps().filter(step => !placing || (!step.via && !trip.placement(step.col, step.row).reason))
       for (const [index, step] of steps.entries()) {
         const tile = highlights[index] ??= this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
           .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1)
         const { x, y } = position(step.col, step.row)
-        tile.setPosition(x, y).setVisible(true).setFillStyle(0xffda85, step.via ? 0.32 : 0.18)
+        tile.setPosition(x, y).setVisible(true).setFillStyle(0xffda85, placing ? 0.48 : step.via ? 0.32 : 0.18)
       }
       for (const tile of highlights.slice(steps.length)) tile.setVisible(false)
     }
@@ -230,7 +232,7 @@ export class KeepScene extends Phaser.Scene {
           tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (terrain === 'Road' || col !== player.col || row !== player.row))
           if (!rough) {
             const scale = wet || terrain === 'Road' || terrain === 'Brush' || terrain === 'Woodland' ? 1 : 0.9
-            tile.scenery.setTexture(terrain).setScale(scale).setDepth(sceneryDepth + y).setAlpha(light)
+            tile.scenery.setTexture(view.tile.building === 'Hut' ? 'Hut' : terrain).setScale(scale).setDepth(sceneryDepth + y).setAlpha(light)
               .setPosition(x, y - (tile.scenery.height / 2 - halfHeight) * scale)
           }
         }
@@ -295,6 +297,9 @@ export class KeepScene extends Phaser.Scene {
       draw()
       showSelection()
     }, () => {
+      cancel()
+      placing = false
+      showPlayer()
       selection = undefined
       preview.clear()
       highlight.setVisible(false)
@@ -322,7 +327,12 @@ export class KeepScene extends Phaser.Scene {
       save()
       draw()
       showSelection()
-    }, travel, stop)
+    }, travel, stop, () => {
+      placing = true
+      recenter()
+      showPlayer()
+      showSelection()
+    })
     if (progress.journey) {
       panel.show(`${progress.journey.fast ? 'Fast travel' : 'Travel'} paused\nOpen Map to continue`)
     }
@@ -395,7 +405,7 @@ export class KeepScene extends Phaser.Scene {
       drag = { pointer, x: camera.scrollX, y: camera.scrollY }
       const tile = targetAt(pointer)
       pressed = tile ? { pointer, ...tile } : undefined
-      if (tile && !savedExploration) previewRoute(tile)
+      if (tile && !savedExploration && !placing) previewRoute(tile)
     })
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (pointer === stopTap && pointer.getDistance() >= dragThreshold) stopTap = undefined
@@ -420,7 +430,7 @@ export class KeepScene extends Phaser.Scene {
       cancel()
       if (!start || start.pointer !== pointer || pointer.wasCanceled || pointer.getDistance() >= dragThreshold) return
       if (tile?.col !== start.col || tile.row !== start.row) return
-      if (savedExploration) {
+      if (savedExploration || placing) {
         selection = { col: tile.col, row: tile.row, via: '' }
         showSelection()
         return
@@ -439,8 +449,35 @@ export class KeepScene extends Phaser.Scene {
       showSelection()
       if (!inspectOnly && col === home && row === home) send()
     })
+    const confirmBuild = () => {
+      if (!placing || !selection) return
+      cancel()
+      const { col, row } = selection
+      if (!trip.build(col, row).turns) return showSelection()
+      placing = false
+      showPlayer()
+      draw()
+      showSelection('Hut built')
+      const { x, y } = position(col, row)
+      const glow = this.add.polygon(x, y, diamond, 0xffda85, 0.75).setOrigin(0).setDepth(playerDepth)
+      this.tweens.add({ targets: glow, alpha: 0, y: y - 64, duration: 450, onComplete: () => glow.destroy() })
+    }
     function showSelection(message?: string) {
       highlight.setVisible(!!selection)
+      if (placing) {
+        const cost = hutCost.map(stack => stack.count + ' ' + stack.item).join(' · ')
+        let details = 'Hut · 1 turn\n' + cost + '\n'
+        let confirm
+        if (selection) {
+          const { col, row } = selection
+          const { x, y } = position(col, row)
+          const { reason } = trip.placement(col, row)
+          highlight.setPosition(x, y).setStrokeStyle(8, reason ? 0xda6456 : 0xffffff)
+          details += (trip.inspect(col, row)?.tile.terrain ?? 'Unexplored') + ' (' + col + ', ' + row + ')\n' + (reason ?? 'Ready')
+          if (!reason) confirm = confirmBuild
+        } else details += 'Choose adjacent grass'
+        return panel.show(details, false, undefined, false, undefined, undefined, { confirm })
+      }
       if (!selection) return panel.show(undefined, !!savedExploration)
       const { col, row, via } = selection
       const ground = position(col, row)
@@ -460,6 +497,7 @@ export class KeepScene extends Phaser.Scene {
         const { item, remaining } = view.deposit
         details += `${item} · ${remaining ? remaining + ' left' : 'Exhausted'}\n`
       }
+      if (view.tile.building && !message) details += view.tile.building + '\n'
       if (message) details += message + '\n'
       if (view.tool) details += (view.tool.selected ? 'Tool: ' + view.tool.selected : 'Missing tool: ' + view.tool.missing) + '\n'
       details += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`
@@ -508,6 +546,7 @@ export class KeepScene extends Phaser.Scene {
       refreshInventory()
     }
     function refreshInventory() {
+      if (placing) showPlayer()
       draw()
       showSelection()
     }

@@ -62,8 +62,8 @@ export function readSave(json: string) {
     if (!Array.isArray(data.buildings)) throw invalid
     save.buildings = []
     for (const building of data.buildings) {
-      if (building?.name !== 'Keep' || !validPoint(building)) throw invalid
-      save.buildings.push({ name: 'Keep', col: building.col, row: building.row })
+      if ((building?.name !== 'Keep' && building?.name !== 'Hut') || !validPoint(building)) throw invalid
+      save.buildings.push({ name: building.name, col: building.col, row: building.row })
     }
   }
   if (data.version >= 7) {
@@ -81,8 +81,8 @@ export function readSave(json: string) {
     save.deposits = data.deposits
     save.harvestedAt = data.harvestedAt
     save.loot = data.loot
-    if (!validResources(region.world, save)) throw invalid
   }
+  if (!validResources(region.world, save)) throw invalid
   for (const key of memory) {
     const tile = rememberedTile(region.world[Math.floor(key / size)][key % size])
     if (save.trees[key] === 0) tile.terrain = 'Grass'

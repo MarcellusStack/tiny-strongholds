@@ -16,7 +16,6 @@ export function knownRecipes(progress: Progress) {
 }
 
 export function prepareCraft(progress: Progress, recipe: Recipe) {
-  const inventory = [...progress.inventory]
   const toolBelt = [...progress.toolBelt]
   if (!knownRecipes(progress).includes(recipe)) return { reason: 'Undiscovered' }
   if (recipe === 'Iron pickaxe' && !Object.keys(progress.deposits ?? {}).length) {
@@ -28,10 +27,21 @@ export function prepareCraft(progress: Progress, recipe: Recipe) {
     toolBelt[toolBelt.indexOf(base)] = recipe
   }
 
+  const payment = pay(progress, recipes[recipe])
+  if ('reason' in payment) return { reason: payment.reason }
+  const { inventory } = payment
+  if (!isUpgrade(recipe) && !collect(inventory, { item: recipe, count: 1 })) {
+    return { reason: 'Inventory full' }
+  }
+  return { inventory, toolBelt }
+}
+
+export function pay(progress: Progress, cost: Stack[]) {
+  const inventory = [...progress.inventory]
   // Empty small stacks first so the result can fit in a full pack.
   const slots = [...inventory.entries()].sort(([, a], [, b]) => (a?.count ?? 0) - (b?.count ?? 0))
   const missing = []
-  for (const { item, count } of recipes[recipe]) {
+  for (const { item, count } of cost) {
     let needed = count
     for (const [index, stack] of slots) {
       if (!needed || stack?.item !== item) continue
@@ -42,8 +52,5 @@ export function prepareCraft(progress: Progress, recipe: Recipe) {
     if (needed) missing.push(needed + ' ' + item)
   }
   if (missing.length) return { reason: 'Missing ' + missing.join(', ') }
-  if (!isUpgrade(recipe) && !collect(inventory, { item: recipe, count: 1 })) {
-    return { reason: 'Inventory full' }
-  }
-  return { inventory, toolBelt }
+  return { inventory }
 }

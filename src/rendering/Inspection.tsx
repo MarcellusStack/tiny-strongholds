@@ -7,11 +7,11 @@ import './Inspection.css'
 
 export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typeof worldTime>,
   onWait: () => void, onClose: () => void, toggleMap: () => void, toggleMarker: () => void,
-  travel: (fast: boolean) => void, stop: () => void) {
+  travel: (fast: boolean) => void, stop: () => void, startBuild: () => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
   function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: Harvest,
-    loot?: { pile: Stack[], take: (item?: Stack['item']) => void }) {
+    loot?: { pile: Stack[], take: (item?: Stack['item']) => void }, placement?: { confirm?: () => void }) {
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>
@@ -20,12 +20,17 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           {remaining} {remaining === 1 ? 'turn' : 'turns'} to {phase === 'Night' ? 'dawn' : 'dusk'}
         </span>}
         {traveling && <button onClick={stop}>Stop</button>}
-        {!map && !traveling && <button aria-label="Wait 1 turn" title="Wait 1 turn" onClick={onWait}>Wait</button>}
+        {!placement && !map && !traveling && <button aria-label="Wait 1 turn" title="Wait 1 turn" onClick={onWait}>Wait</button>}
         {map && marked !== undefined && <button onClick={toggleMarker}>{marked ? 'Remove marker' : 'Add marker'}</button>}
-        {!traveling && <button aria-label={map ? 'Back' : 'World map'} onClick={toggleMap}>{map ? 'Back' : 'Map'}</button>}
+        {!placement && !traveling && <button aria-label={map ? 'Back' : 'World map'} onClick={toggleMap}>{map ? 'Back' : 'Map'}</button>}
       </div>
       <div className="selection">
+        {!map && !traveling && !details && <button onClick={startBuild}>Build hut</button>}
         <output>{details ?? (map ? 'Select a discovered tile to mark it.' : 'No tile selected')}</output>
+        {placement && <div className="routes">
+          <button disabled={!placement.confirm} onClick={placement.confirm}>Confirm</button>
+          <button onClick={onClose}>Cancel</button>
+        </div>}
         {map && marked !== undefined && <>
           <div className="routes">
             <button onClick={() => travel(false)}>Travel</button>
@@ -40,7 +45,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
             }}>Confirm</button>
           </dialog>
         </>}
-        {!map && !traveling && details && <div className="routes">
+        {!placement && !map && !traveling && details && <div className="routes">
           {loot && <>
             <strong>Loot · 1 turn</strong>
             <button onClick={() => loot.take()}>Take All</button>

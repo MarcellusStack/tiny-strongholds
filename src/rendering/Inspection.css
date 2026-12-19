@@ -83,7 +83,7 @@ footer:has(.clock strong, .traveling) p {
 }
 
 @container (width < 620px) {
-  footer:has(.selection button) p { display: none; }
+  footer:has(.selection .routes) p { display: none; }
 }
 
 .clock:has(strong) button {
@@ -94,7 +94,7 @@ footer:has(.clock strong, .traveling) p {
   main:has(.inspection) {
     grid-template-rows: minmax(0, 180px) minmax(0, 300px);
   }
-  footer:has(.inspection .clock):not(:has(.selection button, .clock strong, .traveling)) p {
+  footer:has(.inspection .clock):not(:has(.selection .routes, .clock strong, .traveling)) p {
     display: block;
     font-size: 0.875rem;
   }

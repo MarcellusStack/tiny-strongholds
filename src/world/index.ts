@@ -1,9 +1,10 @@
-import { prepareCraft, type Recipe } from '../resources/crafting'
+import { pay, prepareCraft, type Recipe } from '../resources/crafting'
 import { worldTime } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
 import { wildStock } from '../resources/gathering'
 import { baseTool, collect, pack, startingSupplies, type Stack } from '../resources/inventory'
 
+export const hutCost: Stack[] = [{ item: 'Wood', count: 4 }, { item: 'Stone', count: 2 }]
 export const size = 256
 export const home = size / 2
 export const woodlandTrees = 3
@@ -69,8 +70,8 @@ function follow(world: Tile[][], player: typeof startingPlayer, route?: Destinat
   return { player: { ...player, ...stop }, turns: 1, via, encounter: world[stop.row][stop.col].encounter }
 }
 
-export function rememberedTile({ terrain, elevation, passable, landmark }: Tile) {
-  return { terrain, elevation, passable, landmark: landmark === 'Surface ore' ? undefined : landmark }
+export function rememberedTile({ terrain, elevation, passable, building, landmark }: Tile) {
+  return { terrain, elevation, passable, building, landmark: landmark === 'Surface ore' ? undefined : landmark }
 }
 
 export function newProgress(player = startingPlayer) {
@@ -83,7 +84,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 }
 
 export type Progress = ReturnType<typeof newProgress> & {
-  buildings?: (Point & { name: 'Keep' })[]
+  buildings?: (Point & { name: 'Keep' | 'Hut' })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
   loot?: Record<number, Stack[]>
@@ -112,6 +113,55 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   let player = progress.player
   const { memory } = progress
+
+  function occupy(col: number, row: number, building: 'Keep' | 'Hut') {
+    const tile = world[row][col]
+    tile.building = building
+    tile.passable = false
+    memory.set(row * size + col, rememberedTile(tile))
+  }
+  for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
+
+  // Without corner cutting every diagonal can be replaced by two cardinal steps.
+  function accessible(blocked?: Tile) {
+    const pending = new Set(progress.buildings?.map(({ col, row }) => world[row][col]))
+    const seen = new Set([world[player.row][player.col]])
+    const queue: Point[] = [player]
+    for (const { col, row } of queue) {
+      if (!pending.size) break
+      for (const [x, y] of [[col + 1, row], [col - 1, row], [col, row + 1], [col, row - 1]]) {
+        const tile = world[y]?.[x]
+        if (!tile || tile === blocked || seen.has(tile)) continue
+        if (pending.delete(tile) || !canStand(tile)) continue
+        seen.add(tile)
+        queue.push({ col: x, row: y })
+      }
+    }
+    return pending.size
+  }
+
+  function placement(col: number, row: number) {
+    const tile = world[row]?.[col]
+    if (Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) !== 1 || !tile)
+      return { reason: 'Choose an adjacent tile' }
+    if (tile.building || tile.landmark || tile.encounter) return { reason: 'Occupied' }
+    if (tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
+    if (!neighbors(world, player).some(p => p.col === col && p.row === row))
+      return { reason: 'Blocked approach' }
+    if (progress.buildings?.length && accessible(tile) > accessible())
+      return { reason: 'Cuts off building access' }
+    return pay(progress, hutCost)
+  }
+
+  function build(col: number, row: number) {
+    const plan = placement(col, row)
+    if ('reason' in plan) return { turns: 0, reason: plan.reason }
+    progress.inventory = plan.inventory
+    progress.buildings ??= []
+    progress.buildings.push({ col, row, name: 'Hut' })
+    occupy(col, row, 'Hut')
+    return resolve({ player, turns: 1 })
+  }
 
   let radius = sightRadius(player)
 
@@ -373,7 +423,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
   return {
-    steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
+    placement, build, steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },
@@ -522,6 +572,7 @@ function gatheringTool(tile: Tile) {
 }
 
 export type Tile = {
+  building?: 'Keep' | 'Hut'
   threat?: string
   encounter?: string
   landmark?: 'Trading village' | 'Riverside' | 'Foothill site' | 'Hunt area' | 'Surface ore' | 'Ruins' | 'Shrine' | 'Abandoned camp'
