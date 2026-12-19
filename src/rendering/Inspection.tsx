@@ -11,9 +11,16 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   travel: (fast: boolean) => void, stop: () => void, startBuild: () => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
-  function show(details?: string, map = false, marked?: boolean, traveling = false, harvest?: Harvest,
-    loot?: { pile: Stack[], take: (item?: Stack['item']) => void }, placement?: { confirm?: () => void },
-    hut?: { dismantle?: () => void }) {
+  function show(details?: string, options: {
+    map?: boolean
+    marked?: boolean
+    traveling?: boolean
+    harvest?: Harvest
+    loot?: { pile: Stack[], take: (item?: Stack['item']) => void }
+    placement?: { confirm?: () => void }
+    hut?: { dismantle?: () => void }
+  } = {}) {
+    const { map, marked, traveling, harvest, loot, placement, hut } = options
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>

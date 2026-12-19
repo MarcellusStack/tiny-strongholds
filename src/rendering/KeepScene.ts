@@ -266,7 +266,7 @@ export class KeepScene extends Phaser.Scene {
       const { col, row } = selection
       const step = trip.travel(col, row)
       if (typeof step === 'string') {
-        panel.show(step + `\nTile (${col}, ${row})`, true, pins.has(tileKey(col, row)))
+        panel.show(step + `\nTile (${col}, ${row})`, { map: true, marked: pins.has(tileKey(col, row)) })
         return
       }
       const zoom = savedExploration.zoom
@@ -278,7 +278,7 @@ export class KeepScene extends Phaser.Scene {
       showPlayer()
       setView(zoom, { x: knightSprite.x - centerX, y: knightSprite.y - centerY })
       const schedule = () => {
-        panel.show(`Traveling to (${col}, ${row})\nTap anywhere to stop`, false, undefined, true)
+        panel.show(`Traveling to (${col}, ${row})\nTap anywhere to stop`, { traveling: true })
         timer = window.setTimeout(() => {
           if (document.hidden) return pause()
           const result = step()
@@ -477,30 +477,31 @@ export class KeepScene extends Phaser.Scene {
           details += (trip.inspect(col, row)?.tile.terrain ?? 'Unexplored') + ' (' + col + ', ' + row + ')\n' + (reason ?? 'Ready')
           if (!reason) confirm = confirmBuild
         } else details += 'Choose adjacent grass'
-        return panel.show(details, false, undefined, false, undefined, undefined, { confirm })
+        return panel.show(details, { placement: { confirm } })
       }
-      if (!selection) return panel.show(undefined, !!savedExploration)
+      const map = !!savedExploration
+      if (!selection) return panel.show(undefined, { map })
       const { col, row, via } = selection
       const ground = position(col, row)
       highlight.setPosition(ground.x, ground.y)
       const view = trip.inspect(col, row)
       highlight.setStrokeStyle(6, view?.visible ? 0x22232a : 0xebe9df)
       let details = `Tile (${col}, ${row})\n`
-      if (!view) return panel.show(details + 'Unexplored' + via, !!savedExploration)
+      if (!view) return panel.show(details + 'Unexplored' + via, { map })
       const { terrain, elevation, landmark } = view.tile
-      if (view.tile.building === 'Hut' && !savedExploration) {
+      if (view.tile.building === 'Hut' && !map) {
         const nearby = trip.canDismantle(col, row)
-        details += (message ?? 'Hut') + ' · Level 1\nHousing: 1\nDismantle · 1 turn'
+        details += 'Hut · Level 1\nHousing: 1\nDismantle · 1 turn'
+        if (message) details += '\n' + message
         if (!nearby) details += '\nMove adjacent on an open side.'
         function dismantle() {
           cancel()
           const result = trip.dismantle(col, row)
           showPlayer()
           draw()
-          showSelection(result.turns ? 'Hut dismantled' : undefined)
+          showSelection(result.turns ? 'Hut dismantled' : 'reason' in result ? result.reason : undefined)
         }
-        return panel.show(details, false, undefined, false, undefined, undefined, undefined,
-          { dismantle: nearby ? dismantle : undefined })
+        return panel.show(details, { hut: { dismantle: nearby ? dismantle : undefined } })
       }
       if (!view.visible) details += 'Remembered\n'
       const { herbs, fishIn } = view.stock ?? {}
@@ -535,14 +536,17 @@ export class KeepScene extends Phaser.Scene {
         draw()
         showSelection('wood' in result ? `+${result.wood} wood` : 'item' in result ? `+${result.count} ${result.item.toLowerCase()}` : result.reason)
       }
-      panel.show(details, !!savedExploration, marked, false, action && { action, run: harvest }, view.loot && {
-        pile: view.loot,
-        take(item) {
-          cancel()
-          const result = trip.take(col, row, item)
-          showPlayer()
-          draw()
-          showSelection('taken' in result ? `Picked up ${result.taken}` : 'Inventory full')
+      panel.show(details, {
+        map, marked, harvest: action && { action, run: harvest },
+        loot: view.loot && {
+          pile: view.loot,
+          take(item) {
+            cancel()
+            const result = trip.take(col, row, item)
+            showPlayer()
+            draw()
+            showSelection('taken' in result ? `Picked up ${result.taken}` : 'Inventory full')
+          },
         },
       })
     }

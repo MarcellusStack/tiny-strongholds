@@ -1,4 +1,5 @@
 .routes > button { padding-inline: 0.5rem; }
+.routes > button:disabled { opacity: 0.65; cursor: default; }
 .routes dialog strong { display: block; margin-bottom: 0.5rem; }
 .routes dialog button { padding-inline: 0.5rem; }
 .rock { background: #454650; color: inherit; }

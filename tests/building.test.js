@@ -58,3 +58,15 @@ test('refund overflow joins existing loot on the cleared tile', () => {
   expect(trip.dismantle(1, 0).turns).toBe(1)
   expect(trip.inspect(1, 0).loot).toEqual([{ item: 'Wood', count: 5 }, { item: 'Stone', count: 1 }])
 })
+
+test('a full salvage pile rejects the entire refund without spending a turn', () => {
+  const progress = newProgress({ col: 0, row: 0 })
+  progress.buildings = [{ name: 'Hut', col: 1, row: 0 }]
+  progress.inventory.fill({ item: 'Bread', count: 20 })
+  progress.inventory[0] = { item: 'Wood', count: 90 }
+  progress.loot = { 1: [{ item: 'Stone', count: Number.MAX_SAFE_INTEGER }] }
+  const trip = resume([[grass(), grass()]], progress)
+  const before = structuredClone(progress)
+  expect(trip.dismantle(1, 0)).toEqual({ turns: 0, reason: 'Loot pile full' })
+  expect(progress).toEqual(before)
+})
