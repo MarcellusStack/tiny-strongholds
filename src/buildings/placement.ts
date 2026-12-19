@@ -10,6 +10,7 @@ export const keepCost: Stack[] = [{ item: 'Wood', count: 8 }, { item: 'Stone', c
 export const influence = 8
 export const keepSpacing = 50
 export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
+export const storageRadius = 5
 export type Storage = keyof typeof capacities
 export type Building = 'Hut' | 'Keep' | Storage
 export const costs: Record<Building, Stack[]> = {
@@ -79,6 +80,6 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
   if (progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
     return { reason: 'Cuts off building access' }
   const stores = (progress.buildings ?? []).flatMap(site =>
-    site.slots && distance(site, { col, row }) <= 5 ? [site.slots] : [])
-  return { ...pay(progress, costs[kind], stores), stores }
+    site.slots && distance(site, { col, row }) <= storageRadius ? [site.slots] : [])
+  return pay(progress, costs[kind], stores)
 }

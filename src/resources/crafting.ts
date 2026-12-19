@@ -38,24 +38,30 @@ export function prepareCraft(progress: Progress, recipe: Recipe) {
 
 export function pay(progress: Progress, cost: Stack[], stores: Progress['inventory'][] = []) {
   const inventory = [...progress.inventory]
-  // Empty small stacks first so the result can fit in a full pack.
-  const slots = [...inventory.entries()].sort(([, a], [, b]) => (a?.count ?? 0) - (b?.count ?? 0))
-  for (const store of stores) {
-    for (const stack of store) slots.push([inventory.push(stack) - 1, stack])
-  }
-  const available = cost.map(({ item }) => inventory.reduce((n, s) => n + (s?.item === item ? s.count : 0), 0))
+  const updates = stores.map(slots => ({ slots, next: [...slots] }))
+  const sources = [inventory, ...updates.map(update => update.next)]
+  // Empty small stacks first within each source so crafted items fit in a full pack.
+  const slots = sources.flatMap(source => [...source.entries()]
+    .filter(([, stack]) => stack)
+    .sort(([, a], [, b]) => (a?.count ?? 0) - (b?.count ?? 0))
+    .map(([index]) => ({ source, index })))
+  const available = cost.map(({ item }) => slots.reduce((n, { source, index }) => {
+    const stack = source[index]
+    return stack?.item === item ? n + stack.count : n
+  }, 0))
   const missing = []
   for (const { item, count } of cost) {
     let needed = count
-    for (const [index, stack] of slots) {
-      if (!needed || stack?.item !== item) continue
+    for (const { source, index } of slots) {
+      if (!needed) break
+      const stack = source[index]
+      if (stack?.item !== item) continue
       const used = Math.min(needed, stack.count)
-      inventory[index] = used === stack.count ? null : { item, count: stack.count - used }
+      source[index] = used === stack.count ? null : { item, count: stack.count - used }
       needed -= used
     }
     if (needed) missing.push(needed + ' ' + item)
   }
   if (missing.length) return { reason: 'Missing ' + missing.join(', '), available }
-  const stored = inventory.splice(progress.inventory.length)
-  return { inventory, available, stored }
+  return { inventory, available, updates }
 }

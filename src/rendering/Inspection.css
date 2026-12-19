@@ -112,6 +112,12 @@ footer:has(.clock strong, .traveling) p {
 }
 
 @container (width >= 620px) and (height < 440px) {
+  .selection:has(.build) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.25rem;
+  }
+  .build { display: contents; }
   .selection .routes > button {
     font: 0.875rem/1.1 system-ui, sans-serif;
     padding-inline: 0.25rem;

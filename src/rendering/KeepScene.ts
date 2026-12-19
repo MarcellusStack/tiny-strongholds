@@ -1,7 +1,7 @@
 import type { Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { costs, influence, isStorage, keepAt, strongholdAt, type Building } from '../buildings/placement'
+import { costs, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
@@ -490,11 +490,11 @@ export class KeepScene extends Phaser.Scene {
         const keep = placing === 'Keep'
         const plan = selection && trip.placement(selection.col, selection.row, placing)
         const available = plan && 'available' in plan ? plan.available : undefined
-        const cost = costs[placing].map((stack, i) =>
-          (available ? available[i] + '/' : '') + stack.count + ' ' + stack.item).join(' · ')
+        const cost = costs[placing]
         let details = (keep ? 'Wooden Keep' : placing) + ' · 1 turn\n'
-        if (available) details += 'Pack + storage (5 tiles)\n'
-        details += cost + '\n'
+        details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
+        if (available) details += 'Pack + storage (' + storageRadius + ' tiles): ' +
+          cost.map((s, i) => available[i] + ' ' + s.item).join(' · ') + '\n'
         if (keep) details += 'Influence: ' + influence + ' tiles\n'
         let confirm
         if (selection) {

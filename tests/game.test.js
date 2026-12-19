@@ -1369,6 +1369,9 @@ test.each(devices)('found a second keep beside a wilderness hut at %i × %i', as
 test.each(devices)('store supplies at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
+  const box = await button('Storage').boundingBox()
+  expect(box.y + box.height).toBeLessThanOrEqual(height)
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
   await activate(button('Storage'))
   await activate(button('Chest · 20 slots'))
   await site()
@@ -1384,7 +1387,27 @@ test.each(devices)('store supplies at %i × %i', async (width, height, touch) =>
   await button('Withdraw 5 Wood').waitFor()
   await button('Deposit 1 Wood').waitFor()
   expect(await page.locator('.clock').innerText()).toContain('Turn 2')
-}, 20000)
+  for (const action of ['Cancel', 'Confirm']) {
+    await activate(button('Close'))
+    await activate(button('Build hut'))
+    await activate(canvas, await canvasPosition(canvas, 512, 176))
+    await page.getByText(/Pack \+ storage .*6 Wood/).waitFor()
+    await activate(button(action))
+    if (action === 'Cancel') {
+      await site()
+      await button('Withdraw 5 Wood').waitFor()
+      await button('Deposit 1 Wood').waitFor()
+    }
+  }
+  await page.getByText(/Hut built/).waitFor()
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await page.getByText('Tap the keep').waitFor()
+  await site()
+  await button('Withdraw 2 Wood').waitFor()
+  expect(await button('Deposit 1 Wood').count()).toBe(0)
+  expect(await page.locator('.clock').innerText()).toContain('Turn 3')
+}, 30000)
 
 test.each(devices)('place a hut at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')

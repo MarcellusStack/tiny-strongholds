@@ -123,7 +123,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const plan = placement(col, row, name)
     if ('reason' in plan) return { turns: 0, reason: plan.reason }
     progress.inventory = plan.inventory
-    for (const slots of plan.stores) slots.splice(0, slots.length, ...plan.stored.splice(0, slots.length))
+    for (const { slots, next } of plan.updates) slots.splice(0, slots.length, ...next)
     progress.buildings ??= []
     const slots = isStorage(name) ? Array(capacities[name]).fill(null) : undefined
     progress.buildings.push({ col, row, name, stronghold, slots })
