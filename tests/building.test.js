@@ -79,6 +79,28 @@ test('a keep manages huts through the eighth tile, including diagonals', () => {
   expect(strongholdAt(progress, keep)).toEqual({ name: 'Alder Hall', huts: [hut] })
 })
 
+test('a second keep costs one turn and the same supplies at exactly 50 tiles', () => {
+  const progress = newProgress({ col: 49, row: 1 })
+  const first = { name: 'Keep', col: 0, row: 0, stronghold: 'West' }
+  const west = { name: 'Hut', col: 8, row: 0 }
+  const east = { name: 'Hut', col: 42, row: 0 }
+  progress.buildings = [first, west, east]
+  const world = () => Array.from({ length: 3 }, () => Array.from({ length: 51 }, grass))
+  const trip = resume(world(), progress)
+  const second = { name: 'Keep', stronghold: 'East' }
+  const before = structuredClone(progress)
+  expect(trip.build(49, 0, second)).toEqual({ turns: 0, reason: 'Keep must be 50 tiles away' })
+  expect(progress).toEqual(before)
+  expect(trip.build(50, 0, second).turns).toBe(1)
+  const restored = structuredClone(progress)
+  resume(world(), restored)
+  expect(restored.elapsed).toBe(1)
+  expect(restored.inventory.slice(1, 3)).toEqual([null, null])
+  expect(strongholdAt(restored, first)).toEqual({ name: 'West', huts: [west] })
+  expect(strongholdAt(restored, east)).toEqual({ name: 'East', huts: [east] })
+  expect(strongholdAt(restored, { col: 41, row: 0 })).toBeUndefined()
+})
+
 test.each(['Riverside', 'Foothill site'])('found a named keep at %s', landmark => {
   const world = generateWorld('Aldren')
   const row = world.findIndex(line => line.some(tile => tile.landmark === landmark))

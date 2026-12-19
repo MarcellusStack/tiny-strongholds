@@ -475,6 +475,11 @@ export class KeepScene extends Phaser.Scene {
       const glow = this.add.polygon(x, y, diamond, 0xffda85, 0.75).setOrigin(0).setDepth(playerDepth)
       this.tweens.add({ targets: glow, alpha: 0, y: y - 64, duration: 450, onComplete: () => glow.destroy() })
     }
+    function hutLocation(col: number, row: number) {
+      const owner = strongholdAt(progress, { col, row })
+      return owner ? 'Stronghold: ' + owner.name : 'Wilderness'
+    }
+
     function showSelection(message?: string) {
       area.clear()
       highlight.setVisible(!!selection)
@@ -489,6 +494,7 @@ export class KeepScene extends Phaser.Scene {
           const { x, y } = position(col, row)
           const { reason } = trip.placement(col, row, placing)
           if (keep && !reason) showInfluence(col, row)
+          if (!keep && !reason) details += hutLocation(col, row) + '\n'
           highlight.setPosition(x, y).setStrokeStyle(8, reason ? 0xda6456 : 0xffffff)
           details += (trip.inspect(col, row)?.tile.terrain ?? 'Unexplored') + ' (' + col + ', ' + row + ')\n' + (reason ?? 'Ready')
           if (!reason) confirm = confirmBuild
@@ -516,7 +522,7 @@ export class KeepScene extends Phaser.Scene {
       }
       if (view.tile.building === 'Hut' && !map) {
         const nearby = trip.canDismantle(col, row)
-        details += 'Hut · Level 1\nHousing: 1\nDismantle · 1 turn'
+        details += 'Hut · Level 1\n' + hutLocation(col, row) + '\nHousing: 1\nDismantle · 1 turn'
         if (message) details += '\n' + message
         if (!nearby) details += '\nMove adjacent on an open side.'
         function dismantle() {

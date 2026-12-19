@@ -14,8 +14,8 @@ export function distance(a: Point, b: Point) {
   return Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row))
 }
 
-export function strongholdAt({ buildings = [] }: Progress, center: Point) {
-  const keep = buildings.find(site => site.name === 'Keep' && distance(site, center) === 0)
+export function strongholdAt({ buildings = [] }: Progress, point: Point) {
+  const keep = buildings.find(site => site.name === 'Keep' && distance(site, point) <= influence)
   if (!keep) return
   const huts = buildings.filter(site => site.name === 'Hut' && distance(site, keep) <= influence)
   return { name: keep.stronghold ?? 'Stronghold', huts }

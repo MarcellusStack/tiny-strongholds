@@ -1331,6 +1331,36 @@ test.each(devices)('found a stronghold at %i × %i', async (width, height, touch
   expect(await page.locator('.clock').innerText()).toContain('Turn 2')
 }, 20000)
 
+test.each(devices)('found a second keep beside a wilderness hut at %i × %i', async (width, height, touch) => {
+  const { page, canvas, activate, button } = await openMap(width, height, touch)
+  await legacySlot(page, { write: { ...legacy, buildings: [
+    { name: 'Keep', stronghold: 'West', col: 80, row: 128 },
+    { name: 'Hut', col: 80, row: 129 },
+    { name: 'Hut', col: 128, row: 129 },
+  ] } })
+  await page.goto(url + '?seed=7&world=legacy')
+  await page.getByText('Tap the keep').waitFor()
+  const select = async (x, y) => activate(canvas, await canvasPosition(canvas, x, y))
+  const details = page.locator('.inspection output')
+  await select(128, 240)
+  expect(await details.innerText()).toContain('Wilderness')
+  await activate(button('Close'))
+  await activate(button('Found keep'))
+  await select(512, 304)
+  await activate(button('Name keep'))
+  await page.getByLabel('Stronghold name').fill('East')
+  await activate(button('Found'))
+  await page.getByText(/East founded/).waitFor()
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await page.getByText('Tap the keep').waitFor()
+  await select(512, 304)
+  expect(await details.innerText()).toMatch(/East.*Managed huts: 1.*Hut \(128, 129\)/s)
+  await select(128, 240)
+  expect(await details.innerText()).toContain('Stronghold: East')
+  expect(await page.locator('.clock').innerText()).toContain('Turn 14')
+}, 20000)
+
 test.each(devices)('place a hut at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   const details = page.locator('.inspection output')
@@ -1340,6 +1370,7 @@ test.each(devices)('place a hut at %i × %i', async (width, height, touch) => {
   expect(await button('Confirm').isDisabled()).toBe(true)
   await site()
   expect(await details.innerText()).toContain('Grass')
+  expect(await details.innerText()).toContain('Wilderness')
   if (touch) await page.setViewportSize({ width: height, height: width })
   await activate(button('Cancel'))
   await page.getByText('No tile selected').waitFor()
