@@ -510,6 +510,7 @@ export class KeepScene extends Phaser.Scene {
         showInfluence(col, row)
         details = (message ?? settlement.name) + '\nWooden Keep · Level 1'
         details += '\nInfluence: ' + influence + ' tiles\nPopulation cap: 5\nManaged huts: ' + settlement.huts.length
+        details += '\n' + terrain + ' · Elevation ' + elevation
         for (const hut of settlement.huts) details += '\nHut (' + hut.col + ', ' + hut.row + ')'
         return panel.show(details)
       }
