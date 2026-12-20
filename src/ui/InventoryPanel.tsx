@@ -106,8 +106,9 @@ export function Inventory({ station, adventure, close, onDrop, onCraft, onConsum
             <div>{recipes[recipe].map(({ item, count }) => count * amount + ' ' + item).join(' · ')}
               {' · '}{amount} turn{amount === 1 ? '' : 's'}</div>
             {station && <div>
-              {inventory.reduce((n, stack) => stack?.item === recipes[recipe][0].item ? n + stack.count : n, 0)}
-              {' '}{recipes[recipe][0].item} available · Room for {outputCapacity(adventure.progress, station)} {recipe}
+              {recipes[recipe].map(({ item }) =>
+                inventory.reduce((n, stack) => stack?.item === item ? n + stack.count : n, 0) + ' ' + item
+              ).join(' · ')} available · Room for {outputCapacity(adventure.progress, station, amount)} {recipe}
             </div>}
             {reason && <p>{reason}</p>}
           </div>

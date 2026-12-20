@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { restOptions, type RestDuration, type worldTime } from '../core/clock'
 import { processors, type Processor } from '../resources/crafting'
 import type { Stack } from '../resources/inventory'
-import { crops, type Crop, capacities, hutRefund, type Building, type Storage } from '../buildings/placement'
+import { crops, type Crop, capacities, isStorage, hutRefund, type Building, type Storage } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
 import './Inspection.css'
 
@@ -51,22 +51,16 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           <button onClick={() => warning.current?.showModal()}>Storage</button>
           <button onClick={() => startBuild('Field')}>Build field</button>
           <button onClick={() => processing.current?.showModal()}>Processing</button>
-          <dialog ref={processing} aria-label="Build processor">
-            {(Object.keys(processors) as Processor[]).map(name =>
+          {[{ ref: processing, label: 'Build processor', choices: Object.keys(processors) as Processor[] },
+            { ref: warning, label: 'Build storage', choices: Object.keys(capacities) as Storage[] }
+          ].map(({ ref, label, choices }) => <dialog key={label} ref={ref} aria-label={label}>
+            {choices.map(name =>
               <button key={name} onClick={() => {
-                processing.current?.close()
+                ref.current?.close()
                 startBuild(name)
-              }}>{name}</button>)}
-            <button onClick={() => processing.current?.close()}>Cancel</button>
-          </dialog>
-          <dialog ref={warning} aria-label="Build storage">
-            {(Object.keys(capacities) as Storage[]).map(name =>
-              <button key={name} onClick={() => {
-                warning.current?.close()
-                startBuild(name)
-              }}>{name} · {capacities[name]} slots</button>)}
-            <button onClick={() => warning.current?.close()}>Cancel</button>
-          </dialog>
+              }}>{name}{isStorage(name) && ' · ' + capacities[name] + ' slots'}</button>)}
+            <button onClick={() => ref.current?.close()}>Cancel</button>
+          </dialog>)}
         </div>}
         <output>{details ?? (map ? 'Select a discovered tile to mark it.' : 'No tile selected')}</output>
         {placement && <div className="routes">

@@ -561,7 +561,8 @@ export class KeepScene extends Phaser.Scene {
       if (!map && isProcessor(view.tile.building)) {
         const name = view.tile.building
         const output = processors[name]
-        details += (message ?? name) + ' · 1 ' + recipes[output][0].item + ' → 1 ' + output
+        const inputs = recipes[output].map(({ item, count }) => count + ' ' + item).join(' · ')
+        details += (message ?? name) + ' · ' + inputs + ' → 1 ' + output
         if (!trip.processorAt(col, row)) return panel.show(details + '\nMove adjacent on an open side.')
         return panel.show(details, { operate: () => events.emit('operate', { name, col, row }) })
       }

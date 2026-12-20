@@ -50,10 +50,17 @@ export function prepareCraft(progress: Progress, recipe: Recipe, station?: Proce
   return { inventory, toolBelt }
 }
 
-export function outputCapacity(progress: Progress, station: Processor) {
+export function outputCapacity(progress: Progress, station: Processor, amount: number) {
   const output = processors[station]
-  const payment = pay(progress, recipes[output])
-  return (payment.inventory ?? progress.inventory).reduce((room, stack) =>
+  // A later input can free a slot only if every earlier output fits.
+  let inventory = progress.inventory
+  let made = 0
+  for (; made < amount; made++) {
+    const plan = prepareCraft({ ...progress, inventory }, output, station)
+    if ('reason' in plan) break
+    inventory = plan.inventory
+  }
+  return made + inventory.reduce((room, stack) =>
     room + (!stack ? limits[output] : stack.item === output ? limits[output] - stack.count : 0), 0)
 }
 

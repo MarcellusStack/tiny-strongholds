@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { outputCapacity } from '../src/resources/crafting'
 import { strongholdAt } from '../src/buildings/placement'
 import { generateWorld, newProgress, resume } from '../src/world'
 
@@ -245,7 +246,12 @@ test.each([
   expect(trip.process(2, 0).turns).toBe(0)
   expect(trip.process(0, 0).reason).toBe('Inventory full')
   expect(progress).toEqual(before)
-  progress.inventory[1] = { item: output, count: 48 }
+  progress.inventory[1] = { item: output, count: 47 }
+  expect(outputCapacity(progress, name, 3)).toBe(53)
+  progress.inventory[1].count = 49
+  expect(outputCapacity(progress, name, 3)).toBe(1)
+  progress.inventory[1].count = 48
+  expect(outputCapacity(progress, name, 3)).toBe(52)
   expect(trip.process(0, 0).turns).toBe(1)
   expect(trip.process(0, 0).turns).toBe(1)
   expect(progress.inventory[1]).toEqual({ item: output, count: 50 })
