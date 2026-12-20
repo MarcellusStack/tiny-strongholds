@@ -124,6 +124,10 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     if (name === 'Keep' && !validName(stronghold)) return { turns: 0, reason: 'Enter a name' }
     const plan = placement(col, row, name)
     if ('reason' in plan) return { turns: 0, reason: plan.reason }
+    if (plan.overflow && plan.supply) {
+      const pile = (progress.loot ??= {})[player.row * size + player.col] ??= []
+      if (!addLoot(pile, plan.supply.item, plan.supply.count)) return { turns: 0, reason: 'Pile full' }
+    }
     progress.inventory = plan.inventory
     for (const { slots, next } of plan.updates) slots.splice(0, slots.length, ...next)
     progress.buildings ??= []

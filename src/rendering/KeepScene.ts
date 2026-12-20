@@ -505,8 +505,9 @@ export class KeepScene extends Phaser.Scene {
           details += 'Fertile grass away from mountains'
           if (!progress.buildings?.some(site => site.name === 'Field')) details += ' · Includes 3 seeds'
         } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
-        if (placing === 'Kitchen' && !progress.buildings?.some(site => site.name === 'Kitchen'))
-          details += 'Includes 1 Meat\n'
+        if (plan && 'supply' in plan && plan.supply) {
+          details += 'Includes ' + plan.supply.count + ' ' + plan.supply.item + (plan.overflow ? ' on your tile' : '') + '\n'
+        }
         if (available && cost.length) details += 'Pack + storage (' + storageRadius + ' tiles): ' +
           cost.map((s, i) => available[i] + ' ' + s.item).join(' · ') + '\n'
         if (keep) details += 'Influence: ' + influence + ' tiles\n'

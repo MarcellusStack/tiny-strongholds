@@ -104,13 +104,13 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
   const stores = (progress.buildings ?? []).flatMap(site =>
     site.slots && distance(site, { col, row }) <= storageRadius ? [site.slots] : [])
   const plan = pay(progress, costs[kind], stores)
-  if (kind === 'Field' && !progress.buildings?.some(site => site.name === 'Field') && !('reason' in plan)) {
+  if (plan.reason !== undefined) return plan
+  if (kind === 'Field' && !progress.buildings?.some(site => site.name === 'Field')) {
     for (const { seed } of Object.values(crops)) {
       if (!collect(plan.inventory, { item: seed, count: 1 })) return { reason: 'Make room for three seed types' }
     }
   }
-  if (kind === 'Kitchen' && !progress.buildings?.some(site => site.name === 'Kitchen') && !('reason' in plan)) {
-    if (!collect(plan.inventory, { item: 'Meat', count: 1 })) return { reason: 'Make room for 1 Meat' }
-  }
-  return plan
+  const supply: Stack | undefined = kind === 'Kitchen' && !progress.buildings?.some(site => site.name === kind)
+    ? { item: 'Meat', count: 1 } : undefined
+  return { ...plan, supply, overflow: supply && !collect(plan.inventory, supply) }
 }

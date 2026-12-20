@@ -292,3 +292,12 @@ test('the first kitchen supplies one meat to cook and eat for healing', () => {
   expect(progress.health).toBe(50)
   expect(progress.hunger).toBe(64)
 })
+
+test('a full pack leaves the kitchen supply on the player tile', () => {
+  const progress = newProgress({ col: 1, row: 0 })
+  progress.inventory.fill({ item: 'Wood', count: 99 })
+  progress.inventory[0] = { item: 'Stone', count: 99 }
+  const trip = resume([[grass(), grass()]], progress)
+  expect(trip.build(0, 0, { name: 'Kitchen' }).turns).toBe(1)
+  expect(trip.inspect(1, 0).loot).toEqual([{ item: 'Meat', count: 1 }])
+})
