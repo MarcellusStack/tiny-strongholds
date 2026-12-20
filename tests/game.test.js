@@ -605,7 +605,8 @@ test.each(devices)('open a settled version 1 world at %i × %i', async (width, h
   const migrated = await legacySlot(page)
   expect(migrated).toEqual({ ...legacy, version: 7, torchLit: false, torchTurns: 30, health: 100, hunger: 100, perceptionTurns: 0,
     trees: {}, revision: 5, gold: 0, toolBelt: ['Axe', 'Pickaxe', 'Fishing rod'],
-    inventory: [{ item: 'Bread', count: 6 }, { item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }, ...Array(9).fill(null)],
+    inventory: [{ item: 'Bread', count: 6 }, { item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }, ...Array(3).fill(null),
+      { item: 'Vegetable seeds', count: 1 }, { item: 'Grain seeds', count: 1 }, { item: 'Flax seeds', count: 1 }, ...Array(3).fill(null)],
     regions: [
     { name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 },
   ] })
@@ -1252,7 +1253,7 @@ test.each(devices)('pack supplies at %i × %i without spending a turn', async (w
   const { page, activate, button } = await openMap(width, height, touch)
   await activate(button('Wait 1 turn'))
   await activate(button('Inventory'))
-  await page.getByText('3/12 slots · Gold 0').waitFor()
+  await page.getByText('6/12 slots · Gold 0').waitFor()
   await page.getByText('Tool belt · Axe · Pickaxe · Fishing rod').waitFor()
   await activate(button('Slot 1: Bread × 6'))
   await page.getByLabel('Quantity').selectOption('2')
@@ -1392,6 +1393,23 @@ test('an interrupted rest finishes once and retains the chosen home bed', async 
   await page.getByText(/Home bed/).waitFor()
   expect(await page.locator('.clock').innerText()).toContain('Turn 18')
 }, 30000)
+
+test.each(devices)('plant a field at %i × %i', async (width, height, touch) => {
+  const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
+  const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
+  await activate(button('Build field'))
+  await site()
+  await activate(button('Confirm'))
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  await activate(button('Plant Grain'))
+  await page.getByText(/Grain · Planted/).waitFor()
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await page.getByText('Tap the keep').waitFor()
+  expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 3')
+  await site()
+  await page.getByText(/Grain · Planted/).waitFor()
+}, 15000)
 
 test.each(devices)('rest at a wilderness bed at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')

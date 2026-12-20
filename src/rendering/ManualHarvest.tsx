@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export type Harvest = { action: 'mine' | 'chop' | 'fish' | 'forage', run: (hit?: boolean) => void }
+export type Harvest = { action: 'mine' | 'chop' | 'fish' | 'forage' | 'harvest', run: (hit?: boolean) => void }
 
 const stepsPerThird = 4
 const cycle = 3 * stepsPerThird

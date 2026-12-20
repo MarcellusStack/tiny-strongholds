@@ -1,6 +1,7 @@
 import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { restOptions, type RestDuration, type worldTime } from '../core/clock'
+import { crops, type Crop } from '../world'
 import type { Stack } from '../resources/inventory'
 import { capacities, hutRefund, type Building, type Storage } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
@@ -15,6 +16,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
     map?: boolean
     marked?: boolean
     traveling?: boolean
+    plant?: (crop: Crop) => void
     harvest?: Harvest
     loot?: { pile: Stack[], take: (item?: Stack['item']) => void }
     placement?: { keep: boolean, confirm?: (name?: string) => void }
@@ -39,12 +41,13 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
         {map && marked !== undefined && <button onClick={toggleMarker}>{marked ? 'Remove marker' : 'Add marker'}</button>}
         {!placement && !traveling && <button aria-label={map ? 'Back' : 'World map'} onClick={toggleMap}>{map ? 'Back' : 'Map'}</button>}
       </div>
-      <div className={options.bed ? 'selection rest' : 'selection'}>
+      <div className={options.bed || options.plant || harvest?.action === 'harvest' ? 'selection rest' : 'selection'}>
         {!map && !traveling && !details && <div className="build">
           <button onClick={() => startBuild('Hut')}>Build hut</button>
           <button onClick={() => startBuild('Bed')}>Build bed</button>
           <button onClick={() => startBuild('Keep')}>Found keep</button>
           <button onClick={() => warning.current?.showModal()}>Storage</button>
+          <button onClick={() => startBuild('Field')}>Build field</button>
           <dialog ref={warning} aria-label="Build storage">
             {(Object.keys(capacities) as Storage[]).map(name =>
               <button key={name} onClick={() => {
@@ -88,6 +91,8 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
+          {options.plant && (Object.keys(crops) as Crop[]).map(item =>
+            <button key={item} onClick={() => options.plant?.(item)}>Plant {item}</button>)}
           {options.bed && <>
             {options.bed.setHome && <button className="home-bed" onClick={options.bed.setHome}>Set home bed</button>}
             {restOptions.map(duration =>

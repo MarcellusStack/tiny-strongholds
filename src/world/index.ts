@@ -1,10 +1,17 @@
 import { canStand, neighbors, type Point } from './neighbors'
-import { capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building, type Storage } from '../buildings/placement'
-import { prepareCraft, type Recipe } from '../resources/crafting'
+import { beside, capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building, type Storage } from '../buildings/placement'
+import { pay, prepareCraft, type Recipe } from '../resources/crafting'
 import { restOptions, restTurns, worldTime, type RestDuration } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
 import { wildStock } from '../resources/gathering'
 import { baseTool, collect, pack, startingSupplies, type Stack } from '../resources/inventory'
+
+export const crops = {
+  Vegetables: { seed: 'Vegetable seeds', turns: 60 },
+  Grain: { seed: 'Grain seeds', turns: 120 },
+  Flax: { seed: 'Flax seeds', turns: 180 },
+} as const
+export type Crop = keyof typeof crops
 
 export const size = 256
 export const home = size / 2
@@ -71,7 +78,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 export type Progress = ReturnType<typeof newProgress> & {
   homeBed?: number
   sleep?: { turns: number, remaining: number, startHealth: number, trees: number, torch: boolean, perception?: boolean }
-  buildings?: (Point & { name: Building, stronghold?: string, slots?: (Stack | null)[] })[]
+  buildings?: (Point & { name: Building, crop?: { item: Crop, planted: number }, stronghold?: string, slots?: (Stack | null)[] })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
   loot?: Record<number, Stack[]>
@@ -109,7 +116,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   function occupy(col: number, row: number, building: Building) {
     const tile = world[row][col]
     tile.building = building
-    tile.passable = building === 'Bed'
+    tile.passable = building === 'Bed' || building === 'Field'
     memory.set(row * size + col, rememberedTile(tile))
   }
   for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
@@ -118,7 +125,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return planBuilding(world, progress, col, row, kind)
   }
 
-  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: 'Hut' | 'Bed' | Storage } = { name: 'Hut' }) {
+  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: 'Hut' | 'Bed' | 'Field' | Storage } = { name: 'Hut' }) {
     const { name } = building
     const stronghold = name === 'Keep' ? building.stronghold.trim() : undefined
     if (name === 'Keep' && !validName(stronghold)) return { turns: 0, reason: 'Enter a name' }
@@ -131,6 +138,44 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     progress.buildings.push({ col, row, name, stronghold, slots })
     occupy(col, row, name)
     return resolve({ player, turns: 1 })
+  }
+
+  function fieldAt(col: number, row: number) {
+    const site = progress.buildings?.find(s => s.name === 'Field' && s.col === col && s.row === row)
+    if (!site) return
+    const nearby = (player.col === col && player.row === row) ||
+      neighbors(world, player).some(p => p.col === col && p.row === row)
+    const irrigated = beside(world, col, row, 'Water')
+    const { crop } = site
+    if (!crop) return { site, nearby, irrigated }
+    const duration = crops[crop.item].turns * (irrigated ? 0.8 : 1)
+    const age = progress.elapsed - crop.planted
+    const stage = ['Planted', 'Sprouting', 'Growing', 'Ready to harvest'][Math.min(3, Math.floor(age * 3 / duration))]
+    return { site, nearby, irrigated, stage, remaining: Math.max(0, duration - age) }
+  }
+
+  function plant(col: number, row: number, item: Crop) {
+    const field = fieldAt(col, row)
+    if (!field?.nearby || field.site.crop || !Object.hasOwn(crops, item)) return { turns: 0 }
+    const payment = pay(progress, [{ item: crops[item].seed, count: 1 }])
+    if ('reason' in payment) return { turns: 0, reason: payment.reason }
+    progress.inventory = payment.inventory
+    field.site.crop = { item, planted: progress.elapsed + 1 }
+    return resolve({ player, turns: 1 })
+  }
+
+  function harvest(col: number, row: number, hit = false) {
+    const field = fieldAt(col, row)
+    if (!field?.nearby || field.remaining !== 0 || !field.site.crop) return { turns: 0 }
+    const { item, planted } = field.site.crop
+    const count = harvestYield(hit)
+    const seeds = (planted + row * size + col) % 5 === 0 ? 2 : 1
+    const inventory = [...progress.inventory]
+    if (!collect(inventory, { item, count }) || !collect(inventory, { item: crops[item].seed, count: seeds }))
+      return { turns: 0, reason: 'Inventory full' }
+    progress.inventory = inventory
+    delete field.site.crop
+    return resolve({ player, turns: 1, item, count, seeds })
   }
 
   function storageAt(col: number, row: number) {
@@ -481,7 +526,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   return {
     bedAt, setHome, rest, wake: finishSleep(),
-    placement, build, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
+    placement, build, fieldAt, plant, harvest, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },

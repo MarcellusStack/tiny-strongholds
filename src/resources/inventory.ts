@@ -24,6 +24,9 @@ export function startingSupplies() {
   inventory[0] = { item: 'Bread', count: 6 }
   inventory[1] = { item: 'Wood', count: 8 }
   inventory[2] = { item: 'Stone', count: 4 }
+  inventory[6] = { item: 'Vegetable seeds', count: 1 }
+  inventory[7] = { item: 'Grain seeds', count: 1 }
+  inventory[8] = { item: 'Flax seeds', count: 1 }
   return { inventory, gold: 0, toolBelt: [...basicTools] as Tool[] }
 }
 

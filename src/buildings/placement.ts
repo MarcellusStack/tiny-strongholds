@@ -12,8 +12,9 @@ export const keepSpacing = 50
 export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
 export const storageRadius = 5
 export type Storage = keyof typeof capacities
-export type Building = 'Hut' | 'Keep' | 'Bed' | Storage
+export type Building = 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage
 export const costs: Record<Building, Stack[]> = {
+  Field: [],
   Bed: [{ item: 'Wood', count: 2 }],
   Hut: hutCost, Keep: keepCost, Chest: [{ item: 'Wood', count: 2 }],
   Storehouse: hutCost, Warehouse: keepCost,
@@ -47,6 +48,11 @@ export function validName(name: unknown) {
   return typeof name === 'string' && name.length <= 32 && !!name.trim() && name === name.trim()
 }
 
+export function beside(world: Tile[][], col: number, row: number, terrain: Tile['terrain']) {
+  return world.slice(Math.max(0, row - 1), row + 2).some(line =>
+    line.slice(Math.max(0, col - 1), col + 2).some(tile => tile.terrain === terrain))
+}
+
 export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, kind: Building) {
   const keep = kind === 'Keep'
   const { player } = progress
@@ -76,10 +82,12 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
   if (keep && !keepSite(tile)) return { reason: 'Requires clear grass or foothills' }
   if (keep && progress.buildings?.some(site => site.name === 'Keep' && distance(site, { col, row }) < keepSpacing))
     return { reason: `Keep must be ${keepSpacing} tiles away` }
+  if (kind === 'Field' && (tile.terrain !== 'Grass' || beside(world, col, row, 'Mountains')))
+    return { reason: 'Requires fertile grass away from mountains' }
   if (!keep && tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
   if (!neighbors(world, player).some(p => p.col === col && p.row === row))
     return { reason: 'Blocked approach' }
-  if (kind !== 'Bed' && progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
+  if (kind !== 'Bed' && kind !== 'Field' && progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
     return { reason: 'Cuts off building access' }
   const stores = (progress.buildings ?? []).flatMap(site =>
     site.slots && distance(site, { col, row }) <= storageRadius ? [site.slots] : [])

@@ -4,6 +4,26 @@ import { generateWorld, newProgress, resume } from '../src/world'
 
 const grass = () => ({ terrain: 'Grass', elevation: 0, passable: true })
 
+test.each([['Vegetables', 60], ['Grain', 120], ['Flax', 180]])('%s grows through sleep and can only be harvested once', (crop, turns) => {
+  const progress = newProgress({ col: 1, row: 0 })
+  const trip = resume([[grass(), grass(), grass()]], progress)
+  expect(trip.build(0, 0, { name: 'Bed' }).turns).toBe(1)
+  expect(trip.build(2, 0, { name: 'Field' }).turns).toBe(1)
+  expect(trip.plant(2, 0, crop).turns).toBe(1)
+  expect(trip.plant(2, 0, crop).turns).toBe(0)
+  for (const stage of ['Planted', 'Sprouting', 'Growing']) {
+    expect(trip.fieldAt(2, 0).stage).toBe(stage)
+    expect(trip.harvest(2, 0).turns).toBe(0)
+    for (let i = 0; i < turns / 30; i++) trip.rest(0, 0, 10)
+  }
+  expect(trip.fieldAt(2, 0).stage).toBe('Ready to harvest')
+  expect(trip.harvest(2, 0, true).turns).toBe(1)
+  expect(progress.inventory).toContainEqual({ item: crop, count: 2 })
+  expect(trip.harvest(2, 0).turns).toBe(0)
+  expect(trip.plant(2, 0, crop).turns).toBe(1)
+  expect(progress.elapsed).toBe(turns + 5)
+})
+
 test.each([['Chest', 20], ['Storehouse', 50], ['Warehouse', 100]])('%s transfers partial stacks for free', (name, capacity) => {
   const progress = newProgress({ col: 0, row: 0 })
   progress.inventory[1].count = 30
