@@ -1366,6 +1366,33 @@ test.each(devices)('found a second keep beside a wilderness hut at %i × %i', as
   expect(await page.locator('.clock').innerText()).toContain('Turn 14')
 }, 20000)
 
+test('an interrupted rest finishes once and retains the chosen home bed', async () => {
+  const { page, canvas, activate, button } = await openMap(800, 360, true)
+  const bed = { name: 'Bed', col: 128, row: 129 }
+  await legacySlot(page, { write: { ...legacy, buildings: [...legacy.buildings, bed],
+    player: { ...legacy.player, col: bed.col, row: bed.row } } })
+  await page.goto(url + '?seed=7&world=legacy')
+  const select = async () => {
+    await page.getByText('Tap the keep').waitFor()
+    await activate(canvas, await canvasPosition(canvas, 384, 240))
+  }
+  await select()
+  await activate(button('Set home bed'))
+  await page.getByText(/Home bed/).waitFor()
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  const saved = await legacySlot(page)
+  expect(saved.elapsed).toBe(12)
+  await legacySlot(page, { write: { ...saved, elapsed: 14, hunger: 99,
+    sleep: { turns: 5, remaining: 3, startHealth: 100, torch: false, trees: 0 } } })
+  await page.reload()
+  await page.getByText(/Slept 5 turns/).waitFor()
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await select()
+  await page.getByText(/Home bed/).waitFor()
+  expect(await page.locator('.clock').innerText()).toContain('Turn 18')
+}, 30000)
+
 test.each(devices)('rest at a wilderness bed at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
@@ -1376,10 +1403,12 @@ test.each(devices)('rest at a wilderness bed at %i × %i', async (width, height,
   for (const [label, turns] of [['5 turns', 5], ['10 turns', 10], ['Until sunrise', 44]]) {
     const box = await button(label).boundingBox()
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height)
     await activate(button(label))
     await page.getByText(new RegExp('Slept ' + turns + ' turns')).waitFor()
   }
-  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  // Sunrise can queue a full day's worth of per-turn IndexedDB transactions.
+  await page.waitForFunction(() => !document.querySelector('form button').disabled, null, { timeout: 15000 })
   await page.reload()
   await page.getByText('Tap the keep').waitFor()
   expect(await page.locator('.clock').innerText()).toContain('Day 2 · Turn 1')

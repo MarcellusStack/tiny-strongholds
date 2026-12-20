@@ -12,6 +12,12 @@ test('import restores markers and rejects progress that cannot safely reopen', (
   const { save } = read()
   const buildings = [{ name: 'Keep', col: 130, row: 128 }]
   expect(read({ buildings }).save.buildings).toEqual(buildings)
+  const camp = { buildings: [...buildings, { name: 'Bed', col: 128, row: 129 }], homeBed: 33152 }
+  const sleep = { turns: 5, remaining: 3, startHealth: 100, torch: false, trees: 0 }
+  expect(read({ ...camp, sleep }).save.sleep).toEqual(sleep)
+  expect(() => read({ ...camp, sleep, elapsed: 1 })).toThrow('Invalid save')
+  expect(() => read({ ...camp, sleep: { ...sleep, turns: 4 } })).toThrow('Invalid save')
+  expect(() => read({ ...camp, homeBed: 0 })).toThrow('Invalid save')
   expect(() => read({ buildings: [{ name: 'Keep', col: -1, row: 0 }] })).toThrow('Invalid save')
   expect(save.version).toBe(7)
   expect(save).toMatchObject({ health: 100, hunger: 100, perceptionTurns: 0 })

@@ -533,7 +533,7 @@ export class KeepScene extends Phaser.Scene {
       const bed = !map && trip.bedAt(col, row)
       if (bed) {
         details = (bed.home ? 'Home bed' : 'Bed') + ' · ' + hutLocation(col, row)
-        if (message) details += '\n' + message
+        if (message) details = message + '\n' + details
         if (bed.reason) details += '\n' + bed.reason
         return panel.show(details, { bed: {
           setHome: bed.keep && !bed.home ? () => {

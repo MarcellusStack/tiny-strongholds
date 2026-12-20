@@ -173,6 +173,9 @@ test('sleep resolves through sunrise even after a threat appears and the save is
   const progress = newProgress({ col: 0, row: 0 })
   progress.elapsed = 53
   progress.health = 80
+  progress.perceptionTurns = 4
+  progress.torchLit = true
+  progress.torchTurns = 3
   let snapshot
   const trip = resume(world, progress, () => {
     if (progress.elapsed === 56) {
@@ -181,12 +184,14 @@ test('sleep resolves through sunrise even after a threat appears and the save is
     }
   })
   expect(trip.build(1, 0, { name: 'Bed' }).turns).toBe(1)
-  expect(trip.rest(1, 0, 'sunrise').turns).toBe(6)
+  const result = trip.rest(1, 0, 'sunrise')
+  expect(result.turns).toBe(6)
+  expect(result.message).toMatch(/Torch burned out.*Perception bonus ended.*Wolf/s)
   expect(trip.clock).toMatchObject({ day: 2, turn: 1 })
   expect(progress.health).toBeGreaterThan(80)
   expect(trip.rest(1, 0, 5).turns).toBe(0)
   const reopened = land()
   reopened[0][2].threat = 'Wolf'
-  resume(reopened, snapshot)
+  expect(resume(reopened, snapshot).wake).toBe(result.message)
   expect(snapshot).toEqual(progress)
 })

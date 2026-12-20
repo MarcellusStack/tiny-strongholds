@@ -1,6 +1,6 @@
 import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { worldTime } from '../core/clock'
+import { restOptions, type RestDuration, type worldTime } from '../core/clock'
 import type { Stack } from '../resources/inventory'
 import { capacities, hutRefund, type Building, type Storage } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
@@ -18,7 +18,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
     harvest?: Harvest
     loot?: { pile: Stack[], take: (item?: Stack['item']) => void }
     placement?: { keep: boolean, confirm?: (name?: string) => void }
-    bed?: { setHome?: () => void, rest?: (duration: 5 | 10 | 'sunrise') => void }
+    bed?: { setHome?: () => void, rest?: (duration: RestDuration) => void }
     hut?: { dismantle?: () => void }
     storage?: {
       Deposit: (Stack | null)[]
@@ -39,7 +39,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
         {map && marked !== undefined && <button onClick={toggleMarker}>{marked ? 'Remove marker' : 'Add marker'}</button>}
         {!placement && !traveling && <button aria-label={map ? 'Back' : 'World map'} onClick={toggleMap}>{map ? 'Back' : 'Map'}</button>}
       </div>
-      <div className="selection">
+      <div className={options.bed ? 'selection rest' : 'selection'}>
         {!map && !traveling && !details && <div className="build">
           <button onClick={() => startBuild('Hut')}>Build hut</button>
           <button onClick={() => startBuild('Bed')}>Build bed</button>
@@ -89,9 +89,8 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
           {options.bed && <>
-            <strong>Rest</strong>
-            {options.bed.setHome && <button onClick={options.bed.setHome}>Set home bed</button>}
-            {([5, 10, 'sunrise'] as const).map(duration =>
+            {options.bed.setHome && <button className="home-bed" onClick={options.bed.setHome}>Set home bed</button>}
+            {restOptions.map(duration =>
               <button key={duration} disabled={!options.bed?.rest} onClick={() => options.bed?.rest?.(duration)}>
                 {duration === 'sunrise' ? 'Until sunrise' : duration + ' turns'}
               </button>)}

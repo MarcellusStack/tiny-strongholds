@@ -1,8 +1,7 @@
 import { canStand, neighbors, type Point } from './neighbors'
-import { capacities, hutRefund, isStorage, planBuilding, validName, type Building, type Storage } from '../buildings/placement'
+import { capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building, type Storage } from '../buildings/placement'
 import { prepareCraft, type Recipe } from '../resources/crafting'
-import { turnsPerDay, worldTime } from '../core/clock'
-import { keepAt } from '../buildings/placement'
+import { restOptions, restTurns, worldTime, type RestDuration } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
 import { wildStock } from '../resources/gathering'
 import { baseTool, collect, pack, startingSupplies, type Stack } from '../resources/inventory'
@@ -71,7 +70,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 
 export type Progress = ReturnType<typeof newProgress> & {
   homeBed?: number
-  sleep?: { turns: number, remaining: number, startHealth: number, trees: number, torch: boolean }
+  sleep?: { turns: number, remaining: number, startHealth: number, trees: number, torch: boolean, perception?: boolean }
   buildings?: (Point & { name: Building, stronghold?: string, slots?: (Stack | null)[] })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
@@ -427,14 +426,19 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const events = [`Slept ${sleep.turns} turns · +${progress.health - sleep.startHealth} health`]
     if (sleep.trees) events.push(`Woodland returned on ${sleep.trees} tiles`)
     if (sleep.torch && !progress.torchLit) events.push('Torch burned out')
+    if (sleep.perception && !progress.perceptionTurns) events.push('Perception bonus ended')
+    if (!progress.hunger) events.push('Starving')
+    const threat = danger()
+    if (threat) events.push(threat)
     return events.join('\n')
   }
 
-  function rest(col: number, row: number, duration: 5 | 10 | 'sunrise') {
+  function rest(col: number, row: number, duration: RestDuration) {
     const bed = bedAt(col, row)
-    if (!bed || bed.reason || ![5, 10, 'sunrise'].includes(duration)) return { turns: 0, message: bed?.reason }
-    const turns = duration === 'sunrise' ? turnsPerDay - progress.elapsed % turnsPerDay : duration
-    progress.sleep = { turns, remaining: turns, startHealth: progress.health, trees: 0, torch: progress.torchLit }
+    if (!bed || bed.reason || !restOptions.includes(duration)) return { turns: 0, message: bed?.reason }
+    const turns = restTurns(progress.elapsed, duration)
+    progress.sleep = { turns, remaining: turns, startHealth: progress.health, trees: 0,
+      torch: progress.torchLit, perception: !!progress.perceptionTurns }
     return { turns, message: finishSleep() }
   }
 
