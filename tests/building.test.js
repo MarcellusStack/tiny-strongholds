@@ -152,3 +152,41 @@ test.each(['Riverside', 'Foothill site'])('found a named keep at %s', landmark =
   expect(progress.elapsed).toBe(1)
   expect(trip.walk(col, row).turns).toBe(0)
 })
+test('a wilderness bed leaves the selected stronghold bed intact', () => {
+  const progress = newProgress({ col: 9, row: 0 })
+  progress.buildings = [
+    { name: 'Keep', stronghold: 'West', col: 0, row: 0 },
+    { name: 'Bed', col: 8, row: 0 }, { name: 'Bed', col: 10, row: 0 },
+  ]
+  const land = () => [Array.from({ length: 11 }, grass)]
+  const trip = resume(land(), progress)
+  expect(trip.setHome(8, 0)).toBe(true)
+  expect(trip.setHome(10, 0)).toBe(false)
+  expect(trip.rest(10, 0, 10).turns).toBe(10)
+  expect(resume(land(), structuredClone(progress)).bedAt(8, 0).home).toBe(true)
+  expect(progress.elapsed).toBe(10)
+})
+
+test('sleep resolves through sunrise even after a threat appears and the save is reopened', () => {
+  const land = () => [[grass(), grass(), grass()]]
+  const world = land()
+  const progress = newProgress({ col: 0, row: 0 })
+  progress.elapsed = 53
+  progress.health = 80
+  let snapshot
+  const trip = resume(world, progress, () => {
+    if (progress.elapsed === 56) {
+      world[0][2].threat = 'Wolf'
+      snapshot = structuredClone(progress)
+    }
+  })
+  expect(trip.build(1, 0, { name: 'Bed' }).turns).toBe(1)
+  expect(trip.rest(1, 0, 'sunrise').turns).toBe(6)
+  expect(trip.clock).toMatchObject({ day: 2, turn: 1 })
+  expect(progress.health).toBeGreaterThan(80)
+  expect(trip.rest(1, 0, 5).turns).toBe(0)
+  const reopened = land()
+  reopened[0][2].threat = 'Wolf'
+  resume(reopened, snapshot)
+  expect(snapshot).toEqual(progress)
+})

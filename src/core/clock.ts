@@ -1,5 +1,5 @@
 const daylight = 40
-const turnsPerDay = daylight + 20
+export const turnsPerDay = daylight + 20
 
 export function worldTime(elapsed: number) {
   const turn = elapsed % turnsPerDay + 1

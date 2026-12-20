@@ -1,4 +1,5 @@
-import { capacities, distance, isStorage, keepSite, keepSpacing, validName } from '../buildings/placement'
+import { capacities, distance, isStorage, keepAt, keepSite, keepSpacing, validName } from '../buildings/placement'
+import { turnsPerDay } from '../core/clock'
 import { wildResource } from '../resources/gathering'
 import { initialVitals, stewDuration } from '../resources/survival'
 import { baseTool, basicTools, startingSupplies, validSlots, validStack, validSupplies } from '../resources/inventory'
@@ -234,17 +235,18 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
 
 export type Adventure = Awaited<ReturnType<typeof openAdventure>>
 
-export function validResources(world: Adventure['world'], { trees, deposits, harvestedAt, buildings, player }: Save) {
+export function validResources(world: Adventure['world'], save: Save) {
+  const { trees, deposits, harvestedAt, buildings, player, homeBed, sleep } = save
   if (buildings !== undefined) {
     if (!Array.isArray(buildings)) return false
-    const occupied = new Set([player.row * size + player.col])
+    const occupied = new Set<number>()
     const keeps: typeof buildings = []
     for (const site of buildings) {
       if (!Number.isInteger(site?.col) || !Number.isInteger(site.row)) return false
       const { col, row, name } = site
       const tile = world[row]?.[col]
       const key = row * size + col
-      if (!canStand(tile) || occupied.has(key)) return false
+      if (!canStand(tile) || occupied.has(key) || (name !== 'Bed' && !distance(player, site))) return false
       if (name === 'Keep') {
         if (keeps.some(other => distance(site, other) < keepSpacing)) return false
         keeps.push(site)
@@ -252,10 +254,20 @@ export function validResources(world: Adventure['world'], { trees, deposits, har
       if (site.stronghold !== undefined && (name !== 'Keep' || !validName(site.stronghold) ||
           !keepSite(trees[key] === 0 ? { ...tile, terrain: 'Grass' } : tile))) return false
       if (isStorage(name) ? !validSlots(site.slots, capacities[name]) : site.slots !== undefined) return false
-      if (name !== 'Keep' && ((name !== 'Hut' && !isStorage(name)) || tile.landmark || tile.encounter ||
+      if (name !== 'Keep' && ((name !== 'Hut' && name !== 'Bed' && !isStorage(name)) || tile.landmark || tile.encounter ||
           (tile.terrain !== 'Grass' && trees[key] !== 0))) return false
       occupied.add(key)
     }
+  }
+  if (homeBed !== undefined && !buildings?.some(site =>
+    site.name === 'Bed' && site.row * size + site.col === homeBed && keepAt(save, site))) return false
+  if (sleep !== undefined) {
+    if (!sleep || !buildings?.some(site => site.name === 'Bed' && distance(player, site) <= 1)) return false
+    const { turns, remaining, startHealth, torch, trees } = sleep
+    if (!Number.isInteger(turns) || turns > turnsPerDay || !Number.isInteger(remaining) ||
+        remaining < 1 || remaining >= turns || typeof torch !== 'boolean' ||
+        !Number.isInteger(startHealth) || startHealth < 0 || startHealth > initialVitals.health ||
+        !Number.isInteger(trees) || trees < 0 || trees > size ** 2) return false
   }
   const tileAt = (key: string) => world[Math.floor(+key / size)][+key % size]
   return Object.keys(trees).every(key => tileAt(key).terrain === 'Woodland') &&

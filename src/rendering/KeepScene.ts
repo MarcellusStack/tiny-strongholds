@@ -14,6 +14,7 @@ import Bridge from '../../rendering/bridge.svg?no-inline'
 import Road from './road.svg?no-inline'
 import Keep from '../../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
 import Hut from '../../assets/Environment/Buildings/House Small/env_buildings_house_small.png'
+import Bed from './bed.svg?no-inline'
 import Chest from './chest.svg?no-inline'
 import Storehouse from '../../assets/Environment/Buildings/House Big/env_buildings_house_big.png'
 import Warehouse from '../../assets/Environment/Buildings/Tower/env_buildings_tower.png'
@@ -24,7 +25,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Keep, Hut, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -351,6 +352,7 @@ export class KeepScene extends Phaser.Scene {
     if (progress.journey) {
       panel.show(`${progress.journey.fast ? 'Fast travel' : 'Travel'} paused\nOpen Map to continue`)
     }
+    if (trip.wake) panel.show(trip.wake)
     this.report(null)
     const send = () => {
       this.signal()
@@ -502,7 +504,7 @@ export class KeepScene extends Phaser.Scene {
           const { x, y } = position(col, row)
           const reason = plan?.reason
           if (keep && !reason) showInfluence(col, row)
-          if (placing === 'Hut' && !reason) details += hutLocation(col, row) + '\n'
+          if ((placing === 'Hut' || placing === 'Bed') && !reason) details += hutLocation(col, row) + '\n'
           highlight.setPosition(x, y).setStrokeStyle(8, reason ? 0xda6456 : 0xffffff)
           details += (trip.inspect(col, row)?.tile.terrain ?? 'Unexplored') + ' (' + col + ', ' + row + ')\n' + (reason ?? 'Ready')
           if (!reason) confirm = confirmBuild
@@ -527,6 +529,24 @@ export class KeepScene extends Phaser.Scene {
         details += '\n' + terrain + ' · Elevation ' + elevation
         for (const hut of settlement.huts) details += '\nHut (' + hut.col + ', ' + hut.row + ')'
         return panel.show(details)
+      }
+      const bed = !map && trip.bedAt(col, row)
+      if (bed) {
+        details = (bed.home ? 'Home bed' : 'Bed') + ' · ' + hutLocation(col, row)
+        if (message) details += '\n' + message
+        if (bed.reason) details += '\n' + bed.reason
+        return panel.show(details, { bed: {
+          setHome: bed.keep && !bed.home ? () => {
+            if (trip.setHome(col, row)) save()
+            showSelection()
+          } : undefined,
+          rest: bed.reason ? undefined : duration => {
+            cancel()
+            const result = trip.rest(col, row, duration)
+            draw()
+            showSelection(result.message)
+          },
+        } })
       }
       if (isStorage(view.tile.building) && !map) {
         const slots = trip.storageAt(col, row)

@@ -1,7 +1,8 @@
 import { canStand, neighbors, type Point } from './neighbors'
 import { capacities, hutRefund, isStorage, planBuilding, validName, type Building, type Storage } from '../buildings/placement'
 import { prepareCraft, type Recipe } from '../resources/crafting'
-import { worldTime } from '../core/clock'
+import { turnsPerDay, worldTime } from '../core/clock'
+import { keepAt } from '../buildings/placement'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
 import { wildStock } from '../resources/gathering'
 import { baseTool, collect, pack, startingSupplies, type Stack } from '../resources/inventory'
@@ -69,6 +70,8 @@ export function explore(world: Tile[][], player = startingPlayer) {
 }
 
 export type Progress = ReturnType<typeof newProgress> & {
+  homeBed?: number
+  sleep?: { turns: number, remaining: number, startHealth: number, trees: number, torch: boolean }
   buildings?: (Point & { name: Building, stronghold?: string, slots?: (Stack | null)[] })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
@@ -107,7 +110,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   function occupy(col: number, row: number, building: Building) {
     const tile = world[row][col]
     tile.building = building
-    tile.passable = false
+    tile.passable = building === 'Bed'
     memory.set(row * size + col, rememberedTile(tile))
   }
   for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
@@ -116,7 +119,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return planBuilding(world, progress, col, row, kind)
   }
 
-  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: 'Hut' | Storage } = { name: 'Hut' }) {
+  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: 'Hut' | 'Bed' | Storage } = { name: 'Hut' }) {
     const { name } = building
     const stronghold = name === 'Keep' ? building.stronghold.trim() : undefined
     if (name === 'Keep' && !validName(stronghold)) return { turns: 0, reason: 'Enter a name' }
@@ -205,11 +208,16 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
         for (const { x, y, tile } of visibleTiles()) memory.set(y * size + x, rememberedTile(tile))
       }
       progress.elapsed += action.turns
-      advanceVitals(progress, action.meal)
+      const sleep = progress.sleep
+      advanceVitals(progress, sleep ? { food: 0, healing: 1 } : action.meal)
       if (progress.torchLit && --progress.torchTurns === 0) progress.torchLit = false
       enter(action.player)
       for (const tile of returning) tile.terrain = 'Woodland'
       progress.player = player
+      if (sleep) {
+        sleep.trees += returning.length
+        if (!--sleep.remaining) delete progress.sleep
+      }
       onTurn?.()
     }
     return action
@@ -397,6 +405,39 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
 
+  function bedAt(col: number, row: number) {
+    if (world[row]?.[col]?.building !== 'Bed') return
+    const nearby = (player.col === col && player.row === row) ||
+      neighbors(world, player).some(p => p.col === col && p.row === row)
+    const keep = keepAt(progress, { col, row })
+    const home = !!keep && progress.homeBed === row * size + col
+    return { keep, home, reason: nearby ? danger() : 'Move closer to rest.' }
+  }
+
+  function setHome(col: number, row: number) {
+    if (!bedAt(col, row)?.keep) return false
+    progress.homeBed = row * size + col
+    return true
+  }
+
+  function finishSleep() {
+    const sleep = progress.sleep
+    if (!sleep) return
+    while (sleep.remaining > 0) wait()
+    const events = [`Slept ${sleep.turns} turns · +${progress.health - sleep.startHealth} health`]
+    if (sleep.trees) events.push(`Woodland returned on ${sleep.trees} tiles`)
+    if (sleep.torch && !progress.torchLit) events.push('Torch burned out')
+    return events.join('\n')
+  }
+
+  function rest(col: number, row: number, duration: 5 | 10 | 'sunrise') {
+    const bed = bedAt(col, row)
+    if (!bed || bed.reason || ![5, 10, 'sunrise'].includes(duration)) return { turns: 0, message: bed?.reason }
+    const turns = duration === 'sunrise' ? turnsPerDay - progress.elapsed % turnsPerDay : duration
+    progress.sleep = { turns, remaining: turns, startHealth: progress.health, trees: 0, torch: progress.torchLit }
+    return { turns, message: finishSleep() }
+  }
+
   function travel(col: number, row: number) {
     if (col === player.col && row === player.row) return 'Already here'
     if (!canStand(inspect(col, row)?.tile)) return 'No known route'
@@ -435,6 +476,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     }
   }
   return {
+    bedAt, setHome, rest, wake: finishSleep(),
     placement, build, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),

@@ -12,8 +12,9 @@ export const keepSpacing = 50
 export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
 export const storageRadius = 5
 export type Storage = keyof typeof capacities
-export type Building = 'Hut' | 'Keep' | Storage
+export type Building = 'Hut' | 'Keep' | 'Bed' | Storage
 export const costs: Record<Building, Stack[]> = {
+  Bed: [{ item: 'Wood', count: 2 }],
   Hut: hutCost, Keep: keepCost, Chest: [{ item: 'Wood', count: 2 }],
   Storehouse: hutCost, Warehouse: keepCost,
 }
@@ -59,7 +60,8 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
       for (const [x, y] of [[col + 1, row], [col - 1, row], [col, row + 1], [col, row - 1]]) {
         const tile = world[y]?.[x]
         if (!tile || tile === blocked || seen.has(tile)) continue
-        if (pending.delete(tile) || !canStand(tile)) continue
+        pending.delete(tile)
+        if (!canStand(tile)) continue
         seen.add(tile)
         queue.push({ col: x, row: y })
       }
@@ -77,7 +79,7 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
   if (!keep && tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
   if (!neighbors(world, player).some(p => p.col === col && p.row === row))
     return { reason: 'Blocked approach' }
-  if (progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
+  if (kind !== 'Bed' && progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
     return { reason: 'Cuts off building access' }
   const stores = (progress.buildings ?? []).flatMap(site =>
     site.slots && distance(site, { col, row }) <= storageRadius ? [site.slots] : [])

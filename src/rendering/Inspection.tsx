@@ -18,6 +18,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
     harvest?: Harvest
     loot?: { pile: Stack[], take: (item?: Stack['item']) => void }
     placement?: { keep: boolean, confirm?: (name?: string) => void }
+    bed?: { setHome?: () => void, rest?: (duration: 5 | 10 | 'sunrise') => void }
     hut?: { dismantle?: () => void }
     storage?: {
       Deposit: (Stack | null)[]
@@ -41,6 +42,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
       <div className="selection">
         {!map && !traveling && !details && <div className="build">
           <button onClick={() => startBuild('Hut')}>Build hut</button>
+          <button onClick={() => startBuild('Bed')}>Build bed</button>
           <button onClick={() => startBuild('Keep')}>Found keep</button>
           <button onClick={() => warning.current?.showModal()}>Storage</button>
           <dialog ref={warning} aria-label="Build storage">
@@ -86,6 +88,14 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
+          {options.bed && <>
+            <strong>Rest</strong>
+            {options.bed.setHome && <button onClick={options.bed.setHome}>Set home bed</button>}
+            {([5, 10, 'sunrise'] as const).map(duration =>
+              <button key={duration} disabled={!options.bed?.rest} onClick={() => options.bed?.rest?.(duration)}>
+                {duration === 'sunrise' ? 'Until sunrise' : duration + ' turns'}
+              </button>)}
+          </>}
           {storage && <>
             <strong>Free transfers</strong>
             {(['Withdraw', 'Deposit'] as const).map(action => storage[action].map((stack, index) =>

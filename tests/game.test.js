@@ -1366,6 +1366,27 @@ test.each(devices)('found a second keep beside a wilderness hut at %i × %i', as
   expect(await page.locator('.clock').innerText()).toContain('Turn 14')
 }, 20000)
 
+test.each(devices)('rest at a wilderness bed at %i × %i', async (width, height, touch) => {
+  const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
+  const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
+  await activate(button('Build bed'))
+  await site()
+  await activate(button('Confirm'))
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  for (const [label, turns] of [['5 turns', 5], ['10 turns', 10], ['Until sunrise', 44]]) {
+    const box = await button(label).boundingBox()
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    await activate(button(label))
+    await page.getByText(new RegExp('Slept ' + turns + ' turns')).waitFor()
+  }
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await page.getByText('Tap the keep').waitFor()
+  expect(await page.locator('.clock').innerText()).toContain('Day 2 · Turn 1')
+  await site()
+  await button('Until sunrise').waitFor()
+}, 30000)
+
 test.each(devices)('store supplies at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
