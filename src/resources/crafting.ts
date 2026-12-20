@@ -1,23 +1,37 @@
 import type { Progress } from '../world'
-import { collect, isUpgrade, upgrades, type Stack } from './inventory'
+import { collect, limits, isUpgrade, upgrades, type Stack } from './inventory'
 
-export const recipes = {
+export const processors = { Sawmill: 'Planks', Furnace: 'Iron ingots', Loom: 'Cloth' } as const
+export type Processor = keyof typeof processors
+
+export function isProcessor(name: unknown): name is Processor {
+  return typeof name === 'string' && Object.hasOwn(processors, name)
+}
+
+const handRecipes = {
   'Healing mixture': [{ item: 'Herbs', count: 2 }],
   Stew: [{ item: 'Fish', count: 1 }, { item: 'Herbs', count: 1 }],
   'Stone axe': [{ item: 'Wood', count: 2 }, { item: 'Stone', count: 3 }],
   'Iron pickaxe': [{ item: 'Wood', count: 2 }, { item: 'Iron ore', count: 3 }],
 } satisfies Record<string, Stack[]>
 
+export const recipes = {
+  ...handRecipes,
+  Planks: [{ item: 'Wood', count: 1 }],
+  'Iron ingots': [{ item: 'Iron ore', count: 1 }],
+  Cloth: [{ item: 'Flax', count: 1 }],
+} satisfies Record<string, Stack[]>
+
 export type Recipe = keyof typeof recipes
 
 export function knownRecipes(progress: Progress) {
-  return (Object.keys(recipes) as Recipe[]).filter(recipe =>
+  return (Object.keys(handRecipes) as Recipe[]).filter(recipe =>
     recipe !== 'Stew' || Object.keys(progress.harvestedAt ?? {}).length > 0)
 }
 
-export function prepareCraft(progress: Progress, recipe: Recipe) {
+export function prepareCraft(progress: Progress, recipe: Recipe, station?: Processor) {
   const toolBelt = [...progress.toolBelt]
-  if (!knownRecipes(progress).includes(recipe)) return { reason: 'Undiscovered' }
+  if (station ? processors[station] !== recipe : !knownRecipes(progress).includes(recipe)) return { reason: 'Undiscovered' }
   if (recipe === 'Iron pickaxe' && !Object.keys(progress.deposits ?? {}).length) {
     return { reason: 'Locked · Mine a deposit first' }
   }
@@ -34,6 +48,13 @@ export function prepareCraft(progress: Progress, recipe: Recipe) {
     return { reason: 'Inventory full' }
   }
   return { inventory, toolBelt }
+}
+
+export function outputCapacity(progress: Progress, station: Processor) {
+  const output = processors[station]
+  const payment = pay(progress, recipes[output])
+  return (payment.inventory ?? progress.inventory).reduce((room, stack) =>
+    room + (!stack ? limits[output] : stack.item === output ? limits[output] - stack.count : 0), 0)
 }
 
 export function pay(progress: Progress, cost: Stack[], stores: Progress['inventory'][] = []) {

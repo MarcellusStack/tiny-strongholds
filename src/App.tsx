@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
+import type { Processor } from './resources/crafting'
 import { Inventory } from './ui/InventoryPanel'
 import { initialTorch } from './world'
 import { hungerState, initialVitals } from './resources/survival'
 import { Worlds } from './saves/Worlds'
 import { openAdventure, SaveConflict, type Adventure, type SaveStatus } from './saves/autosave'
+
+type Station = { name: Processor, col: number, row: number }
 
 const seed = new URLSearchParams(location.search).get('seed')?.replace(/[\r\n]/g, '') || 'Hedgelands'
 const worldId = new URLSearchParams(location.search).get('world') ?? ''
@@ -20,14 +23,14 @@ export default function App() {
   const [loading, setLoading] = useState<Loading>(0)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saving')
   const dialog = useRef<HTMLDialogElement>(null)
-  const [panel, setPanel] = useState<{ name: 'Worlds' | 'Inventory', session: Adventure }>()
+  const [panel, setPanel] = useState<{ name: 'Worlds' | 'Inventory', session: Adventure, station?: Station }>()
   const adventure = useRef<Adventure | null>(null)
 
-  function showPanel(name: 'Worlds' | 'Inventory') {
+  function showPanel(name: 'Worlds' | 'Inventory', station?: Station) {
     if (!adventure.current) return
     gameRef.current?.events.emit('cancelGesture')
     dialog.current?.showModal()
-    setPanel({ name, session: adventure.current })
+    setPanel({ name, station, session: adventure.current })
   }
 
   useEffect(() => {
@@ -60,6 +63,7 @@ export default function App() {
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
         scene: [new KeepScene(adventure.current, () => setSignals(count => count + 1), setLoading, inspection.current!, setVitals)],
       })
+      game.events.on('operate', (station: Station) => showPanel('Inventory', station))
       gameRef.current = game
       observer.observe(host.current!)
       observer.observe(inspection.current!)
@@ -70,6 +74,7 @@ export default function App() {
       adventure.current = null
       cancelAnimationFrame(frame)
       observer.disconnect()
+      game?.events.off('operate')
       game?.destroy(true)
       gameRef.current = null
     }
@@ -102,9 +107,9 @@ export default function App() {
           <output>Signals sent: {signals}</output>
         </div>
         <dialog ref={dialog} aria-label={panel?.name} onKeyDown={event => event.stopPropagation()} onClose={() => setPanel(undefined)}>
-          {panel?.name === 'Inventory' && <Inventory adventure={panel.session} close={() => dialog.current?.close()}
+          {panel?.name === 'Inventory' && <Inventory station={panel.station?.name} adventure={panel.session} close={() => dialog.current?.close()}
             torch={vitals} onToggleTorch={() => gameRef.current?.events.emit('toggleTorch')}
-            onCraft={(recipe, report) => gameRef.current?.events.emit('craft', recipe, report)}
+            onCraft={(recipe, report) => gameRef.current?.events.emit('craft', recipe, report, panel.station)}
             onConsume={slot => gameRef.current?.events.emit('consume', slot)}
             onDrop={() => gameRef.current?.events.emit('lootChanged')} />}
           {panel?.name === 'Worlds' && <Worlds adventure={panel.session} worldId={worldId} close={() => dialog.current?.close()} />}

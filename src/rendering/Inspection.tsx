@@ -1,6 +1,7 @@
 import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { restOptions, type RestDuration, type worldTime } from '../core/clock'
+import { processors, type Processor } from '../resources/crafting'
 import type { Stack } from '../resources/inventory'
 import { crops, type Crop, capacities, hutRefund, type Building, type Storage } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
@@ -11,10 +12,12 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   travel: (fast: boolean) => void, stop: () => void, startBuild: (kind: Building) => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
+  const processing = createRef<HTMLDialogElement>()
   function show(details?: string, options: {
     map?: boolean
     marked?: boolean
     traveling?: boolean
+    operate?: () => void
     plant?: (crop: Crop) => void
     harvest?: Harvest
     loot?: { pile: Stack[], take: (item?: Stack['item']) => void }
@@ -47,6 +50,15 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           <button onClick={() => startBuild('Keep')}>Found keep</button>
           <button onClick={() => warning.current?.showModal()}>Storage</button>
           <button onClick={() => startBuild('Field')}>Build field</button>
+          <button onClick={() => processing.current?.showModal()}>Processing</button>
+          <dialog ref={processing} aria-label="Build processor">
+            {(Object.keys(processors) as Processor[]).map(name =>
+              <button key={name} onClick={() => {
+                processing.current?.close()
+                startBuild(name)
+              }}>{name}</button>)}
+            <button onClick={() => processing.current?.close()}>Cancel</button>
+          </dialog>
           <dialog ref={warning} aria-label="Build storage">
             {(Object.keys(capacities) as Storage[]).map(name =>
               <button key={name} onClick={() => {
@@ -90,6 +102,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
+          {options.operate && <button onClick={options.operate}>Operate</button>}
           {options.plant && (Object.keys(crops) as Crop[]).map(item =>
             <button key={item} onClick={() => options.plant?.(item)}>Plant {item}</button>)}
           {options.bed && <>

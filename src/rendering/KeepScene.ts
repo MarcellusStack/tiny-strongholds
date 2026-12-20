@@ -1,4 +1,4 @@
-import type { Recipe } from '../resources/crafting'
+import { isProcessor, processors, recipes, type Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
 import { type Crop, costs, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
@@ -20,6 +20,7 @@ import Field from './field.svg?no-inline'
 import Bed from './bed.svg?no-inline'
 import Chest from './chest.svg?no-inline'
 import Storehouse from '../../assets/Environment/Buildings/House Big/env_buildings_house_big.png'
+import Sawmill from '../../assets/Environment/Buildings/Mill/env_buildings_mill.png'
 import Warehouse from '../../assets/Environment/Buildings/Tower/env_buildings_tower.png'
 import village from '../../assets/Environment/Buildings/Village/env_buildings_village.png'
 import Woodland from '../../assets/Environment/Terrain/Trees/env_trees_pines.png'
@@ -28,7 +29,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Sawmill, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -103,6 +104,7 @@ export class KeepScene extends Phaser.Scene {
     const camera = this.cameras.main
     let selection: { col: number, row: number, via: string } | undefined
     let savedExploration: { x: number, y: number, zoom: number, selection: typeof selection } | undefined
+    const events = this.game.events
     const { progress, save } = this.adventure
     const { pins } = progress
     let player = progress.player
@@ -231,7 +233,7 @@ export class KeepScene extends Phaser.Scene {
           }
           const resource = !savedExploration && camera.zoom >= 1 && (view.loot ? 'Loot' : view.wild)
           const stage = view.tile.building === 'Field' ? trip.fieldAt(col, row)?.stage : undefined
-          const title = view.tile.building ? (!savedExploration && stage) : landmark && resource ? landmark + '\n' + resource : landmark || resource
+          const title = view.tile.building ? (!savedExploration && (isProcessor(view.tile.building) ? view.tile.building : stage)) : landmark && resource ? landmark + '\n' + resource : landmark || resource
           if (title && (title !== 'Trading village' || camera.zoom < 1)) {
             const marker = markers[marked++] ??= this.add.text(0, 0, '', {
               fontFamily: 'Georgia', fontStyle: 'bold', color: '#ebe9df', backgroundColor: '#22232a',
@@ -556,6 +558,13 @@ export class KeepScene extends Phaser.Scene {
           },
         } })
       }
+      if (!map && isProcessor(view.tile.building)) {
+        const name = view.tile.building
+        const output = processors[name]
+        details += (message ?? name) + ' · 1 ' + recipes[output][0].item + ' → 1 ' + output
+        if (!trip.processorAt(col, row)) return panel.show(details + '\nMove adjacent on an open side.')
+        return panel.show(details, { operate: () => events.emit('operate', { name, col, row }) })
+      }
       if (isStorage(view.tile.building) && !map) {
         const slots = trip.storageAt(col, row)
         details += (message ?? view.tile.building) + '\n'
@@ -647,8 +656,8 @@ export class KeepScene extends Phaser.Scene {
         },
       })
     }
-    function craft(recipe: Recipe, report: (reason?: string) => void) {
-      const result = trip.craft(recipe)
+    function craft(recipe: Recipe, report: (reason?: string) => void, site?: { col: number, row: number }) {
+      const result = site ? trip.process(site.col, site.row) : trip.craft(recipe)
       if (result.turns) refreshInventory()
       report('reason' in result ? result.reason : undefined)
     }

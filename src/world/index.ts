@@ -1,6 +1,6 @@
 import { canStand, neighbors, type Point } from './neighbors'
-import { crops, type Crop, walkableBuilding, capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building, type Storage } from '../buildings/placement'
-import { pay, prepareCraft, type Recipe } from '../resources/crafting'
+import { crops, type Crop, walkableBuilding, capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
+import { pay, isProcessor, processors, prepareCraft, type Recipe } from '../resources/crafting'
 import { restOptions, restTurns, worldTime, type RestDuration } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
 import { wildStock } from '../resources/gathering'
@@ -118,7 +118,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return planBuilding(world, progress, col, row, kind)
   }
 
-  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: 'Hut' | 'Bed' | 'Field' | Storage } = { name: 'Hut' }) {
+  function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: Exclude<Building, 'Keep'> } = { name: 'Hut' }) {
     const { name } = building
     const stronghold = name === 'Keep' ? building.stronghold.trim() : undefined
     if (name === 'Keep' && !validName(stronghold)) return { turns: 0, reason: 'Enter a name' }
@@ -259,8 +259,23 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return action
   }
 
+  function processorAt(col: number, row: number) {
+    const name = world[row]?.[col]?.building
+    if (isProcessor(name) && neighbors(world, { col, row }).some(p => p.col === player.col && p.row === player.row))
+      return name
+  }
+
+  function process(col: number, row: number) {
+    const station = processorAt(col, row)
+    if (!station) return { turns: 0, reason: 'Move adjacent on an open side.' }
+    return finishCraft(prepareCraft(progress, processors[station], station))
+  }
+
   function craft(recipe: Recipe) {
-    const plan = prepareCraft(progress, recipe)
+    return finishCraft(prepareCraft(progress, recipe))
+  }
+
+  function finishCraft(plan: ReturnType<typeof prepareCraft>) {
     if ('reason' in plan) return { turns: 0, reason: plan.reason }
     progress.inventory = plan.inventory
     progress.toolBelt = plan.toolBelt
@@ -518,7 +533,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   return {
     bedAt, setHome, rest, wake: finishSleep(),
-    placement, build, fieldAt, plant, harvest, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, craft, consume, take, chop, mine, inspect, travel,
+    placement, build, fieldAt, plant, harvest, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, processorAt, process, craft, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },

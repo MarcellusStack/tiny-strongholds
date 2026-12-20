@@ -1,4 +1,4 @@
-import { knownRecipes, prepareCraft, recipes, type Recipe } from '../resources/crafting'
+import { processors, outputCapacity, type Processor, knownRecipes, prepareCraft, recipes, type Recipe } from '../resources/crafting'
 import { useEffect, useRef, useState } from 'react'
 import { isUpgrade, limits, transfer } from '../resources/inventory'
 import { effect, hungerState } from '../resources/survival'
@@ -10,16 +10,17 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
-export function Inventory({ adventure, close, onDrop, onCraft, onConsume, torch, onToggleTorch }: {
+export function Inventory({ station, adventure, close, onDrop, onCraft, onConsume, torch, onToggleTorch }: {
+  station?: Processor
   onCraft: (recipe: Recipe, report: (reason?: string) => void) => void
   torch: typeof initialTorch, onToggleTorch: () => void
   adventure: Adventure, close: () => void, onDrop: () => void, onConsume: (slot: number) => void
 }) {
   const { inventory, gold, toolBelt, hunger, health } = adventure.progress
-  const [crafting, setCrafting] = useState(false)
+  const [crafting, setCrafting] = useState(!!station)
   const [from, setFrom] = useState(-1)
   const [quantity, setQuantity] = useState(0)
-  const [message, setMessage] = useState('Choose a stack to inspect or move.')
+  const [message, setMessage] = useState(station ? 'Craft one item per turn.' : 'Choose a stack to inspect or move.')
   const source = inventory[from]
   const meal = source && effect(source.item, hunger)
   const [amounts, setAmounts] = useState<Partial<Record<Recipe, number>>>({})
@@ -83,27 +84,31 @@ export function Inventory({ adventure, close, onDrop, onCraft, onConsume, torch,
   return <>
     <div className="pack-heading">
       <div>
-        <h2>{crafting ? 'Crafting' : 'Inventory'}</h2>
+        <h2>{station ?? (crafting ? 'Crafting' : 'Inventory')}</h2>
         <p>{inventory.filter(Boolean).length}/{inventory.length} slots · Gold {gold}</p>
       </div>
-      <button disabled={!!running} onClick={() => {
+      {!station && <button disabled={!!running} onClick={() => {
         setCrafting(!crafting)
         setFrom(-1)
         setMessage(crafting ? 'Choose a stack to inspect or move.' : 'Craft one item per turn.')
-      }}>{crafting ? 'Back' : 'Crafting'}</button>
+      }}>{crafting ? 'Back' : 'Crafting'}</button>}
       <button onClick={close}>Close</button>
     </div>
     <p><strong>Tool belt</strong> · {toolBelt.join(' · ') || 'Empty'}</p>
     {crafting ? <>
       <p role="status">{message}</p>
-      {knownRecipes(adventure.progress).map(recipe => {
-        const { reason } = prepareCraft(adventure.progress, recipe)
+      {(station ? [processors[station]] : knownRecipes(adventure.progress)).map(recipe => {
+        const { reason } = prepareCraft(adventure.progress, recipe, station)
         const amount = amounts[recipe] ?? 1
         return <div key={recipe} className="pack-detail">
           <div>
             <strong>{recipe}</strong><br />
             <div>{recipes[recipe].map(({ item, count }) => count * amount + ' ' + item).join(' · ')}
               {' · '}{amount} turn{amount === 1 ? '' : 's'}</div>
+            {station && <div>
+              {inventory.reduce((n, stack) => stack?.item === recipes[recipe][0].item ? n + stack.count : n, 0)}
+              {' '}{recipes[recipe][0].item} available · Room for {outputCapacity(adventure.progress, station)} {recipe}
+            </div>}
             {reason && <p>{reason}</p>}
           </div>
           {!isUpgrade(recipe) && <select aria-label={recipe + ' quantity'} disabled={!!running}

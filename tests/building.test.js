@@ -229,3 +229,28 @@ test('sleep resolves through sunrise even after a threat appears and the save is
   expect(resume(reopened, snapshot).wake).toBe(result.message)
   expect(snapshot).toEqual(progress)
 })
+
+test.each([
+  ['Sawmill', 'Wood', 'Planks'],
+  ['Furnace', 'Iron ore', 'Iron ingots'],
+  ['Loom', 'Flax', 'Cloth'],
+])('%s processes one item per turn only on an accessible side', (name, input, output) => {
+  const progress = newProgress({ col: 1, row: 0 })
+  const trip = resume([[grass(), grass(), grass()]], progress)
+  expect(trip.build(0, 0, { name }).turns).toBe(1)
+  progress.inventory.fill({ item: 'Sword', count: 1 })
+  progress.inventory[0] = { item: input, count: 3 }
+  const before = structuredClone(progress)
+  expect(trip.craft(output).turns).toBe(0)
+  expect(trip.process(2, 0).turns).toBe(0)
+  expect(trip.process(0, 0).reason).toBe('Inventory full')
+  expect(progress).toEqual(before)
+  progress.inventory[1] = { item: output, count: 48 }
+  expect(trip.process(0, 0).turns).toBe(1)
+  expect(trip.process(0, 0).turns).toBe(1)
+  expect(progress.inventory[1]).toEqual({ item: output, count: 50 })
+  expect(trip.process(0, 0).turns).toBe(1)
+  expect(progress.inventory[0]).toEqual({ item: output, count: 1 })
+  expect(trip.process(0, 0).turns).toBe(0)
+  expect(progress.elapsed).toBe(4)
+})

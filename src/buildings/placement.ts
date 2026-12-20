@@ -1,4 +1,4 @@
-import { pay } from '../resources/crafting'
+import { pay, type Processor } from '../resources/crafting'
 import { collect, type Stack } from '../resources/inventory'
 import type { Progress, Tile } from '../world'
 import { canStand, neighbors, type Point } from '../world/neighbors'
@@ -23,8 +23,9 @@ export const keepSpacing = 50
 export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
 export const storageRadius = 5
 export type Storage = keyof typeof capacities
-export type Building = 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage
+export type Building = 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
 export const costs: Record<Building, Stack[]> = {
+  Sawmill: hutCost, Furnace: hutCost, Loom: hutCost,
   Field: [],
   Bed: [{ item: 'Wood', count: 2 }],
   Hut: hutCost, Keep: keepCost, Chest: [{ item: 'Wood', count: 2 }],
