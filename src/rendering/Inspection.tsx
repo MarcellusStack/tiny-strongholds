@@ -1,9 +1,8 @@
 import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { restOptions, type RestDuration, type worldTime } from '../core/clock'
-import { crops, type Crop } from '../world'
 import type { Stack } from '../resources/inventory'
-import { capacities, hutRefund, type Building, type Storage } from '../buildings/placement'
+import { crops, type Crop, capacities, hutRefund, type Building, type Storage } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
 import './Inspection.css'
 

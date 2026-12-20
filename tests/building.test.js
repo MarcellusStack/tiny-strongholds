@@ -4,6 +4,20 @@ import { generateWorld, newProgress, resume } from '../src/world'
 
 const grass = () => ({ terrain: 'Grass', elevation: 0, passable: true })
 
+test('the first field supplies existing worlds once and planting requires fertile ground and seeds', () => {
+  const progress = newProgress({ col: 1, row: 0 })
+  progress.inventory.fill(null)
+  const world = [[grass(), grass(), grass(), { terrain: 'Mountains' }]]
+  const trip = resume(world, progress)
+  expect(trip.build(2, 0, { name: 'Field' }).turns).toBe(0)
+  expect(trip.build(0, 0, { name: 'Field' }).turns).toBe(1)
+  expect(trip.plant(0, 0, 'Grain').turns).toBe(1)
+  world[0][3] = grass()
+  expect(trip.build(2, 0, { name: 'Field' }).turns).toBe(1)
+  expect(trip.plant(2, 0, 'Grain').turns).toBe(0)
+  expect(progress.elapsed).toBe(3)
+})
+
 test.each([['Vegetables', 60], ['Grain', 120], ['Flax', 180]])('%s grows through sleep and can only be harvested once', (crop, turns) => {
   const progress = newProgress({ col: 1, row: 0 })
   const trip = resume([[grass(), grass(), grass()]], progress)

@@ -1,7 +1,18 @@
 import { pay } from '../resources/crafting'
-import type { Stack } from '../resources/inventory'
+import { collect, type Stack } from '../resources/inventory'
 import type { Progress, Tile } from '../world'
 import { canStand, neighbors, type Point } from '../world/neighbors'
+
+export const crops = {
+  Vegetables: { seed: 'Vegetable seeds', turns: 60 },
+  Grain: { seed: 'Grain seeds', turns: 120 },
+  Flax: { seed: 'Flax seeds', turns: 180 },
+} as const
+export type Crop = keyof typeof crops
+
+export function walkableBuilding(name: Building) {
+  return name === 'Bed' || name === 'Field'
+}
 
 export const hutCost: Stack[] = [{ item: 'Wood', count: 4 }, { item: 'Stone', count: 2 }]
 export const hutRefund = hutCost.map(({ item, count }) => ({ item, count: Math.floor(count / 2) }))
@@ -48,9 +59,9 @@ export function validName(name: unknown) {
   return typeof name === 'string' && name.length <= 32 && !!name.trim() && name === name.trim()
 }
 
-export function beside(world: Tile[][], col: number, row: number, terrain: Tile['terrain']) {
+export function besideMountain(world: Tile[][], col: number, row: number) {
   return world.slice(Math.max(0, row - 1), row + 2).some(line =>
-    line.slice(Math.max(0, col - 1), col + 2).some(tile => tile.terrain === terrain))
+    line.slice(Math.max(0, col - 1), col + 2).some(tile => tile.terrain === 'Mountains'))
 }
 
 export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, kind: Building) {
@@ -82,14 +93,20 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
   if (keep && !keepSite(tile)) return { reason: 'Requires clear grass or foothills' }
   if (keep && progress.buildings?.some(site => site.name === 'Keep' && distance(site, { col, row }) < keepSpacing))
     return { reason: `Keep must be ${keepSpacing} tiles away` }
-  if (kind === 'Field' && (tile.terrain !== 'Grass' || beside(world, col, row, 'Mountains')))
+  if (kind === 'Field' && (tile.terrain !== 'Grass' || besideMountain(world, col, row)))
     return { reason: 'Requires fertile grass away from mountains' }
   if (!keep && tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
   if (!neighbors(world, player).some(p => p.col === col && p.row === row))
     return { reason: 'Blocked approach' }
-  if (kind !== 'Bed' && kind !== 'Field' && progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
+  if (!walkableBuilding(kind) && progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
     return { reason: 'Cuts off building access' }
   const stores = (progress.buildings ?? []).flatMap(site =>
     site.slots && distance(site, { col, row }) <= storageRadius ? [site.slots] : [])
-  return pay(progress, costs[kind], stores)
+  const plan = pay(progress, costs[kind], stores)
+  if (kind === 'Field' && !progress.buildings?.some(site => site.name === 'Field') && !('reason' in plan)) {
+    for (const { seed } of Object.values(crops)) {
+      if (!collect(plan.inventory, { item: seed, count: 1 })) return { reason: 'Make room for three seed types' }
+    }
+  }
+  return plan
 }

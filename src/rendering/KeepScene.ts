@@ -1,8 +1,8 @@
 import type { Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { costs, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
-import { type Crop, canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
+import { type Crop, costs, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
+import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
@@ -240,7 +240,7 @@ export class KeepScene extends Phaser.Scene {
             if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
             const label = savedExploration && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : title
             const exhausted = !view.loot && landmark === 'Surface ore' && view.deposit?.remaining === 0
-            const underfoot = resource && player.col === col && player.row === row
+            const underfoot = (stage || resource) && player.col === col && player.row === row
             marker.setText(exhausted ? 'Exhausted' : label).setPosition(x, underfoot ? y + 40 : y)
               .setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
           }
@@ -499,8 +499,10 @@ export class KeepScene extends Phaser.Scene {
         const available = plan && 'available' in plan ? plan.available : undefined
         const cost = costs[placing]
         let details = (keep ? 'Wooden Keep' : placing) + ' · 1 turn\n'
-        if (placing === 'Field') details += 'Fertile grass away from mountains'
-        else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
+        if (placing === 'Field') {
+          details += 'Fertile grass away from mountains'
+          if (!progress.buildings?.some(site => site.name === 'Field')) details += ' · Includes 3 seeds'
+        } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
         if (available && cost.length) details += 'Pack + storage (' + storageRadius + ' tiles): ' +
           cost.map((s, i) => available[i] + ' ' + s.item).join(' · ') + '\n'
         if (keep) details += 'Influence: ' + influence + ' tiles\n'
@@ -594,10 +596,9 @@ export class KeepScene extends Phaser.Scene {
       }
       const field = !map && view.tile.building === 'Field' ? trip.fieldAt(col, row) : undefined
       if (field) {
-        const { site, nearby, stage, remaining, irrigated } = field
+        const { site, nearby, stage, remaining } = field
         details = site.crop ? site.crop.item + ' · ' + stage + (remaining ? ' · ' + remaining + ' turns' : '')
           : 'Field · Plant 1 seed · 1 turn'
-        if (irrigated) details += ' · Riverside'
         if (!nearby) details += ' · Move closer'
         if (message) details += '\n' + message
       } else if (view.tile.building && !message) details += view.tile.building + '\n'
@@ -628,7 +629,7 @@ export class KeepScene extends Phaser.Scene {
         const result = trip[action](col, row, hit)
         showPlayer()
         draw()
-        showSelection('seeds' in result ? `+${result.count} ${result.item} · +${result.seeds} seed(s)` :
+        showSelection('seeds' in result ? `+${result.count} ${result.item} · +${result.seeds} seed${result.seeds === 1 ? '' : 's'}` :
           'wood' in result ? `+${result.wood} wood` : 'item' in result ? `+${result.count} ${result.item.toLowerCase()}` : result.reason)
       }
       panel.show(details, {
