@@ -265,10 +265,10 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       return name
   }
 
-  function process(col: number, row: number) {
+  function process(col: number, row: number, recipe?: Recipe) {
     const station = processorAt(col, row)
     if (!station) return { turns: 0, reason: 'Move adjacent on an open side.' }
-    return finishCraft(prepareCraft(progress, processors[station], station))
+    return finishCraft(prepareCraft(progress, recipe ?? processors[station][0], station))
   }
 
   function craft(recipe: Recipe) {

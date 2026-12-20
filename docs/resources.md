@@ -65,6 +65,8 @@ Show basic recipes immediately and display the requirements for locked recipes. 
 
 For bread, reserve the seeds from the grain harvest for replanting. Mill the grain into flour, then use the flour in a kitchen. See [staffed production](buildings.md#recipes-and-production) for automatic supply from storage.
 
+The first kitchen includes one portion of raw meat. Cook one meat there for one cooked meat in one turn. Stew remains available through hand crafting after discovering fish or herbs.
+
 ## Inventory and storage
 
 The demo limits carrying capacity by slots. Strength and backpacks can add slots. Gathering tools occupy the tool belt. Start playtesting with these capacities.

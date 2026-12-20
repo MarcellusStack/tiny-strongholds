@@ -29,7 +29,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Sawmill, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -505,6 +505,8 @@ export class KeepScene extends Phaser.Scene {
           details += 'Fertile grass away from mountains'
           if (!progress.buildings?.some(site => site.name === 'Field')) details += ' · Includes 3 seeds'
         } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
+        if (placing === 'Kitchen' && !progress.buildings?.some(site => site.name === 'Kitchen'))
+          details += 'Includes 1 Meat\n'
         if (available && cost.length) details += 'Pack + storage (' + storageRadius + ' tiles): ' +
           cost.map((s, i) => available[i] + ' ' + s.item).join(' · ') + '\n'
         if (keep) details += 'Influence: ' + influence + ' tiles\n'
@@ -560,9 +562,10 @@ export class KeepScene extends Phaser.Scene {
       }
       if (!map && isProcessor(view.tile.building)) {
         const name = view.tile.building
-        const output = processors[name]
-        const inputs = recipes[output].map(({ item, count }) => count + ' ' + item).join(' · ')
-        details += (message ?? name) + ' · ' + inputs + ' → 1 ' + output
+        details += (message ?? name) + ' · ' + processors[name].map(output => {
+          const inputs = recipes[output].map(({ item, count }) => count + ' ' + item).join(' · ')
+          return inputs + ' → 1 ' + output
+        }).join('\n')
         if (!trip.processorAt(col, row)) return panel.show(details + '\nMove adjacent on an open side.')
         return panel.show(details, { operate: () => events.emit('operate', { name, col, row }) })
       }
@@ -658,7 +661,7 @@ export class KeepScene extends Phaser.Scene {
       })
     }
     function craft(recipe: Recipe, report: (reason?: string) => void, site?: { col: number, row: number }) {
-      const result = site ? trip.process(site.col, site.row) : trip.craft(recipe)
+      const result = site ? trip.process(site.col, site.row, recipe) : trip.craft(recipe)
       if (result.turns) refreshInventory()
       report('reason' in result ? result.reason : undefined)
     }

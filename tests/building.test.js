@@ -260,3 +260,35 @@ test.each([
   expect(trip.process(0, 0).turns).toBe(0)
   expect(progress.elapsed).toBe(4)
 })
+
+test('mill a harvest, bake bread and replant with the returned seed', () => {
+  const progress = newProgress({ col: 1, row: 1 })
+  const trip = resume(Array.from({ length: 3 }, () => [grass(), grass(), grass()]), progress)
+  expect(trip.build(1, 0, { name: 'Field' }).turns).toBe(1)
+  expect(trip.plant(1, 0, 'Grain').turns).toBe(1)
+  expect(trip.build(0, 1, { name: 'Windmill' }).turns).toBe(1)
+  expect(trip.build(2, 1, { name: 'Kitchen' }).turns).toBe(1)
+  progress.elapsed = 122
+  expect(trip.harvest(1, 0).turns).toBe(1)
+  expect(trip.process(2, 1, 'Bread').turns).toBe(0)
+  expect(trip.process(0, 1, 'Flour').turns).toBe(1)
+  expect(trip.process(0, 1, 'Bread').turns).toBe(0)
+  expect(trip.process(2, 1, 'Bread').turns).toBe(1)
+  expect(progress.inventory[0]).toEqual({ item: 'Bread', count: 7 })
+  expect(trip.plant(1, 0, 'Grain').turns).toBe(1)
+  expect(progress.elapsed).toBe(126)
+})
+
+test('the first kitchen supplies one meat to cook and eat for healing', () => {
+  const progress = newProgress({ col: 1, row: 0 })
+  const trip = resume([[grass(), grass(), grass()]], progress)
+  expect(trip.build(0, 0, { name: 'Kitchen' }).turns).toBe(1)
+  expect(trip.build(2, 0, { name: 'Kitchen' }).turns).toBe(1)
+  expect(trip.process(0, 0, 'Cooked meat').turns).toBe(1)
+  expect(trip.process(2, 0, 'Cooked meat').turns).toBe(0)
+  progress.health = 40
+  progress.hunger = 30
+  expect(trip.consume(progress.inventory.findIndex(s => s?.item === 'Cooked meat')).turns).toBe(1)
+  expect(progress.health).toBe(50)
+  expect(progress.hunger).toBe(64)
+})

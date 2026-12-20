@@ -1,7 +1,10 @@
 import type { Progress } from '../world'
 import { collect, limits, isUpgrade, upgrades, type Stack } from './inventory'
 
-export const processors = { Sawmill: 'Planks', Furnace: 'Iron ingots', Loom: 'Cloth' } as const
+export const processors = {
+  Sawmill: ['Planks'], Furnace: ['Iron ingots'], Loom: ['Cloth'],
+  Windmill: ['Flour'], Kitchen: ['Bread', 'Cooked meat'],
+} as const
 export type Processor = keyof typeof processors
 
 export function isProcessor(name: unknown): name is Processor {
@@ -17,6 +20,9 @@ const handRecipes = {
 
 export const recipes = {
   ...handRecipes,
+  Flour: [{ item: 'Grain', count: 1 }],
+  'Cooked meat': [{ item: 'Meat', count: 1 }],
+  Bread: [{ item: 'Flour', count: 1 }],
   Planks: [{ item: 'Wood', count: 1 }],
   'Iron ingots': [{ item: 'Iron ore', count: 1 }],
   Cloth: [{ item: 'Flax', count: 1 }],
@@ -31,7 +37,7 @@ export function knownRecipes(progress: Progress) {
 
 export function prepareCraft(progress: Progress, recipe: Recipe, station?: Processor) {
   const toolBelt = [...progress.toolBelt]
-  if (station ? processors[station] !== recipe : !knownRecipes(progress).includes(recipe)) return { reason: 'Undiscovered' }
+  if (station ? !processors[station].some(output => output === recipe) : !knownRecipes(progress).includes(recipe)) return { reason: 'Undiscovered' }
   if (recipe === 'Iron pickaxe' && !Object.keys(progress.deposits ?? {}).length) {
     return { reason: 'Locked · Mine a deposit first' }
   }
@@ -50,8 +56,8 @@ export function prepareCraft(progress: Progress, recipe: Recipe, station?: Proce
   return { inventory, toolBelt }
 }
 
-export function outputCapacity(progress: Progress, station: Processor, amount: number) {
-  const output = processors[station]
+export function outputCapacity(progress: Progress, station: Processor, amount: number, output: Recipe = processors[station][0]) {
+  if (isUpgrade(output)) return 0
   // A later input can free a slot only if every earlier output fits.
   let inventory = progress.inventory
   let made = 0

@@ -97,7 +97,7 @@ export function Inventory({ station, adventure, close, onDrop, onCraft, onConsum
     <p><strong>Tool belt</strong> · {toolBelt.join(' · ') || 'Empty'}</p>
     {crafting ? <>
       <p role="status">{message}</p>
-      {(station ? [processors[station]] : knownRecipes(adventure.progress)).map(recipe => {
+      {(station ? processors[station] : knownRecipes(adventure.progress)).map(recipe => {
         const { reason } = prepareCraft(adventure.progress, recipe, station)
         const amount = amounts[recipe] ?? 1
         return <div key={recipe} className="pack-detail">
@@ -108,7 +108,7 @@ export function Inventory({ station, adventure, close, onDrop, onCraft, onConsum
             {station && <div>
               {recipes[recipe].map(({ item }) =>
                 inventory.reduce((n, stack) => stack?.item === item ? n + stack.count : n, 0) + ' ' + item
-              ).join(' · ')} available · Room for {outputCapacity(adventure.progress, station, amount)} {recipe}
+              ).join(' · ')} available · Room for {outputCapacity(adventure.progress, station, amount, recipe)} {recipe}
             </div>}
             {reason && <p>{reason}</p>}
           </div>
@@ -167,7 +167,9 @@ export function Inventory({ station, adventure, close, onDrop, onCraft, onConsum
       </span>
       <button onClick={() => {
         onConsume(from)
-        setMessage(`Used 1 ${source.item} · 1 turn`)
+        const bonus = meal.perception ? ` · +1 Perception for ${meal.perception} turns`
+          : meal.healing ? ` · +${adventure.progress.health - health} health` : ''
+        setMessage(`Used 1 ${source.item}${bonus} · 1 turn`)
         setFrom(-1)
       }}>{meal.food ? 'Eat' : 'Use'} 1 {source.item}</button>
     </div>}

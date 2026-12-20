@@ -25,7 +25,7 @@ export const storageRadius = 5
 export type Storage = keyof typeof capacities
 export type Building = 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
 export const costs: Record<Building, Stack[]> = {
-  Sawmill: hutCost, Furnace: hutCost, Loom: hutCost,
+  Sawmill: hutCost, Furnace: hutCost, Loom: hutCost, Windmill: hutCost, Kitchen: hutCost,
   Field: [],
   Bed: [{ item: 'Wood', count: 2 }],
   Hut: hutCost, Keep: keepCost, Chest: [{ item: 'Wood', count: 2 }],
@@ -108,6 +108,9 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
     for (const { seed } of Object.values(crops)) {
       if (!collect(plan.inventory, { item: seed, count: 1 })) return { reason: 'Make room for three seed types' }
     }
+  }
+  if (kind === 'Kitchen' && !progress.buildings?.some(site => site.name === 'Kitchen') && !('reason' in plan)) {
+    if (!collect(plan.inventory, { item: 'Meat', count: 1 })) return { reason: 'Make room for 1 Meat' }
   }
   return plan
 }
