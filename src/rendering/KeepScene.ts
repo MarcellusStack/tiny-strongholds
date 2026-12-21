@@ -1,7 +1,7 @@
 import { isProcessor, processors, recipes, type Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { type Crop, costs, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
+import { type Crop, costs, farms, housing, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
@@ -12,6 +12,7 @@ import river from '../../assets/Environment/Terrain/Main/env_terrain_water.png'
 import Water from '../../rendering/ripples.svg?no-inline'
 import Bridge from '../../rendering/bridge.svg?no-inline'
 import Road from './road.svg?no-inline'
+import Castle from '../../assets/Environment/Buildings/Castle Big/env_buildings_castle_big.png'
 import Keep from '../../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
 import Hut from '../../assets/Environment/Buildings/House Small/env_buildings_house_small.png'
 import Growing from '../../assets/Environment/Terrain/Wheat/env_wheat_a.png'
@@ -29,7 +30,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -114,7 +115,8 @@ export class KeepScene extends Phaser.Scene {
       this.reportVitals({ health, hunger, perceptionTurns, torchLit, torchTurns })
     }
     updateVitals()
-    const trip = resume(this.world, progress, () => {
+    const world = this.world
+    const trip = resume(world, progress, () => {
       progress.journey = journey
       updateVitals()
       save()
@@ -148,10 +150,10 @@ export class KeepScene extends Phaser.Scene {
     }
     let placing: Building | undefined
     const area = this.add.graphics().setDepth(sceneryDepth - 1)
-    function showInfluence(col: number, row: number) {
+    function showInfluence(col: number, row: number, radius = influence) {
       const { x, y } = position(col, row)
-      const width = (2 * influence + 1) * halfWidth
-      const height = (2 * influence + 1) * halfHeight
+      const width = (2 * radius + 1) * halfWidth
+      const height = (2 * radius + 1) * halfHeight
       area.fillStyle(0xffda85, 0.16).lineStyle(6, 0xffda85)
       area.beginPath().moveTo(x, y - height).lineTo(x + width, y).lineTo(x, y + height)
         .lineTo(x - width, y).closePath().fillPath().strokePath()
@@ -253,7 +255,10 @@ export class KeepScene extends Phaser.Scene {
           tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (terrain === 'Road' || col !== player.col || row !== player.row))
           if (!rough) {
             const scale = wet || terrain === 'Road' || terrain === 'Brush' || terrain === 'Woodland' ? 1 : 0.9
-            const texture = stage === 'Ready to harvest' ? 'Ripe' : stage === 'Growing' ? 'Growing' : view.tile.building ?? terrain
+            const level = view.tile.building && progress.buildings?.find(s => s.col === col && s.row === row)?.level
+            const texture = level && view.tile.building === 'Keep' ? (level === 3 ? 'Castle' : 'Warehouse') :
+              level && view.tile.building === 'Hut' ? (level === 3 ? 'village' : 'Storehouse') :
+              stage === 'Ready to harvest' ? 'Ripe' : stage === 'Growing' ? 'Growing' : view.tile.building ?? terrain
             tile.scenery.setTexture(texture).setScale(scale).setDepth(sceneryDepth + y).setAlpha(light)
               .setPosition(x, y - (tile.scenery.height / 2 - halfHeight) * scale)
           }
@@ -534,14 +539,25 @@ export class KeepScene extends Phaser.Scene {
       let details = `Tile (${col}, ${row})\n`
       if (!view) return panel.show(details + 'Unexplored' + via, { map })
       const { terrain, elevation, landmark } = view.tile
+      const site = view.tile.building && progress.buildings?.find(s => s.col === col && s.row === row)
+      const level = site?.level ?? 1
+      const plan = !map && site && planUpgrade(world, progress, site)
+      const upgrade = plan ? { ...plan, confirm() {
+        cancel()
+        trip.upgrade(col, row)
+        showPlayer()
+        draw()
+        showSelection()
+      } } : undefined
       const settlement = view.tile.building === 'Keep' && !map && strongholdAt(progress, selection)
       if (settlement) {
-        showInfluence(col, row)
-        details = (message ?? settlement.name) + '\nWooden Keep · Level 1'
-        details += '\nInfluence: ' + influence + ' tiles\nPopulation cap: 5\nManaged huts: ' + settlement.huts.length
+        const keep = keeps[level]
+        showInfluence(col, row, keep.radius)
+        details = (message ?? settlement.name) + '\n' + keep.label + ' · Level ' + level
+        details += '\nInfluence: ' + keep.radius + ' tiles\nPopulation cap: ' + keep.cap + '\nManaged huts: ' + settlement.huts.length
         details += '\n' + terrain + ' · Elevation ' + elevation
-        for (const hut of settlement.huts) details += '\nHut (' + hut.col + ', ' + hut.row + ')'
-        return panel.show(details)
+        for (const hut of settlement.huts) details += '\n' + housing[hut.level ?? 1].label + ' (' + hut.col + ', ' + hut.row + ')'
+        return panel.show(details, { upgrade })
       }
       const bed = !map && trip.bedAt(col, row)
       if (bed) {
@@ -575,7 +591,7 @@ export class KeepScene extends Phaser.Scene {
         details += (message ?? view.tile.building) + '\n'
         if (!slots) return panel.show(details + 'Move adjacent on an open side.')
         details += slots.filter(Boolean).length + '/' + slots.length + ' slots'
-        return panel.show(details, { storage: {
+        return panel.show(details, { upgrade, storage: {
           Deposit: progress.inventory, Withdraw: slots,
           move(action, index, count) {
             const moved = trip.moveStack(col, row, action, index, count)
@@ -586,7 +602,7 @@ export class KeepScene extends Phaser.Scene {
       }
       if (view.tile.building === 'Hut' && !map) {
         const nearby = trip.canDismantle(col, row)
-        details += 'Hut · Level 1\n' + hutLocation(col, row) + '\nHousing: 1\nDismantle · 1 turn'
+        details += housing[level].label + ' · Level ' + level + '\n' + hutLocation(col, row) + '\nHousing: ' + housing[level].beds + '\nDismantle · 1 turn'
         if (message) details += '\n' + message
         if (!nearby) details += '\nMove adjacent on an open side.'
         function dismantle() {
@@ -596,7 +612,7 @@ export class KeepScene extends Phaser.Scene {
           draw()
           showSelection(result.turns ? 'Hut dismantled' : 'reason' in result ? result.reason : undefined)
         }
-        return panel.show(details, { hut: { dismantle: nearby ? dismantle : undefined } })
+        return panel.show(details, { upgrade, hut: { dismantle: nearby ? dismantle : undefined } })
       }
       if (!view.visible) details += 'Remembered\n'
       const { herbs, fishIn } = view.stock ?? {}
@@ -613,6 +629,7 @@ export class KeepScene extends Phaser.Scene {
         const { site, nearby, stage, remaining } = field
         details = site.crop ? site.crop.item + ' · ' + stage + (remaining ? ' · ' + remaining + ' turns' : '')
           : 'Field · Plant 1 seed · 1 turn'
+        if (site.level) details = farms[site.level] + ' +' + (site.level - 1) + ' per harvest\n' + details
         if (!nearby) details += ' · Move closer'
         if (message) details += '\n' + message
       } else if (view.tile.building && !message) details += view.tile.building + '\n'
@@ -647,6 +664,7 @@ export class KeepScene extends Phaser.Scene {
           'wood' in result ? `+${result.wood} wood` : 'item' in result ? `+${result.count} ${result.item.toLowerCase()}` : result.reason)
       }
       panel.show(details, {
+        upgrade,
         plant: field?.nearby && !field.site.crop ? plant : undefined,
         map, marked, harvest: action && { action, run: harvest },
         loot: view.loot && {

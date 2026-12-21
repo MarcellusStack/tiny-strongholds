@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { restOptions, type RestDuration, type worldTime } from '../core/clock'
 import { processors, type Processor } from '../resources/crafting'
 import type { Stack } from '../resources/inventory'
-import { crops, type Crop, capacities, isStorage, hutRefund, type Building, type Storage } from '../buildings/placement'
+import { crops, type Crop, type planUpgrade, capacities, isStorage, hutRefund, type Building, type Storage } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
 import './Inspection.css'
 
@@ -12,11 +12,13 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
   travel: (fast: boolean) => void, stop: () => void, startBuild: (kind: Building) => void) {
   const root = createRoot(host)
   const warning = createRef<HTMLDialogElement>()
+  const preview = createRef<HTMLDialogElement>()
   const processing = createRef<HTMLDialogElement>()
   function show(details?: string, options: {
     map?: boolean
     marked?: boolean
     traveling?: boolean
+    upgrade?: NonNullable<ReturnType<typeof planUpgrade>> & { confirm: () => void }
     operate?: () => void
     plant?: (crop: Crop) => void
     harvest?: Harvest
@@ -30,7 +32,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
       move: (action: 'Deposit' | 'Withdraw', slot: number, count: number) => void
     }
   } = {}) {
-    const { map, marked, traveling, harvest, loot, placement, hut, storage } = options
+    const { map, marked, traveling, harvest, loot, placement, hut, storage, upgrade } = options
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>
@@ -96,6 +98,22 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
+          {upgrade && <>
+            <button onClick={() => preview.current?.showModal()}>Upgrade</button>
+            <dialog ref={preview} aria-label="Building upgrade">
+              <strong>{upgrade.label} · Level {upgrade.level} · {upgrade.benefit}</strong>
+              Recipe · {upgrade.cost.map(({ item, count }, i) =>
+                item + ' ' + upgrade.payment.available[i] + '/' + count).join(', ')}<br />
+              Construction · {upgrade.rank}<br />
+              Keep · {upgrade.required}
+              {upgrade.locks.map(reason => <div key={reason}>{reason}</div>)}
+              <button onClick={() => preview.current?.close()}>Cancel</button>
+              <button disabled={!!upgrade.locks.length} onClick={() => {
+                preview.current?.close()
+                upgrade.confirm()
+              }}>Upgrade for 1 turn</button>
+            </dialog>
+          </>}
           {options.operate && <button onClick={options.operate}>Operate</button>}
           {options.plant && (Object.keys(crops) as Crop[]).map(item =>
             <button key={item} onClick={() => options.plant?.(item)}>Plant {item}</button>)}

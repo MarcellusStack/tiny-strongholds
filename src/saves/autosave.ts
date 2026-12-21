@@ -238,6 +238,7 @@ export type Adventure = Awaited<ReturnType<typeof openAdventure>>
 
 export function validResources(world: Adventure['world'], save: Save) {
   const { trees, deposits, harvestedAt, buildings, player, homeBed, sleep } = save
+  if (save.construction !== undefined && (!Number.isSafeInteger(save.construction) || save.construction < 0 || save.construction > save.elapsed)) return false
   if (buildings !== undefined) {
     if (!Array.isArray(buildings)) return false
     const occupied = new Set<number>()
@@ -245,6 +246,7 @@ export function validResources(world: Adventure['world'], save: Save) {
     for (const site of buildings) {
       if (!Number.isInteger(site?.col) || !Number.isInteger(site.row)) return false
       const { col, row, name } = site
+      if (site.level !== undefined && (![2, 3].includes(site.level) || !['Keep', 'Hut', 'Field'].includes(name))) return false
       const tile = world[row]?.[col]
       const key = row * size + col
       if (!canStand(tile) || occupied.has(key) || (!walkableBuilding(name) && !distance(player, site))) return false

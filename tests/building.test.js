@@ -5,6 +5,46 @@ import { generateWorld, newProgress, resume } from '../src/world'
 
 const grass = () => ({ terrain: 'Grass', elevation: 0, passable: true })
 
+test('keep upgrades expand management in place and locked previews spend nothing', () => {
+  const progress = newProgress({ col: 1, row: 0 })
+  const keep = { name: 'Keep', stronghold: 'East', col: 0, row: 0 }
+  const hut = { name: 'Hut', col: 16, row: 0 }
+  progress.buildings = [keep, hut]
+  const trip = resume([Array.from({ length: 26 }, grass)], progress)
+  expect(strongholdAt(progress, hut)).toBeUndefined()
+  expect(trip.upgrade(0, 0).turns).toBe(1)
+  expect(strongholdAt(progress, hut)).toEqual({ name: 'East', huts: [hut] })
+  expect(trip.upgrade(0, 0).turns).toBe(0)
+  expect(progress.elapsed).toBe(1)
+  expect(keep.level).toBe(2)
+  progress.construction = progress.elapsed = 10
+  progress.inventory = newProgress().inventory
+  expect(trip.upgrade(0, 0).turns).toBe(1)
+  const restored = structuredClone(progress)
+  expect(strongholdAt(restored, { col: 24, row: 0 }).name).toBe('East')
+  expect(strongholdAt(restored, { col: 25, row: 0 })).toBeUndefined()
+  expect(trip.upgrade(0, 0).turns).toBe(0)
+  expect(progress.elapsed).toBe(11)
+})
+
+test('a warehouse needs stone keep influence and preserves the last occupied slot', () => {
+  const progress = newProgress({ col: 1, row: 0 })
+  progress.construction = progress.elapsed = 10
+  const slots = Array(50).fill(null)
+  slots[49] = { item: 'Bread', count: 3 }
+  const keep = { name: 'Keep', col: 2, row: 0 }
+  progress.buildings = [{ name: 'Storehouse', col: 0, row: 0, slots }, keep]
+  const trip = resume([[grass(), grass(), grass()]], progress)
+  const before = structuredClone(progress)
+  expect(trip.upgrade(0, 0).turns).toBe(0)
+  expect(progress).toEqual(before)
+  keep.level = 2
+  expect(trip.upgrade(0, 0).turns).toBe(1)
+  expect(trip.storageAt(0, 0)).toHaveLength(100)
+  expect(slots[49]).toEqual({ item: 'Bread', count: 3 })
+  expect(trip.inspect(0, 0).tile.building).toBe('Warehouse')
+})
+
 test('the first field supplies existing worlds once and planting requires fertile ground and seeds', () => {
   const progress = newProgress({ col: 1, row: 0 })
   progress.inventory.fill(null)

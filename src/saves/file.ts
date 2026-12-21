@@ -10,7 +10,7 @@ export function downloadSave(id: string, save: Save) {
     torchLit: save.torchLit, torchTurns: save.torchTurns,
     homeBed: save.homeBed, sleep: save.sleep,
     harvestedAt: save.harvestedAt, loot: save.loot,
-    growth: save.growth, deposits: save.deposits, memory: [...memory.keys()], pins: [...pins], buildings: save.buildings,
+    growth: save.growth, deposits: save.deposits, memory: [...memory.keys()], pins: [...pins], construction: save.construction, buildings: save.buildings,
     rememberedGrass: [...memory].filter(([, tile]) => tile.terrain === 'Grass').map(([key]) => key),
   })
   const link = document.createElement('a')
@@ -58,14 +58,14 @@ export function readSave(json: string) {
     ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
     ...savedSupplies(data),
     homeBed: data.homeBed, sleep: data.sleep,
-    seed, elapsed, randomState, revision: 0, pins: new Set(pins),
+    construction: data.construction, seed, elapsed, randomState, revision: 0, pins: new Set(pins),
   }
   if (data.buildings !== undefined) {
     if (!Array.isArray(data.buildings)) throw invalid
     save.buildings = []
     for (const building of data.buildings) {
       if (!validPoint(building)) throw invalid
-      save.buildings.push({ name: building.name, crop: building.crop, slots: building.slots, stronghold: building.stronghold, col: building.col, row: building.row })
+      save.buildings.push({ name: building.name, level: building.level, crop: building.crop, slots: building.slots, stronghold: building.stronghold, col: building.col, row: building.row })
     }
   }
   if (data.version >= 7) {

@@ -119,6 +119,10 @@ test('import accepts a hut on grass and rejects overlapping structures', () => {
   expect(read([hut]).save.buildings).toEqual([hut])
   const keep = { ...hut, name: 'Keep', stronghold: 'Alder Hall' }
   expect(read([keep]).save.buildings).toEqual([keep])
+  const castle = { ...keep, level: 3 }
+  expect(read([castle]).save.buildings).toEqual([castle])
+  expect(() => read([{ ...keep, level: 4 }])).toThrow('Invalid save')
+  expect(() => read([{ ...hut, name: 'Bed', level: 2 }])).toThrow('Invalid save')
   const nearby = { ...keep, stronghold: 'River Hall', row: 127 }
   expect(read([nearby]).save.buildings).toEqual([nearby])
   expect(() => read([keep, nearby])).toThrow('Invalid save')

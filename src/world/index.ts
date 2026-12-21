@@ -1,3 +1,4 @@
+import { planUpgrade } from '../buildings/placement'
 import { canStand, neighbors, type Point } from './neighbors'
 import { crops, type Crop, walkableBuilding, capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
 import { pay, isProcessor, processors, prepareCraft, type Recipe } from '../resources/crafting'
@@ -71,7 +72,8 @@ export function explore(world: Tile[][], player = startingPlayer) {
 export type Progress = ReturnType<typeof newProgress> & {
   homeBed?: number
   sleep?: { turns: number, remaining: number, startHealth: number, trees: number, torch: boolean, perception?: boolean }
-  buildings?: (Point & { name: Building, crop?: { item: Crop, planted: number }, stronghold?: string, slots?: (Stack | null)[] })[]
+  construction?: number
+  buildings?: (Point & { level?: 2 | 3, name: Building, crop?: { item: Crop, planted: number }, stronghold?: string, slots?: (Stack | null)[] })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
   loot?: Record<number, Stack[]>
@@ -118,6 +120,25 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return planBuilding(world, progress, col, row, kind)
   }
 
+  function payForBuilding(plan: Extract<ReturnType<typeof pay>, { inventory: unknown }>) {
+    progress.inventory = plan.inventory
+    for (const { slots, next } of plan.updates) slots.splice(0, slots.length, ...next)
+    progress.construction = (progress.construction ?? 0) + 1
+  }
+
+  function upgrade(col: number, row: number) {
+    const plan = planUpgrade(world, progress, { col, row })
+    if (!plan || plan.locks.length || !plan.payment.inventory) return { turns: 0 }
+    const { site, storage, level } = plan
+    payForBuilding(plan.payment)
+    if (storage && site.slots) {
+      site.name = storage
+      site.slots.push(...Array(capacities[storage] - site.slots.length).fill(null))
+    } else site.level = level
+    occupy(col, row, site.name)
+    return resolve({ player, turns: 1 })
+  }
+
   function build(col: number, row: number, building: { name: 'Keep', stronghold: string } | { name: Exclude<Building, 'Keep'> } = { name: 'Hut' }) {
     const { name } = building
     const stronghold = name === 'Keep' ? building.stronghold.trim() : undefined
@@ -128,8 +149,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       const pile = (progress.loot ??= {})[player.row * size + player.col] ??= []
       if (!addLoot(pile, plan.supply.item, plan.supply.count)) return { turns: 0, reason: 'Pile full' }
     }
-    progress.inventory = plan.inventory
-    for (const { slots, next } of plan.updates) slots.splice(0, slots.length, ...next)
+    payForBuilding(plan)
     progress.buildings ??= []
     const slots = isStorage(name) ? Array(capacities[name]).fill(null) : undefined
     progress.buildings.push({ col, row, name, stronghold, slots })
@@ -164,7 +184,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const field = fieldAt(col, row)
     if (!field?.nearby || field.remaining !== 0 || !field.site.crop) return { turns: 0 }
     const { item, planted } = field.site.crop
-    const count = harvestYield(hit)
+    const count = harvestYield(hit) + (field.site.level ?? 1) - 1
     const seeds = (planted + row * size + col) % 5 === 0 ? 2 : 1
     const inventory = [...progress.inventory]
     if (!collect(inventory, { item, count }) || !collect(inventory, { item: crops[item].seed, count: seeds }))
@@ -537,7 +557,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   return {
     bedAt, setHome, rest, wake: finishSleep(),
-    placement, build, fieldAt, plant, harvest, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, processorAt, process, craft, consume, take, chop, mine, inspect, travel,
+    placement, build, upgrade, fieldAt, plant, harvest, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, processorAt, process, craft, consume, take, chop, mine, inspect, travel,
     fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
     forage: (col: number, row: number) => gather(col, row, 'Herbs'),
     get clock() { return worldTime(progress.elapsed) },

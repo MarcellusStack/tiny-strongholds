@@ -18,7 +18,18 @@ export const hutCost: Stack[] = [{ item: 'Wood', count: 4 }, { item: 'Stone', co
 export const hutRefund = hutCost.map(({ item, count }) => ({ item, count: Math.floor(count / 2) }))
 
 export const keepCost: Stack[] = [{ item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }]
-export const influence = 8
+export const keeps = {
+  1: { label: 'Wooden Keep', radius: 8, cap: 5 },
+  2: { label: 'Stone Keep', radius: 16, cap: 15 },
+  3: { label: 'Castle', radius: 24, cap: 40 },
+}
+export const housing = {
+  1: { label: 'Hut', beds: 1 },
+  2: { label: 'Cottage', beds: 3 },
+  3: { label: 'Manor', beds: 5 },
+}
+export const farms = { 1: 'Field', 2: 'Farm', 3: 'Irrigated Farm' }
+export const influence = keeps[1].radius
 export const keepSpacing = 50
 export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
 export const storageRadius = 5
@@ -41,13 +52,13 @@ export function distance(a: Point, b: Point) {
 }
 
 export function keepAt({ buildings = [] }: Progress, point: Point) {
-  return buildings.find(site => site.name === 'Keep' && distance(site, point) <= influence)
+  return buildings.find(site => site.name === 'Keep' && distance(site, point) <= keeps[site.level ?? 1].radius)
 }
 
 export function strongholdAt(progress: Progress, point: Point) {
   const keep = keepAt(progress, point)
   if (!keep) return
-  const huts = (progress.buildings ?? []).filter(site => site.name === 'Hut' && distance(site, keep) <= influence)
+  const huts = (progress.buildings ?? []).filter(site => site.name === 'Hut' && distance(site, keep) <= keeps[keep.level ?? 1].radius)
   return { name: keep.stronghold ?? 'Stronghold', huts }
 }
 
@@ -63,6 +74,48 @@ export function validName(name: unknown) {
 export function besideMountain(world: Tile[][], col: number, row: number) {
   return world.slice(Math.max(0, row - 1), row + 2).some(line =>
     line.slice(Math.max(0, col - 1), col + 2).some(tile => tile.terrain === 'Mountains'))
+}
+
+export function buildingPayment(progress: Progress, point: Point, cost: Stack[]) {
+  const stores = (progress.buildings ?? []).flatMap(site =>
+    site.slots && distance(site, point) <= storageRadius ? [site.slots] : [])
+  return pay(progress, cost, stores)
+}
+
+export function planUpgrade(world: Tile[][], progress: Progress, point: Point) {
+  const site = progress.buildings?.find(s => !distance(s, point))
+  if (!site || site.level === 3) return
+  const { name } = site
+  const storage = name === 'Chest' ? 'Storehouse' : name === 'Storehouse' ? 'Warehouse' : undefined
+  const level = site.level === 2 || name === 'Storehouse' ? 3 : 2
+  const keep = keeps[level]
+  const house = housing[level]
+  let label, benefit
+  if (storage) {
+    label = storage
+    benefit = capacities[storage] + ' slots'
+  } else if (name === 'Keep') {
+    label = keep.label
+    benefit = keep.radius + ' tiles, cap ' + keep.cap
+  } else if (name === 'Hut') {
+    label = house.label
+    benefit = 'Housing ' + house.beds
+  } else if (name === 'Field') {
+    label = farms[level]
+    benefit = '+' + (level - 1) + ' per harvest'
+  } else return
+  const cost = level === 2 ? hutCost : keepCost
+  const payment = buildingPayment(progress, site, cost)
+  const required = name === 'Keep' || name === 'Chest' ? 0 : level === 2 ? 1 : 2
+  const local = keepAt(progress, site)
+  const skill = progress.construction ?? 0
+  const locks = []
+  if (!neighbors(world, site).some(p => !distance(p, progress.player))) locks.push('Move adjacent on an open side.')
+  if (required && (!local || (local.level ?? 1) < required)) locks.push('Outside required influence')
+  if (level === 3 && skill < 10) locks.push('Build or upgrade ' + (10 - skill) + ' more')
+  if (payment.reason) locks.push(payment.reason)
+  return { site, storage, level, label, benefit, cost, payment, locks,
+    rank: level === 3 ? 'Apprentice' : 'Basic', required: required ? keeps[required].label : 'None' } as const
 }
 
 export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, kind: Building) {
@@ -101,9 +154,7 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
     return { reason: 'Blocked approach' }
   if (!walkableBuilding(kind) && progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
     return { reason: 'Cuts off building access' }
-  const stores = (progress.buildings ?? []).flatMap(site =>
-    site.slots && distance(site, { col, row }) <= storageRadius ? [site.slots] : [])
-  const plan = pay(progress, costs[kind], stores)
+  const plan = buildingPayment(progress, { col, row }, costs[kind])
   if (plan.reason !== undefined) return plan
   if (kind === 'Field' && !progress.buildings?.some(site => site.name === 'Field')) {
     for (const { seed } of Object.values(crops)) {
