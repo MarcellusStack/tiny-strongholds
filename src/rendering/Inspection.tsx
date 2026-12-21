@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { restOptions, type RestDuration, type worldTime } from '../core/clock'
 import { processors, type Processor } from '../resources/crafting'
 import type { Stack } from '../resources/inventory'
-import { crops, type Crop, type planUpgrade, capacities, isStorage, hutRefund, type Building, type Storage } from '../buildings/placement'
+import { crops, type Crop, type planUpgrade, capacities, isStorage, type Building, type Storage } from '../buildings/placement'
 import { ManualHarvest, type Harvest } from './ManualHarvest'
 import './Inspection.css'
 
@@ -25,14 +25,14 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
     loot?: { pile: Stack[], take: (item?: Stack['item']) => void }
     placement?: { keep: boolean, confirm?: (name?: string) => void }
     bed?: { setHome?: () => void, rest?: (duration: RestDuration) => void }
-    hut?: { dismantle?: () => void }
+    dismantle?: { label: string, materials: Stack[], stored?: boolean, crop?: Crop, confirm?: () => void }
     storage?: {
       Deposit: (Stack | null)[]
       Withdraw: (Stack | null)[]
       move: (action: 'Deposit' | 'Withdraw', slot: number, count: number) => void
     }
   } = {}) {
-    const { map, marked, traveling, harvest, loot, placement, hut, storage, upgrade } = options
+    const { map, marked, traveling, harvest, loot, placement, dismantle, storage, upgrade } = options
     const { day, turn, phase, remaining } = getTime()
     root.render(<>
       <div className={traveling ? 'clock traveling' : 'clock'}>
@@ -125,6 +125,23 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
                 {duration === 'sunrise' ? 'Until sunrise' : duration + ' turns'}
               </button>)}
           </>}
+          {dismantle && <>
+            <button disabled={!dismantle.confirm} onClick={() => warning.current?.showModal()}>Dismantle</button>
+            <dialog ref={warning} aria-label={'Dismantle ' + dismantle.label} aria-describedby="refund">
+              <div id="refund">
+                Dismantle {dismantle.label} for 1 turn?{' '}
+                {dismantle.materials.length ? 'Recover ' + dismantle.materials.map(s => s.count + ' ' + s.item).join(' and ') + '. ' : 'No materials to recover. '}
+                {dismantle.crop && 'The crop will be lost. '}
+                {dismantle.stored && 'Stored items return to your inventory. '}
+                Excess stays on the tile.
+              </div>
+              <button onClick={() => warning.current?.close()}>Cancel</button>
+              <button onClick={() => {
+                warning.current?.close()
+                dismantle.confirm?.()
+              }}>Confirm</button>
+            </dialog>
+          </>}
           {storage && <>
             <strong>Free transfers</strong>
             {(['Withdraw', 'Deposit'] as const).map(action => storage[action].map((stack, index) =>
@@ -132,17 +149,6 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
                 <button key={action + index + '-' + count} onClick={() => storage.move(action, index, count)}>
                   {action} {count} {stack.item}
                 </button>)))}
-          </>}
-          {hut && <>
-            <button disabled={!hut.dismantle} onClick={() => warning.current?.showModal()}>Dismantle</button>
-            <dialog ref={warning} aria-label="Dismantle hut" aria-describedby="refund">
-              <div id="refund">Dismantle this hut for 1 turn? Recover {hutRefund.map(s => s.count + ' ' + s.item).join(' and ')}. Excess stays on the tile.</div>
-              <button onClick={() => warning.current?.close()}>Cancel</button>
-              <button onClick={() => {
-                warning.current?.close()
-                hut.dismantle?.()
-              }}>Confirm</button>
-            </dialog>
           </>}
           {loot && <>
             <strong>Loot · 1 turn</strong>

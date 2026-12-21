@@ -1,7 +1,7 @@
 import { isProcessor, processors, recipes, type Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { type Crop, costs, farms, housing, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
+import { type Crop, costs, refund, farms, housing, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
@@ -508,7 +508,7 @@ export class KeepScene extends Phaser.Scene {
         let details = (keep ? 'Wooden Keep' : placing) + ' · 1 turn\n'
         if (placing === 'Field') {
           details += 'Fertile grass away from mountains'
-          if (!progress.buildings?.some(site => site.name === 'Field')) details += ' · Includes 3 seeds'
+          if (!progress.fieldSupplied && !progress.buildings?.some(site => site.name === 'Field')) details += ' · Includes 3 seeds'
         } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
         if (plan && 'supply' in plan && plan.supply) {
           details += 'Includes ' + plan.supply.count + ' ' + plan.supply.item + (plan.overflow ? ' on your tile' : '') + '\n'
@@ -549,6 +549,21 @@ export class KeepScene extends Phaser.Scene {
         draw()
         showSelection()
       } } : undefined
+      const nearby = site && trip.canDismantle(col, row)
+      const dismantle = !map && site ? {
+        label: site.name === 'Hut' ? housing[level].label : site.name === 'Field' ? farms[level].label :
+          site.name === 'Keep' ? keeps[level].label : site.name,
+        materials: refund(site),
+        crop: site.crop?.item,
+        stored: site.slots?.some(Boolean),
+        confirm: nearby ? () => {
+          cancel()
+          const result = trip.dismantle(col, row)
+          showPlayer()
+          draw()
+          showSelection(result.turns ? site.name + ' dismantled' : 'reason' in result ? result.reason : undefined)
+        } : undefined,
+      } : undefined
       const settlement = view.tile.building === 'Keep' && !map && strongholdAt(progress, selection)
       if (settlement) {
         const keep = keeps[level]
@@ -557,14 +572,14 @@ export class KeepScene extends Phaser.Scene {
         details += '\nInfluence: ' + keep.radius + ' tiles\nPopulation cap: ' + keep.cap + '\nManaged huts: ' + settlement.huts.length
         details += '\n' + terrain + ' · Elevation ' + elevation
         for (const hut of settlement.huts) details += '\n' + housing[hut.level ?? 1].label + ' (' + hut.col + ', ' + hut.row + ')'
-        return panel.show(details, { upgrade })
+        return panel.show(details, { upgrade, dismantle })
       }
       const bed = !map && trip.bedAt(col, row)
       if (bed) {
         details = (bed.home ? 'Home bed' : 'Bed') + ' · ' + hutLocation(col, row)
         if (message) details = message + '\n' + details
         if (bed.reason) details += '\n' + bed.reason
-        return panel.show(details, { bed: {
+        return panel.show(details, { dismantle, bed: {
           setHome: bed.keep && !bed.home ? () => {
             if (trip.setHome(col, row)) save()
             showSelection()
@@ -584,14 +599,14 @@ export class KeepScene extends Phaser.Scene {
           return inputs + ' → 1 ' + output
         }).join('\n')
         if (!trip.processorAt(col, row)) return panel.show(details + '\nMove adjacent on an open side.')
-        return panel.show(details, { operate: () => events.emit('operate', { name, col, row }) })
+        return panel.show(details, { dismantle, operate: () => events.emit('operate', { name, col, row }) })
       }
       if (isStorage(view.tile.building) && !map) {
         const slots = trip.storageAt(col, row)
         details += (message ?? view.tile.building) + '\n'
         if (!slots) return panel.show(details + 'Move adjacent on an open side.')
         details += slots.filter(Boolean).length + '/' + slots.length + ' slots'
-        return panel.show(details, { upgrade, storage: {
+        return panel.show(details, { upgrade, dismantle, storage: {
           Deposit: progress.inventory, Withdraw: slots,
           move(action, index, count) {
             const moved = trip.moveStack(col, row, action, index, count)
@@ -601,18 +616,10 @@ export class KeepScene extends Phaser.Scene {
         } })
       }
       if (view.tile.building === 'Hut' && !map) {
-        const nearby = trip.canDismantle(col, row)
         details += housing[level].label + ' · Level ' + level + '\n' + hutLocation(col, row) + '\nHousing: ' + housing[level].beds + '\nDismantle · 1 turn'
         if (message) details += '\n' + message
         if (!nearby) details += '\nMove adjacent on an open side.'
-        function dismantle() {
-          cancel()
-          const result = trip.dismantle(col, row)
-          showPlayer()
-          draw()
-          showSelection(result.turns ? 'Hut dismantled' : 'reason' in result ? result.reason : undefined)
-        }
-        return panel.show(details, { upgrade, hut: { dismantle: nearby ? dismantle : undefined } })
+        return panel.show(details, { upgrade, dismantle })
       }
       if (!view.visible) details += 'Remembered\n'
       const { herbs, fishIn } = view.stock ?? {}
@@ -664,7 +671,7 @@ export class KeepScene extends Phaser.Scene {
           'wood' in result ? `+${result.wood} wood` : 'item' in result ? `+${result.count} ${result.item.toLowerCase()}` : result.reason)
       }
       panel.show(details, {
-        upgrade,
+        upgrade, dismantle,
         plant: field?.nearby && !field.site.crop ? plant : undefined,
         map, marked, harvest: action && { action, run: harvest },
         loot: view.loot && {

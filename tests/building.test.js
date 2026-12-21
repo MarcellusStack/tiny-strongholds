@@ -60,6 +60,10 @@ test('the first field supplies existing worlds once and planting requires fertil
   expect(trip.build(2, 0, { name: 'Field' }).turns).toBe(1)
   expect(trip.plant(2, 0, 'Grain').turns).toBe(0)
   expect(progress.elapsed).toBe(3)
+  expect(trip.dismantle(0, 0).turns).toBe(1)
+  expect(trip.dismantle(2, 0).turns).toBe(1)
+  expect(trip.build(0, 0, { name: 'Field' }).turns).toBe(1)
+  expect(trip.plant(0, 0, 'Grain').turns).toBe(0)
 })
 
 test.each([['Vegetables', 60], ['Grain', 120], ['Flax', 180]])('%s grows through sleep and can only be harvested once', (crop, turns) => {
@@ -162,6 +166,21 @@ test('a remembered hut can only be dismantled once from a reachable neighbor', (
   expect(progress.elapsed).toBe(9)
   expect(progress.inventory.slice(1, 3)).toEqual([{ item: 'Wood', count: 10 }, { item: 'Stone', count: 5 }])
   expect(trip.placement(9, 0).reason).toBeUndefined()
+})
+
+test('dismantling a chest preserves contents and opens the site for walking and rebuilding', () => {
+  const progress = newProgress({ col: 0, row: 0 })
+  const trip = resume([[grass(), grass()]], progress)
+  trip.build(1, 0, { name: 'Chest' })
+  trip.moveStack(1, 0, 'Deposit', 2, 4)
+  expect(trip.dismantle(1, 0).turns).toBe(1)
+  expect(trip.dismantle(1, 0).turns).toBe(0)
+  expect(progress.inventory[1].count).toBe(7)
+  expect(progress.inventory[2].count).toBe(4)
+  expect(trip.storageAt(1, 0)).toBeUndefined()
+  expect(trip.walk(1, 0).turns).toBe(1)
+  trip.walk(0, 0)
+  expect(trip.build(1, 0).turns).toBe(1)
 })
 
 test('refund overflow joins existing loot on the cleared tile', () => {

@@ -238,6 +238,8 @@ export type Adventure = Awaited<ReturnType<typeof openAdventure>>
 
 export function validResources(world: Adventure['world'], save: Save) {
   const { trees, deposits, harvestedAt, buildings, player, homeBed, sleep } = save
+  if (save.fieldSupplied !== undefined && typeof save.fieldSupplied !== 'boolean') return false
+  if (save.kitchenSupplied !== undefined && typeof save.kitchenSupplied !== 'boolean') return false
   if (save.construction !== undefined && (!Number.isSafeInteger(save.construction) || save.construction < 0 || save.construction > save.elapsed)) return false
   if (buildings !== undefined) {
     if (!Array.isArray(buildings)) return false

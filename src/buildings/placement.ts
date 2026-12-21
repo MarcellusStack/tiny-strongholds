@@ -15,7 +15,6 @@ export function walkableBuilding(name: Building) {
 }
 
 export const hutCost: Stack[] = [{ item: 'Wood', count: 4 }, { item: 'Stone', count: 2 }]
-export const hutRefund = hutCost.map(({ item, count }) => ({ item, count: Math.floor(count / 2) }))
 
 export const keepCost: Stack[] = [{ item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }]
 export const keeps = {
@@ -45,6 +44,11 @@ export const costs: Record<Building, Stack[]> = {
   Bed: [{ item: 'Wood', count: 2 }],
   Hut: hutCost, Keep: keepCost, Chest: [{ item: 'Wood', count: 2 }],
   Storehouse: hutCost, Warehouse: keepCost,
+}
+
+export function refund(site: NonNullable<Progress['buildings']>[number]) {
+  const cost = site.level === 3 ? keepCost : site.level === 2 ? hutCost : costs[site.name]
+  return cost.map(({ item, count }) => ({ item, count: Math.floor(count / 2) }))
 }
 
 export function isStorage(name: unknown): name is Storage {
@@ -161,12 +165,12 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
     return { reason: 'Cuts off building access' }
   const plan = buildingPayment(progress, { col, row }, costs[kind])
   if (plan.reason !== undefined) return plan
-  if (kind === 'Field' && !progress.buildings?.some(site => site.name === 'Field')) {
+  if (kind === 'Field' && !progress.fieldSupplied && !progress.buildings?.some(site => site.name === 'Field')) {
     for (const { seed } of Object.values(crops)) {
       if (!collect(plan.inventory, { item: seed, count: 1 })) return { reason: 'Make room for three seed types' }
     }
   }
-  const supply: Stack | undefined = kind === 'Kitchen' && !progress.buildings?.some(site => site.name === kind)
+  const supply: Stack | undefined = kind === 'Kitchen' && !progress.kitchenSupplied && !progress.buildings?.some(site => site.name === kind)
     ? { item: 'Meat', count: 1 } : undefined
   return { ...plan, supply, overflow: supply && !collect(plan.inventory, supply) }
 }

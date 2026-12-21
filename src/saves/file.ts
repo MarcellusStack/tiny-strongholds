@@ -10,6 +10,7 @@ export function downloadSave(id: string, save: Save) {
     torchLit: save.torchLit, torchTurns: save.torchTurns,
     homeBed: save.homeBed, sleep: save.sleep,
     harvestedAt: save.harvestedAt, loot: save.loot,
+    fieldSupplied: save.fieldSupplied, kitchenSupplied: save.kitchenSupplied,
     growth: save.growth, deposits: save.deposits, memory: [...memory.keys()], pins: [...pins], construction: save.construction, buildings: save.buildings,
     rememberedGrass: [...memory].filter(([, tile]) => tile.terrain === 'Grass').map(([key]) => key),
   })
@@ -58,6 +59,7 @@ export function readSave(json: string) {
     ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
     ...savedSupplies(data),
     homeBed: data.homeBed, sleep: data.sleep,
+    fieldSupplied: data.fieldSupplied, kitchenSupplied: data.kitchenSupplied,
     construction: data.construction, seed, elapsed, randomState, revision: 0, pins: new Set(pins),
   }
   if (data.buildings !== undefined) {

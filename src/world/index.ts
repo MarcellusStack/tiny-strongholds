@@ -1,5 +1,5 @@
 import { canStand, neighbors, type Point } from './neighbors'
-import { planUpgrade, farms, crops, type Crop, walkableBuilding, capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
+import { planUpgrade, farms, crops, type Crop, walkableBuilding, capacities, refund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
 import { pay, isProcessor, processors, prepareCraft, type Recipe } from '../resources/crafting'
 import { restOptions, restTurns, worldTime, type RestDuration } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
@@ -71,6 +71,8 @@ export function explore(world: Tile[][], player = startingPlayer) {
 export type Progress = ReturnType<typeof newProgress> & {
   homeBed?: number
   sleep?: { turns: number, remaining: number, startHealth: number, trees: number, torch: boolean, perception?: boolean }
+  fieldSupplied?: boolean
+  kitchenSupplied?: boolean
   construction?: number
   buildings?: (Point & { level?: 2 | 3, name: Building, crop?: { item: Crop, planted: number }, stronghold?: string, slots?: (Stack | null)[] })[]
   growth?: Record<number, number>
@@ -212,24 +214,31 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
 
   function canDismantle(col: number, row: number) {
-    return world[row]?.[col]?.building === 'Hut' &&
+    return !!world[row]?.[col]?.building && !progress.sleep &&
       neighbors(world, { col, row }).some(p => p.col === player.col && p.row === player.row)
   }
 
   function dismantle(col: number, row: number) {
     const sites = progress.buildings
-    const index = sites?.findIndex(site => site.name === 'Hut' && site.col === col && site.row === row) ?? -1
+    const index = sites?.findIndex(site => site.col === col && site.row === row) ?? -1
     if (!sites || index < 0 || !canDismantle(col, row)) return { turns: 0 }
     const key = row * size + col
     const inventory = [...progress.inventory]
     const pile = structuredClone(progress.loot?.[key] ?? [])
-    for (const stack of hutRefund) {
+    const site = sites[index]
+    for (const stack of [...refund(site), ...(site.slots ?? [])]) {
+      if (!stack) continue
       const count = stack.count - pack(inventory, stack)
       if (count && !addLoot(pile, stack.item, count)) return { turns: 0, reason: 'Loot pile full' }
     }
     progress.inventory = inventory
     if (pile.length) (progress.loot ??= {})[key] = pile
+    if (site.name === 'Field') progress.fieldSupplied = true
+    if (site.name === 'Kitchen') progress.kitchenSupplied = true
     sites.splice(index, 1)
+    if (progress.homeBed !== undefined && !sites.some(bed =>
+      bed.name === 'Bed' && bed.row * size + bed.col === progress.homeBed && keepAt(progress, bed)))
+      delete progress.homeBed
     const tile = world[row][col]
     delete tile.building
     tile.passable = true
