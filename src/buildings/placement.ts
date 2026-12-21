@@ -46,8 +46,12 @@ export const costs: Record<Building, Stack[]> = {
   Storehouse: hutCost, Warehouse: keepCost,
 }
 
+function upgradeCost(level: 2 | 3) {
+  return level === 2 ? hutCost : keepCost
+}
+
 export function refund(site: NonNullable<Progress['buildings']>[number]) {
-  const cost = site.level === 3 ? keepCost : site.level === 2 ? hutCost : costs[site.name]
+  const cost = site.level ? upgradeCost(site.level) : costs[site.name]
   return cost.map(({ item, count }) => ({ item, count: Math.floor(count / 2) }))
 }
 
@@ -112,7 +116,7 @@ export function planUpgrade(world: Tile[][], progress: Progress, point: Point) {
     label = farms[level].label
     benefit = '+' + farms[level].bonus + ' per harvest'
   } else return
-  const cost = level === 2 ? hutCost : keepCost
+  const cost = upgradeCost(level)
   const payment = buildingPayment(progress, site, cost)
   const required = name === 'Keep' || name === 'Chest' ? 0 : level === 2 ? 1 : 2
   const local = keepAt(progress, site)
@@ -125,6 +129,10 @@ export function planUpgrade(world: Tile[][], progress: Progress, point: Point) {
   if (payment.reason) locks.push(payment.reason)
   return { site, storage, level, label, benefit, cost, payment, locks,
     recipe: level === 3 ? 'Masonry' : 'Basic', rank: level === 3 ? 'Apprentice' : 'Basic', required: required ? keeps[required].label : 'None' } as const
+}
+
+export function includesSeeds(progress: Progress) {
+  return !progress.fieldSupplied && !progress.buildings?.some(site => site.name === 'Field')
 }
 
 export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, kind: Building) {
@@ -165,7 +173,7 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
     return { reason: 'Cuts off building access' }
   const plan = buildingPayment(progress, { col, row }, costs[kind])
   if (plan.reason !== undefined) return plan
-  if (kind === 'Field' && !progress.fieldSupplied && !progress.buildings?.some(site => site.name === 'Field')) {
+  if (kind === 'Field' && includesSeeds(progress)) {
     for (const { seed } of Object.values(crops)) {
       if (!collect(plan.inventory, { item: seed, count: 1 })) return { reason: 'Make room for three seed types' }
     }

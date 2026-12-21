@@ -183,6 +183,15 @@ test('dismantling a chest preserves contents and opens the site for walking and 
   expect(trip.build(1, 0).turns).toBe(1)
 })
 
+test.each([0, 2])('removing the Keep or home bed at column %i clears the home link', col => {
+  const progress = newProgress({ col: 1, row: 0 })
+  progress.buildings = [{ name: 'Keep', col: 0, row: 0 }, { name: 'Bed', col: 2, row: 0 }]
+  const trip = resume([[grass(), grass(), grass()]], progress)
+  expect(trip.setHome(2, 0)).toBe(true)
+  expect(trip.dismantle(col, 0).turns).toBe(1)
+  expect(progress.homeBed).toBeUndefined()
+})
+
 test('refund overflow joins existing loot on the cleared tile', () => {
   const progress = newProgress({ col: 0, row: 0 })
   progress.buildings = [{ name: 'Hut', col: 1, row: 0 }]

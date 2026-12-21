@@ -1484,7 +1484,7 @@ test('expanded keep influence survives reload', async () => {
   expect(strongholdAt(saved, { col: 146, row: 128 })).toBeDefined()
 }, 20000)
 
-test.each(devices)('upgrade a filled chest at %i x %i', async (width, height, touch) => {
+test.each(devices)('upgrade and dismantle a filled chest at %i x %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
   await activate(button('Storage'))
@@ -1522,7 +1522,11 @@ test.each(devices)('upgrade a filled chest at %i x %i', async (width, height, to
   await page.getByText(/Day 1 · Turn 4 ·/).waitFor()
   await site()
   expect(await page.locator('.selection output').innerText()).toContain('Waldläufer')
-}, 20000)
+  await activate(button('Inventory'))
+  await button('Slot 1: Bread × 6').waitFor()
+  await button('Slot 2: Wood × 4').waitFor()
+  await button('Slot 3: Stone × 3').waitFor()
+}, 40000)
 
 test.each(devices)('store supplies at %i × %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')

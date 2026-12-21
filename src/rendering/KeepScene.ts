@@ -1,7 +1,7 @@
 import { isProcessor, processors, recipes, type Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { type Crop, costs, refund, farms, housing, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
+import { type Crop, costs, refund, farms, housing, includesSeeds, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
@@ -508,7 +508,7 @@ export class KeepScene extends Phaser.Scene {
         let details = (keep ? 'Wooden Keep' : placing) + ' · 1 turn\n'
         if (placing === 'Field') {
           details += 'Fertile grass away from mountains'
-          if (!progress.fieldSupplied && !progress.buildings?.some(site => site.name === 'Field')) details += ' · Includes 3 seeds'
+          if (includesSeeds(progress)) details += ' · Includes 3 seeds'
         } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
         if (plan && 'supply' in plan && plan.supply) {
           details += 'Includes ' + plan.supply.count + ' ' + plan.supply.item + (plan.overflow ? ' on your tile' : '') + '\n'
