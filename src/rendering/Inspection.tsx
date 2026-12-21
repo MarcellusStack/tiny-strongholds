@@ -99,11 +99,12 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
           {upgrade && <>
-            <button onClick={() => preview.current?.showModal()}>Upgrade</button>
+            <button className="upgrade" onClick={() => preview.current?.showModal()}>Upgrade</button>
             <dialog ref={preview} aria-label="Building upgrade">
               <strong>{upgrade.label} · Level {upgrade.level} · {upgrade.benefit}</strong>
-              Recipe · {upgrade.cost.map(({ item, count }, i) =>
+              Materials · {upgrade.cost.map(({ item, count }, i) =>
                 item + ' ' + upgrade.payment.available[i] + '/' + count).join(', ')}<br />
+              Recipe · {upgrade.recipe}<br />
               Construction · {upgrade.rank}<br />
               Keep · {upgrade.required}
               {upgrade.locks.map(reason => <div key={reason}>{reason}</div>)}

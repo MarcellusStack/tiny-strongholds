@@ -19,6 +19,8 @@ test('keep upgrades expand management in place and locked previews spend nothing
   expect(keep.level).toBe(2)
   progress.construction = progress.elapsed = 10
   progress.inventory = newProgress().inventory
+  expect(trip.upgrade(0, 0).turns).toBe(0)
+  progress.deposits = { 5: 2 }
   expect(trip.upgrade(0, 0).turns).toBe(1)
   const restored = structuredClone(progress)
   expect(strongholdAt(restored, { col: 24, row: 0 }).name).toBe('East')
@@ -31,6 +33,7 @@ test('a warehouse needs stone keep influence and preserves the last occupied slo
   const progress = newProgress({ col: 1, row: 0 })
   progress.construction = progress.elapsed = 10
   const slots = Array(50).fill(null)
+  progress.deposits = { 1: 2 }
   slots[49] = { item: 'Bread', count: 3 }
   const keep = { name: 'Keep', col: 2, row: 0 }
   progress.buildings = [{ name: 'Storehouse', col: 0, row: 0, slots }, keep]

@@ -629,7 +629,7 @@ export class KeepScene extends Phaser.Scene {
         const { site, nearby, stage, remaining } = field
         details = site.crop ? site.crop.item + ' · ' + stage + (remaining ? ' · ' + remaining + ' turns' : '')
           : 'Field · Plant 1 seed · 1 turn'
-        if (site.level) details = farms[site.level] + ' +' + (site.level - 1) + ' per harvest\n' + details
+        if (site.level) details = farms[site.level].label + ' +' + farms[site.level].bonus + ' per harvest\n' + details
         if (!nearby) details += ' · Move closer'
         if (message) details += '\n' + message
       } else if (view.tile.building && !message) details += view.tile.building + '\n'

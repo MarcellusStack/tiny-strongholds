@@ -1461,6 +1461,29 @@ test.each(devices)('rest at a wilderness bed at %i × %i', async (width, height,
   await button('Until sunrise').waitFor()
 }, 30000)
 
+test('expanded keep influence survives reload', async () => {
+  const { page, canvas, activate, button } = await openMap(1280, 720, false)
+  await legacySlot(page, { write: legacy })
+  await page.goto(url + '?seed=7&world=legacy')
+  const select = async () => {
+    await page.getByText('Tap the keep').waitFor()
+    await activate(canvas, await canvasPosition(canvas, 512, 304))
+  }
+  await select()
+  await activate(button('Upgrade'))
+  await activate(button('Cancel'))
+  await activate(button('Upgrade'))
+  await activate(button('Upgrade for 1 turn'))
+  await page.getByText(/Stone Keep · Level 2/).waitFor()
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await select()
+  expect(await page.locator('.selection output').innerText()).toMatch(/Influence: 16 tiles.*Population cap: 15/s)
+  const saved = await legacySlot(page)
+  expect(saved.elapsed).toBe(13)
+  expect(strongholdAt(saved, { col: 146, row: 128 })).toBeDefined()
+}, 20000)
+
 test.each(devices)('upgrade a filled chest at %i x %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   const site = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
@@ -1472,6 +1495,9 @@ test.each(devices)('upgrade a filled chest at %i x %i', async (width, height, to
   await activate(button('Upgrade'))
   if (touch) await page.setViewportSize({ width: height, height: width })
   await page.getByText(/Storehouse.*50 slots/).waitFor()
+  const box = await button('Upgrade for 1 turn').boundingBox()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height)
   await activate(button('Upgrade for 1 turn'))
   await button('Withdraw 6 Bread').waitFor()
   await page.waitForFunction(() => !document.querySelector('form button').disabled)

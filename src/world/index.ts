@@ -1,6 +1,5 @@
-import { planUpgrade } from '../buildings/placement'
 import { canStand, neighbors, type Point } from './neighbors'
-import { crops, type Crop, walkableBuilding, capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
+import { planUpgrade, farms, crops, type Crop, walkableBuilding, capacities, hutRefund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
 import { pay, isProcessor, processors, prepareCraft, type Recipe } from '../resources/crafting'
 import { restOptions, restTurns, worldTime, type RestDuration } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
@@ -120,7 +119,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return planBuilding(world, progress, col, row, kind)
   }
 
-  function payForBuilding(plan: Extract<ReturnType<typeof pay>, { inventory: unknown }>) {
+  function applyConstruction(plan: Extract<ReturnType<typeof pay>, { inventory: unknown }>) {
     progress.inventory = plan.inventory
     for (const { slots, next } of plan.updates) slots.splice(0, slots.length, ...next)
     progress.construction = (progress.construction ?? 0) + 1
@@ -130,7 +129,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const plan = planUpgrade(world, progress, { col, row })
     if (!plan || plan.locks.length || !plan.payment.inventory) return { turns: 0 }
     const { site, storage, level } = plan
-    payForBuilding(plan.payment)
+    applyConstruction(plan.payment)
     if (storage && site.slots) {
       site.name = storage
       site.slots.push(...Array(capacities[storage] - site.slots.length).fill(null))
@@ -149,7 +148,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       const pile = (progress.loot ??= {})[player.row * size + player.col] ??= []
       if (!addLoot(pile, plan.supply.item, plan.supply.count)) return { turns: 0, reason: 'Pile full' }
     }
-    payForBuilding(plan)
+    applyConstruction(plan)
     progress.buildings ??= []
     const slots = isStorage(name) ? Array(capacities[name]).fill(null) : undefined
     progress.buildings.push({ col, row, name, stronghold, slots })
@@ -184,7 +183,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const field = fieldAt(col, row)
     if (!field?.nearby || field.remaining !== 0 || !field.site.crop) return { turns: 0 }
     const { item, planted } = field.site.crop
-    const count = harvestYield(hit) + (field.site.level ?? 1) - 1
+    const count = harvestYield(hit) + farms[field.site.level ?? 1].bonus
     const seeds = (planted + row * size + col) % 5 === 0 ? 2 : 1
     const inventory = [...progress.inventory]
     if (!collect(inventory, { item, count }) || !collect(inventory, { item: crops[item].seed, count: seeds }))

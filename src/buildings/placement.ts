@@ -28,7 +28,11 @@ export const housing = {
   2: { label: 'Cottage', beds: 3 },
   3: { label: 'Manor', beds: 5 },
 }
-export const farms = { 1: 'Field', 2: 'Farm', 3: 'Irrigated Farm' }
+export const farms = {
+  1: { label: 'Field', bonus: 0 },
+  2: { label: 'Farm', bonus: 1 },
+  3: { label: 'Irrigated Farm', bonus: 2 },
+}
 export const influence = keeps[1].radius
 export const keepSpacing = 50
 export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
@@ -101,8 +105,8 @@ export function planUpgrade(world: Tile[][], progress: Progress, point: Point) {
     label = house.label
     benefit = 'Housing ' + house.beds
   } else if (name === 'Field') {
-    label = farms[level]
-    benefit = '+' + (level - 1) + ' per harvest'
+    label = farms[level].label
+    benefit = '+' + farms[level].bonus + ' per harvest'
   } else return
   const cost = level === 2 ? hutCost : keepCost
   const payment = buildingPayment(progress, site, cost)
@@ -113,9 +117,10 @@ export function planUpgrade(world: Tile[][], progress: Progress, point: Point) {
   if (!neighbors(world, site).some(p => !distance(p, progress.player))) locks.push('Move adjacent on an open side.')
   if (required && (!local || (local.level ?? 1) < required)) locks.push('Outside required influence')
   if (level === 3 && skill < 10) locks.push('Build or upgrade ' + (10 - skill) + ' more')
+  if (level === 3 && !Object.keys(progress.deposits ?? {}).length) locks.push('Mine a deposit to learn the recipe')
   if (payment.reason) locks.push(payment.reason)
   return { site, storage, level, label, benefit, cost, payment, locks,
-    rank: level === 3 ? 'Apprentice' : 'Basic', required: required ? keeps[required].label : 'None' } as const
+    recipe: level === 3 ? 'Masonry' : 'Basic', rank: level === 3 ? 'Apprentice' : 'Basic', required: required ? keeps[required].label : 'None' } as const
 }
 
 export function planBuilding(world: Tile[][], progress: Progress, col: number, row: number, kind: Building) {

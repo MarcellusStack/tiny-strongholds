@@ -6,7 +6,7 @@
 .inspection dialog input { display: block; width: 100%; margin-top: 0.5rem; }
 
 .routes > button { padding-inline: 0.5rem; }
-.routes > button:disabled { opacity: 0.65; cursor: default; }
+.routes button:disabled { opacity: 0.65; cursor: default; }
 .routes dialog strong { display: block; margin-bottom: 0.5rem; }
 .routes dialog button { padding-inline: 0.5rem; }
 .rock { background: #454650; color: inherit; }
@@ -48,7 +48,7 @@
   gap: 0.25rem;
 }
 .rest .routes { display: contents; }
-.rest:not(:has(.home-bed)) output { grid-column: span 2; }
+.rest:not(:has(.home-bed, .upgrade)) output { grid-column: span 2; }
 .selection.rest output { max-height: 44px; }
 .selection.rest .routes > button { width: auto; padding-inline: 0.25rem; }
 
@@ -61,6 +61,7 @@
 
 .inspection dialog {
   max-width: min(18rem, 75vw);
+  max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   background: #22232a;
   color: inherit;
   border: 1px solid #ffda84;
