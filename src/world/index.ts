@@ -119,11 +119,14 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
 
   const buildingSight = new Set<number>()
+  function tilesFromBuilding(site: Point & { name: Building }) {
+    return visibleTiles(site, site.name === 'Watchtower' ? watchtowerRadius : Math.SQRT2)
+  }
+
   function refreshBuildingSight() {
     buildingSight.clear()
     for (const site of progress.buildings ?? []) {
-      const range = site.name === 'Watchtower' ? watchtowerRadius : Math.SQRT2
-      for (const { x, y } of visibleTiles(site, range)) buildingSight.add(y * size + x)
+      for (const { x, y } of tilesFromBuilding(site)) buildingSight.add(y * size + x)
     }
   }
   refreshBuildingSight()
@@ -247,8 +250,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     if (pile.length) (progress.loot ??= {})[key] = pile
     if (site.name === 'Field') progress.fieldSupplied = true
     if (site.name === 'Kitchen') progress.kitchenSupplied = true
-    const range = site.name === 'Watchtower' ? watchtowerRadius : Math.SQRT2
-    for (const { x, y, tile } of visibleTiles(site, range)) memory.set(y * size + x, rememberedTile(tile))
+    for (const { x, y, tile } of tilesFromBuilding(site)) memory.set(y * size + x, rememberedTile(tile))
     sites.splice(index, 1)
     refreshBuildingSight()
     if (progress.homeBed !== undefined && !sites.some(bed =>

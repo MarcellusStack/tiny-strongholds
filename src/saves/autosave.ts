@@ -261,7 +261,7 @@ export function validResources(world: Adventure['world'], save: Save) {
       if (site.stronghold !== undefined && (name !== 'Keep' || !validName(site.stronghold) ||
           !keepSite(trees[key] === 0 ? { ...tile, terrain: 'Grass' } : tile))) return false
       if (isStorage(name) ? !validSlots(site.slots, capacities[name]) : site.slots !== undefined) return false
-      if (name !== 'Keep' && ((name !== 'Hut' && !walkableBuilding(name) && !isStorage(name) && !isProcessor(name)) || tile.landmark || tile.encounter ||
+      if (name !== 'Keep' && ((name !== 'Watchtower' && name !== 'Hut' && !walkableBuilding(name) && !isStorage(name) && !isProcessor(name)) || tile.landmark || tile.encounter ||
           (name !== 'Bridge' && tile.terrain !== 'Grass' && trees[key] !== 0))) return false
       if (name === 'Field' && besideMountain(world, col, row)) return false
       const { crop } = site

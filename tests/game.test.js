@@ -1522,6 +1522,12 @@ test.each(devices)('build and reload a watchtower at %i x %i', async (width, hei
   await page.getByText('Day 1 · Turn 2 ·').waitFor()
   await tower()
   expect(await page.locator('.selection output').innerText()).toContain('Watchtower · Sight 7 tiles')
+  await activate(button('Zoom out'))
+  await activate(button('Zoom out'))
+  await activate(canvas, await canvasPosition(canvas, 640, 336))
+  const perimeter = await page.locator('.selection output').innerText()
+  expect(perimeter).toMatch(/Tile \(136, 127\).*Elevation/s)
+  expect(perimeter).not.toContain('Remembered')
   expect(await page.locator('.clock').innerText()).toContain('Turn 2')
 }, 20000)
 
