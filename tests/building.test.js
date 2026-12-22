@@ -152,7 +152,38 @@ test('missing stone leaves wood in the pack', () => {
   expect(progress.inventory[1].count).toBe(8)
 })
 
-test('a remembered hut can only be dismantled once from a reachable neighbor', () => {
+test('a watchtower extends sight immediately and losing it preserves overlapping hut coverage', () => {
+  const progress = newProgress({ col: 0, row: 1 })
+  progress.buildings = [{ name: 'Hut', col: 9, row: 2 }]
+  const world = Array.from({ length: 3 }, () => Array.from({ length: 12 }, grass))
+  const trip = resume(world, progress)
+  expect(trip.inspect(8, 1)?.visible).toBe(true)
+  expect(trip.inspect(7, 0)).toBeUndefined()
+  expect(trip.build(1, 1, { name: 'Watchtower' }).turns).toBe(1)
+  expect(trip.inspect(7, 0).visible).toBe(true)
+  expect(trip.dismantle(1, 1).turns).toBe(1)
+  world[0][7].terrain = 'Woodland'
+  expect(trip.inspect(7, 0)).toMatchObject({ visible: false, tile: { terrain: 'Grass' } })
+  expect(trip.inspect(8, 1).visible).toBe(true)
+})
+
+test('regrowth blocks remote watchtower sight and reload keeps the last sighting', () => {
+  const progress = newProgress({ col: 0, row: 0 })
+  progress.buildings = [{ name: 'Watchtower', col: 9, row: 0 }]
+  progress.trees[10] = 0
+  progress.growth = { 10: 19 }
+  const world = () => [Array.from({ length: 17 }, (_, col) =>
+    col === 10 ? { ...grass(), terrain: 'Woodland' } : grass())]
+  const trip = resume(world(), progress)
+  expect(trip.inspect(16, 0).visible).toBe(true)
+  trip.wait()
+  expect(trip.inspect(16, 0).visible).toBe(false)
+  const loaded = resume(world(), structuredClone(progress))
+  expect(loaded.inspect(10, 0)).toMatchObject({ visible: true, trees: 1 })
+  expect(loaded.inspect(16, 0)).toMatchObject({ visible: false, tile: { terrain: 'Grass' } })
+})
+
+test('a distant hut can only be dismantled once from a reachable neighbor', () => {
   const progress = newProgress({ col: 0, row: 0 })
   progress.buildings = [{ name: 'Hut', col: 9, row: 0 }]
   const world = [Array.from({ length: 10 }, grass)]

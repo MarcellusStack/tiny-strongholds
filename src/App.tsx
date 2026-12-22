@@ -146,7 +146,7 @@ export default function App() {
           <button onClick={() => gameRef.current?.events.emit('mapCenter')}>Recenter</button>
           <button aria-label="Zoom in" onClick={() => gameRef.current?.events.emit('mapZoom', 2)}>+</button>
         </div>
-        <p>Tap the keep to signal or gold tiles to walk. Hold to inspect.</p>
+        <p>Tap the keep<span> to signal or gold tiles to walk. Hold to inspect</span>.</p>
         <div className="inspection" ref={inspection} />
       </footer>
     </main>

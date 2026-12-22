@@ -104,6 +104,18 @@ footer:has(.clock strong, .traveling) p {
 
 @container (width < 620px) {
   footer:has(.selection .routes) p { display: none; }
+  footer:has(.build) { gap: 0.25rem; }
+  footer:has(.build) p { font-size: 0.875rem; }
+  footer:has(.build) p span { display: none; }
+}
+@container (width < 620px) or (height >= 440px) {
+  .selection:has(.build) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.25rem;
+  }
+  .build { display: contents; }
+  .inspection .build > button { padding-inline: 0.125rem; font-size: 0.875rem; }
 }
 
 .clock:has(strong) button {
@@ -126,11 +138,12 @@ footer:has(.clock strong, .traveling) p {
 @container (width >= 620px) and (height < 440px) {
   .selection:has(.build) {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.25rem;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.125rem;
   }
   .build { display: contents; }
-  .selection:has(.build) output { grid-column: span 2; }
+  .inspection .build > button { padding-inline: 0.125rem; font-size: 0.75rem; }
+  .selection:has(.build) output { position: absolute; clip-path: inset(50%); }
   .selection .routes > button {
     font: 0.875rem/1.1 system-ui, sans-serif;
     padding-inline: 0.25rem;

@@ -1,7 +1,7 @@
 import { isProcessor, processors, recipes, type Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
 import { mountInspection } from './Inspection'
-import { type Crop, costs, refund, farms, housing, includesSeeds, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, type Building } from '../buildings/placement'
+import { type Crop, costs, refund, farms, housing, includesSeeds, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, watchtowerRadius, type Building } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
@@ -31,7 +31,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Watchtower: Warehouse, Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -515,6 +515,7 @@ export class KeepScene extends Phaser.Scene {
           details += 'Fertile grass away from mountains'
           if (includesSeeds(progress)) details += ' · Includes 3 seeds'
         } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
+        if (placing === 'Watchtower') details += `Sight ${watchtowerRadius} tiles\n`
         if (plan && 'supply' in plan && plan.supply) {
           details += 'Includes ' + plan.supply.count + ' ' + plan.supply.item + (plan.overflow ? ' on your tile' : '') + '\n'
         }
@@ -646,6 +647,7 @@ export class KeepScene extends Phaser.Scene {
         if (!nearby) details += ' · Move closer'
         if (message) details += '\n' + message
       } else if (site?.name === 'Road') details += (level === 2 ? 'Paved Road' : 'Dirt Road') + ' · 2 tiles per turn\n'
+      else if (site?.name === 'Watchtower') details += `Watchtower · Sight ${watchtowerRadius} tiles\n`
       else if (view.tile.building && !message) details += view.tile.building + '\n'
       if (!field && message) details += message + '\n'
       if (view.tool) details += (view.tool.selected ? 'Tool: ' + view.tool.selected : 'Missing tool: ' + view.tool.missing) + '\n'

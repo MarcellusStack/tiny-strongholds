@@ -1507,6 +1507,24 @@ test.each(devices)('build and reload on a bridge at %i x %i', async (width, heig
   expect(await page.locator('.clock').innerText()).toContain('Turn 16')
 }, 20000)
 
+test.each(devices)('build and reload a watchtower at %i x %i', async (width, height, touch) => {
+  const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
+  const tower = async () => activate(canvas, await canvasPosition(canvas, 512, 176))
+  const build = button('Build watchtower')
+  const box = await build.boundingBox()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  await activate(build)
+  await tower()
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  await activate(button('Confirm'))
+  await page.waitForFunction(() => !document.querySelector('form button').disabled)
+  await page.reload()
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await tower()
+  expect(await page.locator('.selection output').innerText()).toContain('Watchtower · Sight 7 tiles')
+  expect(await page.locator('.clock').innerText()).toContain('Turn 2')
+}, 20000)
+
 test.each(devices)('lay and pave a road at %i x %i', async (width, height, touch) => {
   const { page, canvas, activate, button } = await openMap(width, height, touch, '?seed=2')
   await activate(button('Dirt road'))

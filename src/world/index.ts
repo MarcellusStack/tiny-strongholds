@@ -1,5 +1,5 @@
 import { canStand, neighbors, type Point } from './neighbors'
-import { planUpgrade, farms, crops, type Crop, walkableBuilding, capacities, refund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
+import { watchtowerRadius, planUpgrade, farms, crops, type Crop, walkableBuilding, capacities, refund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
 import { pay, isProcessor, processors, prepareCraft, type Recipe } from '../resources/crafting'
 import { restOptions, restTurns, worldTime, type RestDuration } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
@@ -118,6 +118,16 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
   for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
 
+  const buildingSight = new Set<number>()
+  function refreshBuildingSight() {
+    buildingSight.clear()
+    for (const site of progress.buildings ?? []) {
+      const range = site.name === 'Watchtower' ? watchtowerRadius : Math.SQRT2
+      for (const { x, y } of visibleTiles(site, range)) buildingSight.add(y * size + x)
+    }
+  }
+  refreshBuildingSight()
+
   function placement(col: number, row: number, kind: Tile['building'] = 'Hut') {
     return planBuilding(world, progress, col, row, kind)
   }
@@ -156,6 +166,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const slots = isStorage(name) ? Array(capacities[name]).fill(null) : undefined
     progress.buildings.push({ col, row, name, stronghold, slots })
     occupy(col, row, name)
+    refreshBuildingSight()
     return resolve({ player, turns: 1 })
   }
 
@@ -236,7 +247,10 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     if (pile.length) (progress.loot ??= {})[key] = pile
     if (site.name === 'Field') progress.fieldSupplied = true
     if (site.name === 'Kitchen') progress.kitchenSupplied = true
+    const range = site.name === 'Watchtower' ? watchtowerRadius : Math.SQRT2
+    for (const { x, y, tile } of visibleTiles(site, range)) memory.set(y * size + x, rememberedTile(tile))
     sites.splice(index, 1)
+    refreshBuildingSight()
     if (progress.homeBed !== undefined && !sites.some(bed =>
       bed.name === 'Bed' && bed.row * size + bed.col === progress.homeBed && keepAt(progress, bed)))
       delete progress.homeBed
@@ -276,7 +290,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       const returning = growTrees(action.player, choppedIndex)
       // Even a hidden tree can block a sightline. Remember the view before moving.
       if (returning.length) {
-        for (const { x, y, tile } of visibleTiles()) memory.set(y * size + x, rememberedTile(tile))
+        for (const { x, y, tile } of knownVisibleTiles()) memory.set(y * size + x, rememberedTile(tile))
       }
       progress.elapsed += action.turns
       const sleep = progress.sleep
@@ -284,6 +298,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       if (progress.torchLit && --progress.torchTurns === 0) progress.torchLit = false
       enter(action.player)
       for (const tile of returning) tile.terrain = 'Woodland'
+      if (returning.length) refreshBuildingSight()
       progress.player = player
       if (sleep) {
         sleep.trees += returning.length
@@ -347,7 +362,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     return tile.terrain === 'Mountains' || tile.terrain === 'Woodland' || tile.landmark === 'Trading village'
   }
 
-  function inSight(col: number, row: number, from = player, range = radius) {
+  function inSight(col: number, row: number, from: Point = player, range = radius) {
     const dx = col - from.col
     const dy = row - from.row
     if (dx ** 2 + dy ** 2 > range ** 2) return false
@@ -403,7 +418,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
 
   function inspect(col: number, row: number) {
     if (!world[row]?.[col]) return
-    if (inSight(col, row)) {
+    if (inSight(col, row) || buildingSight.has(row * size + col)) {
       const tile = world[row][col]
       const item = mineral(tile)
       const deposit = item && { item, remaining: progress.deposits?.[row * size + col] ?? depositSize } as const
@@ -473,15 +488,28 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const index = row * size + col
     progress.trees[index] = view.trees - 1
     delete progress.growth?.[index]
-    if (view.trees === 1) view.tile.terrain = 'Grass'
+    if (view.trees === 1) {
+      view.tile.terrain = 'Grass'
+      refreshBuildingSight()
+    }
     return resolve({ player, turns: 1, wood }, index)
   }
 
-  function* visibleTiles() {
-    for (let y = player.row - radius; y <= player.row + radius; y++) {
-      for (let x = player.col - radius; x <= player.col + radius; x++) {
-        if (world[y]?.[x] && inSight(x, y)) yield { x, y, tile: world[y][x] }
+  function* visibleTiles(from: Point = player, range = radius) {
+    const reach = Math.floor(range)
+    for (let y = from.row - reach; y <= from.row + reach; y++) {
+      for (let x = from.col - reach; x <= from.col + reach; x++) {
+        if (world[y]?.[x] && inSight(x, y, from, range)) yield { x, y, tile: world[y][x] }
       }
+    }
+  }
+
+  function* knownVisibleTiles() {
+    yield* visibleTiles()
+    for (const key of buildingSight) {
+      const x = key % size
+      const y = Math.floor(key / size)
+      yield { x, y, tile: world[y][x] }
     }
   }
 
@@ -534,7 +562,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     if (!canStand(inspect(col, row)?.tile)) return 'No known route'
     const known: Tile[][] = []
     for (const [key, tile] of memory) (known[Math.floor(key / size)] ??= [])[key % size] = tile
-    for (const { x, y, tile } of visibleTiles()) (known[y] ??= [])[x] = tile
+    for (const { x, y, tile } of knownVisibleTiles()) (known[y] ??= [])[x] = tile
 
     // Each edge costs one turn, including two-tile shortcuts.
     const queue: Destination[] = [{ col: player.col, row: player.row }]

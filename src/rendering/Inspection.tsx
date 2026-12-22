@@ -55,6 +55,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           <button onClick={() => processing.current?.showModal()}>Processing</button>
           <button onClick={() => startBuild('Road')}>Dirt road</button>
           <button onClick={() => startBuild('Bridge')}>Build bridge</button>
+          <button aria-label="Build watchtower" onClick={() => startBuild('Watchtower')}>Tower</button>
           {[{ ref: processing, label: 'Build processor', choices: Object.keys(processors) as Processor[] },
             { ref: warning, label: 'Build storage', choices: Object.keys(capacities) as Storage[] }
           ].map(({ ref, label, choices }) => <dialog key={label} ref={ref} aria-label={label}>

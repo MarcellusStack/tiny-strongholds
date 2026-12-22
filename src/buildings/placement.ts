@@ -46,8 +46,10 @@ export const keepSpacing = 50
 export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
 export const storageRadius = 5
 export type Storage = keyof typeof capacities
-export type Building = 'Bridge' | 'Road' | 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
+export const watchtowerRadius = 7
+export type Building = 'Watchtower' | 'Bridge' | 'Road' | 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
 export const costs: Record<Building, Stack[]> = {
+  Watchtower: hutCost,
   Sawmill: hutCost, Furnace: hutCost, Loom: hutCost, Windmill: hutCost, Kitchen: hutCost,
   Bridge: [{ item: 'Wood', count: 4 }], Road: [], Field: [],
   Bed: [{ item: 'Wood', count: 2 }],
