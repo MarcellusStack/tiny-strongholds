@@ -1502,6 +1502,9 @@ test.each(devices)('build and reload on a bridge at %i x %i', async (width, heig
   await page.getByText('Day 1 · Turn 15 ·').waitFor()
   await activate(canvas)
   expect(await page.locator('.selection output').innerText()).toMatch(/Bridge.*Passable/s)
+  await river()
+  expect(await page.locator('.selection output').innerText()).toMatch(/Tile \(142, 126\).*Waldläufer/s)
+  expect(await page.locator('.clock').innerText()).toContain('Turn 16')
 }, 20000)
 
 test.each(devices)('lay and pave a road at %i x %i', async (width, height, touch) => {
@@ -1517,8 +1520,12 @@ test.each(devices)('lay and pave a road at %i x %i', async (width, height, touch
   await page.reload()
   await page.getByText('Tap the keep').waitFor()
   expect(await page.locator('.clock').innerText()).toContain('Turn 3')
+  await activate(canvas, await canvasPosition(canvas, 128, 368))
+  expect(await page.locator('.selection output').innerText()).toMatch(/Tile \(129, 130\).*Waldläufer/s)
   await activate(canvas, await canvasPosition(canvas, 512, 304))
   await page.getByText(/Paved Road · 2 tiles/).waitFor()
+  expect(await page.locator('.selection output').innerText()).toContain('Waldläufer')
+  expect(await page.locator('.clock').innerText()).toContain('Turn 5')
 }, 20000)
 
 test.each(devices)('upgrade and dismantle a filled chest at %i x %i', async (width, height, touch) => {

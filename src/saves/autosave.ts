@@ -1,5 +1,5 @@
 import { isProcessor } from '../resources/crafting'
-import { bridgeBanks, besideMountain, crops, walkableBuilding, capacities, distance, isStorage, keepAt, keepSite, keepSpacing, validName } from '../buildings/placement'
+import { bridgeSite, besideMountain, crops, walkableBuilding, capacities, distance, isStorage, keepAt, keepSite, keepSpacing, validName } from '../buildings/placement'
 import { restOptions, restTurns } from '../core/clock'
 import { wildResource } from '../resources/gathering'
 import { initialVitals, stewDuration } from '../resources/survival'
@@ -248,10 +248,11 @@ export function validResources(world: Adventure['world'], save: Save) {
     for (const site of buildings) {
       if (!Number.isInteger(site?.col) || !Number.isInteger(site.row)) return false
       const { col, row, name } = site
-      if (site.level !== undefined && (![2, 3].includes(site.level) || !(name === 'Road' && site.level === 2) && !['Keep', 'Hut', 'Field'].includes(name))) return false
+      if (site.level !== undefined && (name === 'Road' ? site.level !== 2 :
+        ![2, 3].includes(site.level) || !['Keep', 'Hut', 'Field'].includes(name))) return false
       const tile = world[row]?.[col]
       const key = row * size + col
-      if (name === 'Bridge' ? tile?.terrain !== 'Water' || !bridgeBanks(world, col, row) : !canStand(tile)) return false
+      if (name === 'Bridge' ? !bridgeSite(world, col, row) : !canStand(tile)) return false
       if (occupied.has(key) || (!walkableBuilding(name) && !distance(player, site))) return false
       if (name === 'Keep') {
         if (keeps.some(other => distance(site, other) < keepSpacing)) return false

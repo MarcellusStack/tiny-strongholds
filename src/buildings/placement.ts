@@ -14,7 +14,8 @@ export function walkableBuilding(name: Building) {
   return name === 'Bridge' || name === 'Road' || name === 'Bed' || name === 'Field'
 }
 
-export function bridgeBanks(world: Tile[][], col: number, row: number) {
+export function bridgeSite(world: Tile[][], col: number, row: number) {
+  if (world[row]?.[col]?.terrain !== 'Water') return false
   function bank(tile?: Tile) {
     return canStand(tile) && tile?.terrain !== 'Bridge'
   }
@@ -179,7 +180,7 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
   if (kind === 'Field' && (tile.terrain !== 'Grass' || besideMountain(world, col, row)))
     return { reason: 'Requires fertile grass away from mountains' }
   if (kind === 'Bridge') {
-    if (tile.terrain !== 'Water' || !bridgeBanks(world, col, row))
+    if (!bridgeSite(world, col, row))
       return { reason: 'Requires water between two open banks' }
   } else if (!keep && tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
   if (!neighbors(world, { col, row }).some(p => p.col === player.col && p.row === player.row))
