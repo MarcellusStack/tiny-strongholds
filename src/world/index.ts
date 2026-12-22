@@ -112,6 +112,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   function occupy(col: number, row: number, building: Building) {
     const tile = world[row][col]
     tile.building = building
+    if (building === 'Road' || building === 'Bridge') tile.terrain = building
     tile.passable = walkableBuilding(building)
     memory.set(row * size + col, rememberedTile(tile))
   }
@@ -240,8 +241,10 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       bed.name === 'Bed' && bed.row * size + bed.col === progress.homeBed && keepAt(progress, bed)))
       delete progress.homeBed
     const tile = world[row][col]
+    if (site.name === 'Road') tile.terrain = 'Grass'
+    if (site.name === 'Bridge') tile.terrain = 'Water'
     delete tile.building
-    tile.passable = true
+    tile.passable = tile.terrain !== 'Water'
     memory.set(key, rememberedTile(tile))
     return resolve({ player, turns: 1 })
   }

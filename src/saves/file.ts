@@ -49,11 +49,12 @@ export function readSave(json: string) {
     throw new Error('Seed or world ID too long to open as a browser link.')
   }
   const region = generateRegion(seed)
-  function validPoint(point: { col: number, row: number }) {
+  function validPoint(point: { col: number, row: number }, bridge = false) {
     return Number.isInteger(point?.col) && Number.isInteger(point.row) &&
-      canStand(region.world[point.row]?.[point.col])
+      (bridge || canStand(region.world[point.row]?.[point.col]) ||
+        save.buildings?.some(site => site.name === 'Bridge' && site.col === point.col && site.row === point.row))
   }
-  if (randomState !== region.randomState || !validPoint(player)) throw invalid
+  if (randomState !== region.randomState || !player) throw invalid
   const save: Save = {
     ...versions,
     ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
@@ -66,7 +67,7 @@ export function readSave(json: string) {
     if (!Array.isArray(data.buildings)) throw invalid
     save.buildings = []
     for (const building of data.buildings) {
-      if (!validPoint(building)) throw invalid
+      if (!validPoint(building, building?.name === 'Bridge')) throw invalid
       save.buildings.push({ name: building.name, level: building.level, crop: building.crop, slots: building.slots, stronghold: building.stronghold, col: building.col, row: building.row })
     }
   }
@@ -86,7 +87,7 @@ export function readSave(json: string) {
     save.harvestedAt = data.harvestedAt
     save.loot = data.loot
   }
-  if (!validResources(region.world, save)) throw invalid
+  if (!validPoint(player) || !validResources(region.world, save)) throw invalid
   for (const key of memory) {
     const tile = rememberedTile(region.world[Math.floor(key / size)][key % size])
     if (save.trees[key] === 0) tile.terrain = 'Grass'

@@ -11,7 +11,15 @@ export const crops = {
 export type Crop = keyof typeof crops
 
 export function walkableBuilding(name: Building) {
-  return name === 'Bed' || name === 'Field'
+  return name === 'Bridge' || name === 'Road' || name === 'Bed' || name === 'Field'
+}
+
+export function bridgeBanks(world: Tile[][], col: number, row: number) {
+  function bank(tile?: Tile) {
+    return canStand(tile) && tile?.terrain !== 'Bridge'
+  }
+  return (bank(world[row]?.[col - 1]) && bank(world[row]?.[col + 1])) ||
+    (bank(world[row - 1]?.[col]) && bank(world[row + 1]?.[col]))
 }
 
 export const hutCost: Stack[] = [{ item: 'Wood', count: 4 }, { item: 'Stone', count: 2 }]
@@ -37,21 +45,22 @@ export const keepSpacing = 50
 export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
 export const storageRadius = 5
 export type Storage = keyof typeof capacities
-export type Building = 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
+export type Building = 'Bridge' | 'Road' | 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
 export const costs: Record<Building, Stack[]> = {
   Sawmill: hutCost, Furnace: hutCost, Loom: hutCost, Windmill: hutCost, Kitchen: hutCost,
-  Field: [],
+  Bridge: [{ item: 'Wood', count: 4 }], Road: [], Field: [],
   Bed: [{ item: 'Wood', count: 2 }],
   Hut: hutCost, Keep: keepCost, Chest: [{ item: 'Wood', count: 2 }],
   Storehouse: hutCost, Warehouse: keepCost,
 }
 
-function upgradeCost(level: 2 | 3) {
+function upgradeCost(level: 2 | 3, name: Building): Stack[] {
+  if (name === 'Road') return [{ item: 'Stone', count: 2 }]
   return level === 2 ? hutCost : keepCost
 }
 
 export function refund(site: NonNullable<Progress['buildings']>[number]) {
-  const cost = site.level ? upgradeCost(site.level) : costs[site.name]
+  const cost = site.level ? upgradeCost(site.level, site.name) : costs[site.name]
   return cost.map(({ item, count }) => ({ item, count: Math.floor(count / 2) }))
 }
 
@@ -103,7 +112,10 @@ export function planUpgrade(world: Tile[][], progress: Progress, point: Point) {
   const keep = keeps[level]
   const house = housing[level]
   let label, benefit
-  if (storage) {
+  if (name === 'Road' && !site.level) {
+    label = 'Paved Road'
+    benefit = '2 tiles per turn'
+  } else if (storage) {
     label = storage
     benefit = capacities[storage] + ' slots'
   } else if (name === 'Keep') {
@@ -116,9 +128,9 @@ export function planUpgrade(world: Tile[][], progress: Progress, point: Point) {
     label = farms[level].label
     benefit = '+' + farms[level].bonus + ' per harvest'
   } else return
-  const cost = upgradeCost(level)
+  const cost = upgradeCost(level, name)
   const payment = buildingPayment(progress, site, cost)
-  const required = name === 'Keep' || name === 'Chest' ? 0 : level === 2 ? 1 : 2
+  const required = name === 'Keep' || name === 'Chest' || name === 'Road' ? 0 : level === 2 ? 1 : 2
   const local = keepAt(progress, site)
   const skill = progress.construction ?? 0
   const locks = []
@@ -166,8 +178,11 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
     return { reason: `Keep must be ${keepSpacing} tiles away` }
   if (kind === 'Field' && (tile.terrain !== 'Grass' || besideMountain(world, col, row)))
     return { reason: 'Requires fertile grass away from mountains' }
-  if (!keep && tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
-  if (!neighbors(world, player).some(p => p.col === col && p.row === row))
+  if (kind === 'Bridge') {
+    if (tile.terrain !== 'Water' || !bridgeBanks(world, col, row))
+      return { reason: 'Requires water between two open banks' }
+  } else if (!keep && tile.terrain !== 'Grass') return { reason: 'Requires cleared grass' }
+  if (!neighbors(world, { col, row }).some(p => p.col === player.col && p.row === player.row))
     return { reason: 'Blocked approach' }
   if (!walkableBuilding(kind) && progress.buildings?.length && countUnreachableBuildings(tile) > countUnreachableBuildings())
     return { reason: 'Cuts off building access' }

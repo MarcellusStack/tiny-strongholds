@@ -372,3 +372,35 @@ test('a full pack leaves the kitchen supply on the player tile', () => {
   expect(trip.build(0, 0, { name: 'Kitchen' }).turns).toBe(1)
   expect(trip.inspect(1, 0).loot).toEqual([{ item: 'Meat', count: 1 }])
 })
+
+test('paving preserves two-step travel until the road chain breaks', () => {
+  const progress = newProgress({ col: 1, row: 0 })
+  const trip = resume([[grass(), grass(), grass()]], progress)
+  expect(trip.build(2, 0, { name: 'Road' }).turns).toBe(1)
+  expect(trip.upgrade(2, 0).turns).toBe(1)
+  expect(trip.upgrade(2, 0).turns).toBe(0)
+  trip.walk(0, 0)
+  expect(trip.preview(2, 0).turns).toBe(0)
+  expect(trip.build(1, 0, { name: 'Road' }).turns).toBe(1)
+  expect(trip.walk(2, 0).turns).toBe(1)
+  expect(trip.dismantle(1, 0).turns).toBe(1)
+  expect(trip.preview(0, 0).turns).toBe(0)
+  expect(progress.elapsed).toBe(6)
+})
+
+test('a bridge opens and closes a known route only between open banks', () => {
+  const progress = newProgress({ col: 0, row: 0 })
+  const bank = grass()
+  const trip = resume([[grass(), { terrain: 'Water', passable: false, elevation: 0 }, bank]], progress)
+  expect(trip.travel(2, 0)).toBe('No known route')
+  bank.passable = false
+  expect(trip.build(1, 0, { name: 'Bridge' }).turns).toBe(0)
+  bank.passable = true
+  expect(trip.build(1, 0, { name: 'Bridge' }).turns).toBe(1)
+  const cross = trip.travel(2, 0)
+  expect(cross().player.col).toBe(1)
+  expect(cross().player.col).toBe(2)
+  expect(trip.dismantle(1, 0).turns).toBe(1)
+  expect(trip.travel(0, 0)).toBe('No known route')
+  expect(progress.elapsed).toBe(4)
+})

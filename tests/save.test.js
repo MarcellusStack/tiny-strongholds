@@ -10,6 +10,11 @@ test('import restores markers and rejects progress that cannot safely reopen', (
   }
   const read = overrides => readSave(JSON.stringify({ ...file, ...overrides }))
   const { save } = read()
+  const bridge = { name: 'Bridge', col: 141, row: 126 }
+  const player = { ...startingPlayer, col: 141, row: 126 }
+  expect(read({ buildings: [bridge], player }).save.player).toEqual(player)
+  expect(() => read({ player })).toThrow()
+  expect(() => read({ buildings: [{ ...bridge, col: 140 }] })).toThrow()
   const buildings = [{ name: 'Keep', col: 130, row: 128 }]
   expect(read({ buildings }).save.buildings).toEqual(buildings)
   const field = { name: 'Field', col: 128, row: 129, crop: { item: 'Flax', planted: 2 } }

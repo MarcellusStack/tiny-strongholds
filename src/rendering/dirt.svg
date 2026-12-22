@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="128">
+  <g transform="matrix(1 -.5 1 .5 128 64)" fill="#aaa" stroke="#525252" stroke-width="4">
+    <path d="M-64-32L-24-36L8-32L64-34V34L32 32L-4 36L-64 32"/>
+    <path d="M-58-14H-20M-8-14H46M-40 14H12M28 14H60" stroke="#777" stroke-linecap="round"/>
+  </g>
+</svg>

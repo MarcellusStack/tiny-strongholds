@@ -12,6 +12,7 @@ import river from '../../assets/Environment/Terrain/Main/env_terrain_water.png'
 import Water from '../../rendering/ripples.svg?no-inline'
 import Bridge from '../../rendering/bridge.svg?no-inline'
 import Road from './road.svg?no-inline'
+import Dirt from './dirt.svg?no-inline'
 import Castle from '../../assets/Environment/Buildings/Castle Big/env_buildings_castle_big.png'
 import Keep from '../../assets/Environment/Buildings/Castle Small/env_buildings_castle_small.png'
 import Hut from '../../assets/Environment/Buildings/House Small/env_buildings_house_small.png'
@@ -30,7 +31,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -162,7 +163,9 @@ export class KeepScene extends Phaser.Scene {
       const point = position(player.col, player.row)
       knightSprite.setPosition(point.x, point.y)
       name.setPosition(point.x, point.y - 3 * halfHeight - 2)
-      const steps = trip.steps().filter(step => !placing || (!step.via && !trip.placement(step.col, step.row, placing).reason))
+      const steps = placing ? [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx =>
+        ({ col: player.col + dx, row: player.row + dy, via: undefined })))
+        .filter(step => !trip.placement(step.col, step.row, placing).reason) : trip.steps()
       for (const [index, step] of steps.entries()) {
         const tile = highlights[index] ??= this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
           .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1)
@@ -252,11 +255,12 @@ export class KeepScene extends Phaser.Scene {
           const wet = terrain === 'Water' || terrain === 'Bridge'
           tile.ground.setTexture(wet ? 'river' : 'terrain').setPosition(x, y).setVisible(true)
             .setTint(wet ? 0x939393 : rough ? 0xbcbcbc : 0xffffff).setAlpha(light)
-          tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (terrain === 'Road' || col !== player.col || row !== player.row))
+          tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (terrain === 'Road' || terrain === 'Bridge' || col !== player.col || row !== player.row))
           if (!rough) {
             const scale = wet || terrain === 'Road' || terrain === 'Brush' || terrain === 'Woodland' ? 1 : 0.9
             const level = view.tile.building && progress.buildings?.find(s => s.col === col && s.row === row)?.level
-            const texture = level && view.tile.building === 'Keep' ? (level === 3 ? 'Castle' : 'Warehouse') :
+            const texture = view.tile.building === 'Road' && !level ? 'Dirt' :
+              level && view.tile.building === 'Keep' ? (level === 3 ? 'Castle' : 'Warehouse') :
               level && view.tile.building === 'Hut' ? (level === 3 ? 'village' : 'Storehouse') :
               stage === 'Ready to harvest' ? 'Ripe' : stage === 'Growing' ? 'Growing' : view.tile.building ?? terrain
             tile.scenery.setTexture(texture).setScale(scale).setDepth(sceneryDepth + y).setAlpha(light)
@@ -506,7 +510,8 @@ export class KeepScene extends Phaser.Scene {
         const available = plan && 'available' in plan ? plan.available : undefined
         const cost = costs[placing]
         let details = (keep ? 'Wooden Keep' : placing) + ' · 1 turn\n'
-        if (placing === 'Field') {
+        if (placing === 'Road') details = 'Dirt Road · 1 turn\n2 tiles per turn on consecutive roads\n'
+        else if (placing === 'Field') {
           details += 'Fertile grass away from mountains'
           if (includesSeeds(progress)) details += ' · Includes 3 seeds'
         } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
@@ -526,7 +531,8 @@ export class KeepScene extends Phaser.Scene {
           highlight.setPosition(x, y).setStrokeStyle(8, reason ? 0xda6456 : 0xffffff)
           details += (trip.inspect(col, row)?.tile.terrain ?? 'Unexplored') + ' (' + col + ', ' + row + ')\n' + (reason ?? 'Ready')
           if (!reason) confirm = confirmBuild
-        } else details += keep ? 'Choose adjacent grass or foothills' : 'Choose adjacent grass'
+        } else details += placing === 'Bridge' ? 'Choose water between two open banks' :
+          keep ? 'Choose adjacent grass or foothills' : 'Choose adjacent grass'
         return panel.show(details, { placement: { keep, confirm } })
       }
       const map = !!savedExploration
@@ -639,7 +645,8 @@ export class KeepScene extends Phaser.Scene {
         if (site.level) details = farms[site.level].label + ' +' + farms[site.level].bonus + ' per harvest\n' + details
         if (!nearby) details += ' · Move closer'
         if (message) details += '\n' + message
-      } else if (view.tile.building && !message) details += view.tile.building + '\n'
+      } else if (site?.name === 'Road') details += (level === 2 ? 'Paved Road' : 'Dirt Road') + ' · 2 tiles per turn\n'
+      else if (view.tile.building && !message) details += view.tile.building + '\n'
       if (!field && message) details += message + '\n'
       if (view.tool) details += (view.tool.selected ? 'Tool: ' + view.tool.selected : 'Missing tool: ' + view.tool.missing) + '\n'
       if (!field) details += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`
