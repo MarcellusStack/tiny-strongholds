@@ -678,7 +678,7 @@ test.each(devices)('transfer a manual save at %i × %i', async (width, height, t
   expect(await target.page.getByLabel('Seed').inputValue()).toBe('7')
 }, 30000)
 
-test.each(devices)('inspect a blocking wolf after walking and reloading at %i × %i', async (width, height, touch) => {
+test.each(devices)('a wolf approaches on wait and stays after reload at %i × %i', async (width, height, touch) => {
   const { page, activate, button, canvas } = await openMap(width, height, touch)
   const seed = 'Hedgelands'
   const file = {
@@ -690,7 +690,7 @@ test.each(devices)('inspect a blocking wolf after walking and reloading at %i ×
   await chooser.setFiles({ name: 'scout.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
   await page.getByText('Day 1 · Turn 4 ·').waitFor()
   const east = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
-  await east()
+  await activate(button('Wait 1 turn'))
   await page.getByText('Day 1 · Turn 5 ·').waitFor()
   await activate(button('Recenter'))
   for (const reload of [false, true]) {
@@ -700,7 +700,7 @@ test.each(devices)('inspect a blocking wolf after walking and reloading at %i ×
     }
     await east()
     await page.getByText('Wolf · Occupied').waitFor()
-    expect(await page.locator('.inspection output').innerText()).toContain('Tile (27, 2)')
+    expect(await page.locator('.inspection output').innerText()).toContain('Tile (26, 2)')
     expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 5 ·')
   }
 }, 20000)

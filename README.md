@@ -15,6 +15,8 @@ Open the URL Vite prints. To try the game on a phone on your trusted local netwo
 
 Tap or click a gold tile to walk. Hold to inspect, drag to pan and pinch or use the zoom buttons to adjust the view. Recenter returns to your character.
 
+Enemies move up to one tile per turn. Zombies pursue you within five tiles while they can see you. Behind cover, chopping or mining within seven tiles draws them toward the sound for up to three turns. Wolves defend a four-tile radius around their starting tile and head back when you retreat or break sight.
+
 Open Map, select a discovered tile and choose Travel to follow a known route at one turn per second. For four turns per second, choose Fast travel and confirm the warning. Canceling costs no turns. At either speed, tap anywhere, click or press Escape to stop. Switching apps also stops travel.
 
 In **Inventory**, choose **Light torch** to see seven tiles at night, plus four on elevated ground. Each turn spent lit uses one of 30 turns, even in daylight. **Extinguish torch** saves the remaining light. Switching costs no turns.

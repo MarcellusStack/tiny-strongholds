@@ -248,6 +248,7 @@ export function validResources({ world, actors }: ReturnType<typeof generateRegi
   if (save.kitchenSupplied !== undefined && typeof save.kitchenSupplied !== 'boolean') return false
   if (save.construction !== undefined && (!Number.isSafeInteger(save.construction) || save.construction < 0 || save.construction > save.elapsed)) return false
   const occupied = new Set<number>()
+  const paths = new Set<number>()
   if (buildings !== undefined) {
     if (!Array.isArray(buildings)) return false
     const keeps: typeof buildings = []
@@ -274,17 +275,25 @@ export function validResources({ world, actors }: ReturnType<typeof generateRegi
       if (crop !== undefined && (name !== 'Field' || typeof crop?.item !== 'string' || !Object.hasOwn(crops, crop.item) ||
           !Number.isInteger(crop.planted) || crop.planted < 1 || crop.planted > save.elapsed)) return false
       occupied.add(key)
+      if (walkableBuilding(name)) paths.add(key)
     }
   }
   if (save.actors !== undefined) {
-    occupied.add(player.row * size + player.col)
+    const taken = new Set([player.row * size + player.col])
     if (!Array.isArray(save.actors) || save.actors.length > actors.length) return false
     const spawns = new Map(actors.map(actor => [actor.id, actor]))
     for (const actor of save.actors) {
       const spawn = spawns.get(actor?.id)
-      if (!spawn || occupied.has(spawn.id) || actor.kind !== spawn.kind ||
-          actor.col !== spawn.col || actor.row !== spawn.row) return false
-      occupied.add(spawn.id)
+      if (!spawn || actor.kind !== spawn.kind || !Number.isInteger(actor.col) || !Number.isInteger(actor.row)) return false
+      spawns.delete(actor.id)
+      const key = actor.row * size + actor.col
+      const tile = world[actor.row]?.[actor.col]
+      if (!tile || taken.has(key) || (occupied.has(key) ? !paths.has(key) : !canStand(tile)) ||
+          distance(actor, spawn) > Math.min(save.elapsed, actor.kind === 'Wolf' ? 4 : Infinity)) return false
+      const { noise } = actor
+      if (noise !== undefined && (actor.kind !== 'Zombie' || !noise || !Number.isInteger(noise.col) ||
+          !Number.isInteger(noise.row) || !world[noise.row]?.[noise.col] || ![1, 2].includes(noise.remaining))) return false
+      taken.add(key)
     }
   }
   if (homeBed !== undefined && !buildings?.some(site =>

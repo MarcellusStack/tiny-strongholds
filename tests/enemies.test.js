@@ -2,6 +2,49 @@ import { expect, test } from 'vitest'
 import { generateRegion, newProgress, resume, startingPlayer } from '../src/world'
 import { readSave } from '../src/saves/file'
 
+function clearing(kind) {
+  const world = [Array.from({ length: 10 }, () => ({ terrain: 'Brush', elevation: 0, passable: true }))]
+  const progress = newProgress({ ...startingPlayer, col: 6, row: 0 })
+  progress.actors = [{ id: 2, kind, col: 2, row: 0 }]
+  return { world, progress, game: resume(world, progress) }
+}
+
+test('a zombie takes one step per turn and loses sight behind woodland', () => {
+  const { world, progress, game } = clearing('Zombie')
+  world[0][7].terrain = 'Woodland'
+  game.wait()
+  expect(game.inspect(3, 0).tile.actor?.id).toBe(2)
+  expect(game.walk(8, 0).turns).toBe(1)
+  expect(progress.actors[0].col).toBe(3)
+})
+
+test('a chop behind cover draws a zombie for three turns including across reload', () => {
+  const { world, progress, game } = clearing('Zombie')
+  world[0][5].terrain = 'Woodland'
+  world[0][4].terrain = 'Woodland'
+  world[0][3].passable = false
+  expect(game.chop(5, 0).turns).toBe(1)
+  expect(progress.actors[0].col).toBe(2)
+  const loaded = structuredClone(progress)
+  const map = structuredClone(world)
+  map[0][3].passable = true
+  const reopened = resume(map, loaded)
+  reopened.wait()
+  reopened.wait()
+  expect(loaded.actors[0].col).toBe(4)
+  reopened.wait()
+  expect(loaded.actors[0].col).toBe(4)
+  expect(loaded.elapsed).toBe(4)
+})
+
+test('a wolf stops pursuing outside its original territory', () => {
+  const { game, progress } = clearing('Wolf')
+  game.wait()
+  expect(progress.actors[0].col).toBe(3)
+  expect(game.walk(8, 0).turns).toBe(1)
+  expect(progress.actors[0].col).toBe(2)
+})
+
 test('a live sighting leaves memory and returns with the same identity after reload', () => {
   const seed = 'Hedgelands'
   const { world, actors, randomState } = generateRegion(seed)
@@ -22,6 +65,10 @@ test('a live sighting leaves memory and returns with the same identity after rel
   expect(reopened.inspect(col, row).tile.actor).toEqual(actor)
   expect(loaded.elapsed).toBe(2)
   expect(() => read({ actors: [actor, actor] })).toThrow('Invalid save')
+  const moved = { ...actor, col: col - 1 }
+  expect(read({ elapsed: 1, actors: [moved] }).actors).toEqual([moved])
+  expect(() => read({ elapsed: 1, actors: [actor, moved] })).toThrow('Invalid save')
+  expect(() => read({ elapsed: 1, actors: [{ ...moved, noise: null }] })).toThrow('Invalid save')
   expect(() => read({ player: { ...startingPlayer, col, row } })).toThrow('Invalid save')
 })
 
