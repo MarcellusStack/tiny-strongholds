@@ -605,6 +605,7 @@ test.each(devices)('open a settled version 1 world at %i × %i', async (width, h
   await page.getByText('Day 1 · Turn 13 ·').waitFor()
   const migrated = await legacySlot(page)
   expect(migrated).toEqual({ ...legacy, version: 7, torchLit: false, torchTurns: 30, health: 100, hunger: 100, perceptionTurns: 0,
+    actors: expect.arrayContaining([expect.objectContaining({ kind: 'Zombie' }), expect.objectContaining({ kind: 'Wolf' })]),
     trees: {}, revision: 5, gold: 0, toolBelt: ['Axe', 'Pickaxe', 'Fishing rod'],
     inventory: [{ item: 'Bread', count: 6 }, { item: 'Wood', count: 8 }, { item: 'Stone', count: 4 }, ...Array(9).fill(null)],
     regions: [

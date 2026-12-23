@@ -196,6 +196,11 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
           read.abort()
           return
         }
+        if (saved.actors === undefined) {
+          const { player, buildings } = saved
+          const occupied = new Set([player, ...buildings ?? []].map(site => site.row * size + site.col))
+          saved = { ...saved, actors: actors.filter(actor => !occupied.has(actor.id)) }
+        }
         if (saved !== original) {
           saved.revision++
           store.put(saved, key)
@@ -271,10 +276,8 @@ export function validResources({ world, actors }: ReturnType<typeof generateRegi
       occupied.add(key)
     }
   }
-  occupied.add(player.row * size + player.col)
-  // Populate older worlds once, leaving existing settlements and the player untouched.
-  if (save.actors === undefined) save.actors = actors.filter(actor => !occupied.has(actor.id))
-  else {
+  if (save.actors !== undefined) {
+    occupied.add(player.row * size + player.col)
     if (!Array.isArray(save.actors) || save.actors.length > actors.length) return false
     const spawns = new Map(actors.map(actor => [actor.id, actor]))
     for (const actor of save.actors) {
