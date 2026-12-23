@@ -47,8 +47,9 @@ export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
 export const storageRadius = 5
 export type Storage = keyof typeof capacities
 export const watchtowerRadius = 7
-export type Building = 'Watchtower' | 'Bridge' | 'Road' | 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
+export type Building = 'Tree' | 'Watchtower' | 'Bridge' | 'Road' | 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
 export const costs: Record<Building, Stack[]> = {
+  Tree: [{ item: 'Wood', count: 2 }],
   Watchtower: hutCost,
   Sawmill: hutCost, Furnace: hutCost, Loom: hutCost, Windmill: hutCost, Kitchen: hutCost,
   Bridge: [{ item: 'Wood', count: 4 }], Road: [], Field: [],
@@ -93,6 +94,20 @@ export function keepSite(tile: Tile) {
 
 export function validName(name: unknown) {
   return typeof name === 'string' && name.length <= 32 && !!name.trim() && name === name.trim()
+}
+
+export function adjacency(world: Tile[][], { col, row }: Point, name: Building) {
+  const tiles = world.slice(Math.max(0, row - 1), row + 2).flatMap(line =>
+    line.slice(Math.max(0, col - 1), col + 2).filter(tile => tile !== world[row][col]))
+  const beside = (other: Building) => tiles.some(tile => tile.building === other)
+  return {
+    riverside: name === 'Field' && tiles.some(tile => tile.terrain === 'Water' || tile.terrain === 'Bridge'),
+    harvest: Number(name === 'Field' && beside('Windmill')),
+    boostsFields: name === 'Windmill' && beside('Field'),
+    output: name === 'Sawmill' && beside('Sawmill') ? 2 : 1,
+    happiness: Number(name === 'Hut' && beside('Tree')),
+    boostsHousing: name === 'Tree' && beside('Hut'),
+  }
 }
 
 export function besideMountain(world: Tile[][], col: number, row: number) {

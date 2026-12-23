@@ -1,5 +1,6 @@
 import { canStand, neighbors, type Point } from './neighbors'
 import { watchtowerRadius, planUpgrade, farms, crops, type Crop, walkableBuilding, capacities, refund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
+import { adjacency } from '../buildings/placement'
 import { pay, isProcessor, processors, prepareCraft, type Recipe } from '../resources/crafting'
 import { restOptions, restTurns, worldTime, type RestDuration } from '../core/clock'
 import { advanceVitals, effect, initialVitals } from '../resources/survival'
@@ -180,10 +181,11 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       neighbors(world, player).some(p => p.col === col && p.row === row)
     const { crop } = site
     if (!crop) return { site, nearby }
-    const duration = crops[crop.item].turns
+    const bonus = adjacency(world, site, 'Field')
+    const duration = crops[crop.item].turns * (bonus.riverside ? 0.75 : 1)
     const age = progress.elapsed - crop.planted
     const stage = ['Planted', 'Sprouting', 'Growing', 'Ready to harvest'][Math.min(3, Math.floor(age * 3 / duration))]
-    return { site, nearby, stage, remaining: Math.max(0, duration - age) }
+    return { site, nearby, stage, remaining: Math.max(0, duration - age), bonus }
   }
 
   function plant(col: number, row: number, item: Crop) {
@@ -200,7 +202,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     const field = fieldAt(col, row)
     if (!field?.nearby || field.remaining !== 0 || !field.site.crop) return { turns: 0 }
     const { item, planted } = field.site.crop
-    const count = harvestYield(hit) + farms[field.site.level ?? 1].bonus
+    const count = harvestYield(hit) + farms[field.site.level ?? 1].bonus + field.bonus.harvest
     const seeds = (planted + row * size + col) % 5 === 0 ? 2 : 1
     const inventory = [...progress.inventory]
     if (!collect(inventory, { item, count }) || !collect(inventory, { item: crops[item].seed, count: seeds }))
@@ -320,7 +322,8 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   function process(col: number, row: number, recipe?: Recipe) {
     const station = processorAt(col, row)
     if (!station) return { turns: 0, reason: 'Move adjacent on an open side.' }
-    return finishCraft(prepareCraft(progress, recipe ?? processors[station][0], station))
+    const { output } = adjacency(world, { col, row }, station)
+    return finishCraft(prepareCraft(progress, recipe ?? processors[station][0], station, output))
   }
 
   function craft(recipe: Recipe) {

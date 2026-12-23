@@ -1,5 +1,6 @@
 import { isProcessor, processors, recipes, type Recipe } from '../resources/crafting'
 import Phaser from 'phaser'
+import { adjacency } from '../buildings/placement'
 import { mountInspection } from './Inspection'
 import { type Crop, costs, refund, farms, housing, includesSeeds, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, watchtowerRadius, type Building } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
@@ -31,7 +32,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Watchtower: Warehouse, Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Tree: Brush, Watchtower: Warehouse, Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -63,6 +64,17 @@ function position(col: number, row: number) {
     x: centerX + (col - row) * halfWidth,
     y: centerY + (col + row - 2 * home) * halfHeight,
   }
+}
+
+function benefits(bonus: ReturnType<typeof adjacency>) {
+  let text = ''
+  if (bonus.riverside) text += 'River · 25% fewer growing turns\n'
+  if (bonus.harvest) text += 'Windmill · +1 per harvest\n'
+  if (bonus.boostsFields) text += 'Adjacent fields · +1 per harvest\n'
+  if (bonus.output > 1) text += 'Paired sawmills · +1 plank per wood\n'
+  if (bonus.happiness) text += 'Ornamental tree · +1 happiness\n'
+  if (bonus.boostsHousing) text += 'Adjacent homes · +1 happiness\n'
+  return text
 }
 
 export type Loading = number | { missing: string[], retry: () => void } | null
@@ -514,7 +526,9 @@ export class KeepScene extends Phaser.Scene {
         else if (placing === 'Field') {
           details += 'Fertile grass away from mountains'
           if (includesSeeds(progress)) details += ' · Includes 3 seeds'
+          details += '\n'
         } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
+        if (!selection && placing === 'Tree') details += 'Plant beside homes for +1 happiness\n'
         if (placing === 'Watchtower') details += `Sight ${watchtowerRadius} tiles\n`
         if (plan && 'supply' in plan && plan.supply) {
           details += 'Includes ' + plan.supply.count + ' ' + plan.supply.item + (plan.overflow ? ' on your tile' : '') + '\n'
@@ -527,6 +541,7 @@ export class KeepScene extends Phaser.Scene {
           const { col, row } = selection
           const { x, y } = position(col, row)
           const reason = plan?.reason
+          if (!reason) details += benefits(adjacency(world, selection, placing))
           if (keep && !reason) showInfluence(col, row)
           if ((placing === 'Hut' || placing === 'Bed') && !reason) details += hutLocation(col, row) + '\n'
           highlight.setPosition(x, y).setStrokeStyle(8, reason ? 0xda6456 : 0xffffff)
@@ -601,9 +616,11 @@ export class KeepScene extends Phaser.Scene {
       }
       if (!map && isProcessor(view.tile.building)) {
         const name = view.tile.building
+        const bonus = adjacency(world, selection, name)
+        details += benefits(bonus)
         details += (message ?? name) + ' · ' + processors[name].map(output => {
           const inputs = recipes[output].map(({ item, count }) => count + ' ' + item).join(' · ')
-          return inputs + ' → 1 ' + output
+          return inputs + ' → ' + bonus.output + ' ' + output
         }).join('\n')
         if (!trip.processorAt(col, row)) return panel.show(details + '\nMove adjacent on an open side.')
         return panel.show(details, { dismantle, operate: () => events.emit('operate', { name, col, row }) })
@@ -623,6 +640,7 @@ export class KeepScene extends Phaser.Scene {
         } })
       }
       if (view.tile.building === 'Hut' && !map) {
+        details += benefits(adjacency(world, selection, 'Hut'))
         details += housing[level].label + ' · Level ' + level + '\n' + hutLocation(col, row) + '\nHousing: ' + housing[level].beds + '\nDismantle · 1 turn'
         if (message) details += '\n' + message
         if (!nearby) details += '\nMove adjacent on an open side.'
@@ -644,11 +662,13 @@ export class KeepScene extends Phaser.Scene {
         details = site.crop ? site.crop.item + ' · ' + stage + (remaining ? ' · ' + remaining + ' turns' : '')
           : 'Field · Plant 1 seed · 1 turn'
         if (site.level) details = farms[site.level].label + ' +' + farms[site.level].bonus + ' per harvest\n' + details
+        details = benefits(adjacency(world, site, 'Field')) + details
         if (!nearby) details += ' · Move closer'
         if (message) details += '\n' + message
       } else if (site?.name === 'Road') details += (level === 2 ? 'Paved Road' : 'Dirt Road') + ' · 2 tiles per turn\n'
       else if (site?.name === 'Watchtower') details += `Watchtower · Sight ${watchtowerRadius} tiles\n`
       else if (view.tile.building && !message) details += view.tile.building + '\n'
+      if (!map && site?.name === 'Tree') details += benefits(adjacency(world, site, 'Tree'))
       if (!field && message) details += message + '\n'
       if (view.tool) details += (view.tool.selected ? 'Tool: ' + view.tool.selected : 'Missing tool: ' + view.tool.missing) + '\n'
       if (!field) details += `${terrain} · Elevation ${elevation}\n${canStand(view.tile) ? 'Passable' : 'Impassable'}`

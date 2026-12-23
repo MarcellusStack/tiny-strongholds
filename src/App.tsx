@@ -107,7 +107,7 @@ export default function App() {
           <output>Signals sent: {signals}</output>
         </div>
         <dialog ref={dialog} aria-label={panel?.name} onKeyDown={event => event.stopPropagation()} onClose={() => setPanel(undefined)}>
-          {panel?.name === 'Inventory' && <Inventory station={panel.station?.name} adventure={panel.session} close={() => dialog.current?.close()}
+          {panel?.name === 'Inventory' && <Inventory site={panel.station} adventure={panel.session} close={() => dialog.current?.close()}
             torch={vitals} onToggleTorch={() => gameRef.current?.events.emit('toggleTorch')}
             onCraft={(recipe, report) => gameRef.current?.events.emit('craft', recipe, report, panel.station)}
             onConsume={slot => gameRef.current?.events.emit('consume', slot)}

@@ -115,6 +115,7 @@ footer:has(.clock strong, .traveling) p {
     gap: 0.25rem;
   }
   .build { display: contents; }
+  .selection:has(.build) output { position: absolute; clip-path: inset(50%); }
   .inspection .build > button { padding-inline: 0.125rem; font-size: 0.875rem; }
 }
 
@@ -138,7 +139,7 @@ footer:has(.clock strong, .traveling) p {
 @container (width >= 620px) and (height < 440px) {
   .selection:has(.build) {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1fr max-content 1fr 1fr;
     gap: 0.125rem;
   }
   .build { display: contents; }

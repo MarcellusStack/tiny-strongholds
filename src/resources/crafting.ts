@@ -35,7 +35,7 @@ export function knownRecipes(progress: Progress) {
     recipe !== 'Stew' || Object.keys(progress.harvestedAt ?? {}).length > 0)
 }
 
-export function prepareCraft(progress: Progress, recipe: Recipe, station?: Processor) {
+export function prepareCraft(progress: Progress, recipe: Recipe, station?: Processor, yieldCount = 1) {
   const toolBelt = [...progress.toolBelt]
   if (station ? !processors[station].some(output => output === recipe) : !knownRecipes(progress).includes(recipe)) return { reason: 'Undiscovered' }
   if (recipe === 'Iron pickaxe' && !Object.keys(progress.deposits ?? {}).length) {
@@ -50,23 +50,23 @@ export function prepareCraft(progress: Progress, recipe: Recipe, station?: Proce
   const payment = pay(progress, recipes[recipe])
   if ('reason' in payment) return { reason: payment.reason }
   const { inventory } = payment
-  if (!isUpgrade(recipe) && !collect(inventory, { item: recipe, count: 1 })) {
+  if (!isUpgrade(recipe) && !collect(inventory, { item: recipe, count: yieldCount })) {
     return { reason: 'Inventory full' }
   }
   return { inventory, toolBelt }
 }
 
-export function outputCapacity(progress: Progress, station: Processor, amount: number, output: Recipe = processors[station][0]) {
+export function outputCapacity(progress: Progress, station: Processor, amount: number, output: Recipe = processors[station][0], yieldCount = 1) {
   if (isUpgrade(output)) return 0
   // A later input can free a slot only if every earlier output fits.
   let inventory = progress.inventory
   let made = 0
   for (; made < amount; made++) {
-    const plan = prepareCraft({ ...progress, inventory }, output, station)
+    const plan = prepareCraft({ ...progress, inventory }, output, station, yieldCount)
     if ('reason' in plan) break
     inventory = plan.inventory
   }
-  return made + inventory.reduce((room, stack) =>
+  return made * yieldCount + inventory.reduce((room, stack) =>
     room + (!stack ? limits[output] : stack.item === output ? limits[output] - stack.count : 0), 0)
 }
 
