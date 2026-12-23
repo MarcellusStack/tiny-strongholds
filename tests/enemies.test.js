@@ -37,6 +37,16 @@ test('a chop behind cover draws a zombie for three turns including across reload
   expect(loaded.elapsed).toBe(4)
 })
 
+test('a zombie detours around water without cutting corners', () => {
+  const { world, game, progress } = clearing('Zombie')
+  world.push(world[0].map(() => ({ terrain: 'Brush', elevation: 0, passable: true })))
+  world[0][3] = { terrain: 'Water', elevation: 0, passable: false }
+  game.wait()
+  expect(progress.actors[0]).toMatchObject({ col: 2, row: 1 })
+  game.wait()
+  expect(progress.actors[0]).toMatchObject({ col: 3, row: 1 })
+})
+
 test('a wolf stops pursuing outside its original territory', () => {
   const { game, progress } = clearing('Wolf')
   game.wait()
@@ -53,6 +63,9 @@ test('a live sighting leaves memory and returns with the same identity after rel
   const player = { ...startingPlayer, col: col - 7, row }
   const file = { seed, player, actors: [actor], randomState, id: 'scout', version: 1, generation: 1, elapsed: 0, pins: [], memory: [] }
   const read = overrides => readSave(JSON.stringify({ ...file, ...overrides })).save
+  const wolf = actors.find(a => a.kind === 'Wolf' && world[a.row + 4]?.[a.col + 4]?.terrain === 'Grass')
+  const outside = { ...wolf, col: wolf.col + 4, row: wolf.row + 4 }
+  expect(() => read({ elapsed: 4, actors: [outside] })).toThrow('Invalid save')
   const save = read()
   const game = resume(world, save)
   expect(game.inspect(col, row).tile.actor).toEqual(actor)

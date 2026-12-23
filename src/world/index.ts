@@ -1,3 +1,4 @@
+import { enemyTurn, type Actor } from '../combat/enemies'
 import { canStand, neighbors, type Point } from './neighbors'
 import { watchtowerRadius, planUpgrade, farms, crops, type Crop, walkableBuilding, capacities, refund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
 import { adjacency } from '../buildings/placement'
@@ -306,7 +307,8 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       for (const tile of returning) tile.terrain = 'Woodland'
       if (returning.length) refreshBuildingSight()
       progress.player = player
-      for (const actor of progress.actors ?? []) enemyTurn(actor, noise)
+      for (const actor of progress.actors ?? [])
+        enemyTurn(world, actor, player, inSight(player.col, player.row, actor, 5), noise)
       if (sleep) {
         sleep.trees += returning.length
         if (!--sleep.remaining) delete progress.sleep
@@ -314,44 +316,6 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       onTurn?.()
     }
     return action
-  }
-
-  function enemyTurn(actor: Actor, noise?: Point) {
-    const seesPlayer = inSight(player.col, player.row, actor, 5)
-    if (actor.kind === 'Wolf') {
-      // The stable spawn id is the tile index of the den.
-      const den = { col: actor.id % size, row: Math.floor(actor.id / size) }
-      const defend = seesPlayer && Math.hypot(player.col - den.col, player.row - den.row) <= 4
-      if (defend || actor.row * size + actor.col !== actor.id) approach(actor, defend ? player : den, den)
-      return
-    }
-    if (seesPlayer) {
-      delete actor.noise
-      approach(actor, player)
-      return
-    }
-    if (noise && Math.hypot(noise.col - actor.col, noise.row - actor.row) <= 7)
-      actor.noise = { ...noise, remaining: 3 }
-    if (actor.noise) {
-      approach(actor, actor.noise)
-      if (!--actor.noise.remaining || (actor.col === actor.noise.col && actor.row === actor.noise.row))
-        delete actor.noise
-    }
-  }
-
-  function approach(actor: Actor, target: Point, den?: Point) {
-    const distance = (p: Point) => Math.hypot(p.col - target.col, p.row - target.row)
-    if (target === player && distance(actor) <= Math.SQRT2) return
-    let best: Point = actor
-    for (const step of neighbors(world, actor)) {
-      if (step.col === player.col && step.row === player.row) continue
-      if (den && Math.hypot(step.col - den.col, step.row - den.row) > 4) continue
-      if (distance(step) < distance(best)) best = step
-    }
-    if (best === actor) return
-    delete world[actor.row][actor.col].actor
-    Object.assign(actor, best)
-    world[actor.row][actor.col].actor = actor
   }
 
   function processorAt(col: number, row: number) {
@@ -668,8 +632,6 @@ function field(random: () => number) {
 export function generateWorld(seed: string) {
   return generateRegion(seed).world
 }
-
-type Actor = Point & { id: number, kind: 'Zombie' | 'Wolf', noise?: Point & { remaining: number } }
 
 export function generateRegion(seed: string) {
   let state = 2166136261

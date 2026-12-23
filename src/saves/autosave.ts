@@ -1,3 +1,4 @@
+import { inTerritory } from '../combat/enemies'
 import { isProcessor } from '../resources/crafting'
 import { bridgeSite, besideMountain, crops, walkableBuilding, capacities, distance, isStorage, keepAt, keepSite, keepSpacing, validName } from '../buildings/placement'
 import { restOptions, restTurns } from '../core/clock'
@@ -289,7 +290,7 @@ export function validResources({ world, actors }: ReturnType<typeof generateRegi
       const key = actor.row * size + actor.col
       const tile = world[actor.row]?.[actor.col]
       if (!tile || taken.has(key) || (occupied.has(key) ? !paths.has(key) : !canStand(tile)) ||
-          distance(actor, spawn) > Math.min(save.elapsed, actor.kind === 'Wolf' ? 4 : Infinity)) return false
+          distance(actor, spawn) > save.elapsed || (actor.kind === 'Wolf' && !inTerritory(actor, spawn))) return false
       const { noise } = actor
       if (noise !== undefined && (actor.kind !== 'Zombie' || !noise || !Number.isInteger(noise.col) ||
           !Number.isInteger(noise.row) || !world[noise.row]?.[noise.col] || ![1, 2].includes(noise.remaining))) return false
