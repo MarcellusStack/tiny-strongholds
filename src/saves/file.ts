@@ -8,7 +8,7 @@ export function downloadSave(id: string, save: Save) {
     inventory: save.inventory, gold: save.gold, toolBelt: save.toolBelt, trees: save.trees,
     health: save.health, hunger: save.hunger, perceptionTurns: save.perceptionTurns,
     torchLit: save.torchLit, torchTurns: save.torchTurns,
-    homeBed: save.homeBed, sleep: save.sleep,
+    homeBed: save.homeBed, sleep: save.sleep, actors: save.actors,
     harvestedAt: save.harvestedAt, loot: save.loot,
     fieldSupplied: save.fieldSupplied, kitchenSupplied: save.kitchenSupplied,
     growth: save.growth, deposits: save.deposits, memory: [...memory.keys()], pins: [...pins], construction: save.construction, buildings: save.buildings,
@@ -59,7 +59,7 @@ export function readSave(json: string) {
     ...versions,
     ...newProgress({ ...startingPlayer, col: player.col, row: player.row }),
     ...savedSupplies(data),
-    homeBed: data.homeBed, sleep: data.sleep,
+    homeBed: data.homeBed, sleep: data.sleep, actors: data.actors,
     fieldSupplied: data.fieldSupplied, kitchenSupplied: data.kitchenSupplied,
     construction: data.construction, seed, elapsed, randomState, revision: 0, pins: new Set(pins),
   }
@@ -87,7 +87,7 @@ export function readSave(json: string) {
     save.harvestedAt = data.harvestedAt
     save.loot = data.loot
   }
-  if (!validPoint(player) || !validResources(region.world, save)) throw invalid
+  if (!validPoint(player) || !validResources(region, save)) throw invalid
   for (const key of memory) {
     const tile = rememberedTile(region.world[Math.floor(key / size)][key % size])
     if (save.trees[key] === 0) tile.terrain = 'Grass'

@@ -7,6 +7,8 @@ import { canStand, resume, type generateWorld, home, type initialTorch, size } f
 import type { Adventure } from '../saves/autosave'
 import type { initialVitals } from '../resources/survival'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
+import Zombie from '../../assets/Characters/Enemy/chr_enemy_idle.png'
+import Wolf from './wolf.svg?no-inline'
 
 import terrain from '../../assets/Environment/Terrain/Main/env_terrain_main.png'
 import river from '../../assets/Environment/Terrain/Main/env_terrain_water.png'
@@ -32,7 +34,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Tree: Brush, Watchtower: Warehouse, Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Zombie, Wolf, Tree: Brush, Watchtower: Warehouse, Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -140,6 +142,7 @@ export class KeepScene extends Phaser.Scene {
     camera.setScroll(spawn.x - centerX, spawn.y - centerY)
     const playerDepth = 2 * sceneryDepth + 2
     this.textures.get('knight').add('idle', 0, 0, 0, 80, 80)
+    this.textures.get('Zombie').add('idle', 0, 0, 0, 80, 80)
     const knightSprite = this.add.image(spawn.x, spawn.y, 'knight', 'idle').setOrigin(0.5, 0.75).setDepth(playerDepth)
     const name = this.add.text(0, 0, player.identity, {
       fontFamily: 'Georgia', fontStyle: 'bold', color: '#ffda85', backgroundColor: '#22232a',
@@ -241,7 +244,7 @@ export class KeepScene extends Phaser.Scene {
             tile.scenery.setVisible(false)
             continue
           }
-          const { terrain, landmark } = view.tile
+          const { terrain, landmark, actor } = view.tile
           const light = view.visible ? 1 : 0.55
           if (savedExploration && pins.has(tileKey(col, row))) {
             flags.lineStyle(unit * 0.5, 0x22232a).lineBetween(x, y, x, y - 3 * unit)
@@ -250,7 +253,7 @@ export class KeepScene extends Phaser.Scene {
             const bounds = new Phaser.Geom.Rectangle(x - unit / 2, y - 3.25 * unit, 2.25 * unit, 1.75 * unit)
             flagTargets.push({ col, row, bounds })
           }
-          const resource = !savedExploration && camera.zoom >= 1 && (view.loot ? 'Loot' : view.wild)
+          const resource = !actor && !savedExploration && camera.zoom >= 1 && (view.loot ? 'Loot' : view.wild)
           const stage = view.tile.building === 'Field' ? trip.fieldAt(col, row)?.stage : undefined
           const title = view.tile.building ? (!savedExploration && (isProcessor(view.tile.building) ? view.tile.building : stage)) : landmark && resource ? landmark + '\n' + resource : landmark || resource
           if (title && (title !== 'Trading village' || camera.zoom < 1)) {
@@ -270,7 +273,10 @@ export class KeepScene extends Phaser.Scene {
           tile.ground.setTexture(wet ? 'river' : 'terrain').setPosition(x, y).setVisible(true)
             .setTint(wet ? 0x939393 : rough ? 0xbcbcbc : 0xffffff).setAlpha(light)
           tile.scenery.setVisible(!rough && landmark !== 'Trading village' && (terrain === 'Road' || terrain === 'Bridge' || col !== player.col || row !== player.row))
-          if (!rough) {
+          if (actor) {
+            tile.scenery.setTexture(actor.kind, actor.kind === 'Zombie' ? 'idle' : undefined)
+              .setScale(Math.max(1, 0.6 / camera.zoom)).setDepth(2 * sceneryDepth).setAlpha(1).setPosition(x, y)
+          } else if (!rough) {
             const scale = wet || terrain === 'Road' || terrain === 'Brush' || terrain === 'Woodland' ? 1 : 0.9
             const level = view.tile.building && progress.buildings?.find(s => s.col === col && s.row === row)?.level
             const texture = view.tile.building === 'Road' && !level ? 'Dirt' :
@@ -649,6 +655,7 @@ export class KeepScene extends Phaser.Scene {
         return panel.show(details, { upgrade, dismantle })
       }
       if (!view.visible) details += 'Remembered\n'
+      if (view.tile.actor) details += view.tile.actor.kind + ' · Occupied\n'
       const { herbs, fishIn } = view.stock ?? {}
       if (herbs !== undefined) details += herbs ? 'Wild herbs\n' : 'Herbs · Already picked\n'
       if (fishIn !== undefined) {

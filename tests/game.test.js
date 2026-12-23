@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { beforeAll, expect, onTestFinished, test } from 'vitest'
 import { strongholdAt } from '../src/buildings/placement'
+import { generateRegion, startingPlayer } from '../src/world'
 
 let browser
 let url
@@ -675,6 +676,33 @@ test.each(devices)('transfer a manual save at %i × %i', async (width, height, t
   expect(new URL(target.page.url()).searchParams.get('world')).toBe('traveler')
   expect(await target.page.getByLabel('Seed').inputValue()).toBe('7')
 }, 30000)
+
+test.each(devices)('inspect a blocking wolf after walking and reloading at %i × %i', async (width, height, touch) => {
+  const { page, activate, button, canvas } = await openMap(width, height, touch)
+  const seed = 'Hedgelands'
+  const file = {
+    seed, id: 'scout', version: 1, generation: 1, elapsed: 3, memory: [], pins: [],
+    randomState: generateRegion(seed).randomState, player: { ...startingPlayer, col: 25, row: 2 },
+  }
+  await activate(button('Worlds'))
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), activate(button('Import file'))])
+  await chooser.setFiles({ name: 'scout.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  await page.getByText('Day 1 · Turn 4 ·').waitFor()
+  const east = async () => activate(canvas, await canvasPosition(canvas, 512, 304))
+  await east()
+  await page.getByText('Day 1 · Turn 5 ·').waitFor()
+  await activate(button('Recenter'))
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload()
+      await page.getByText('Tap the keep').waitFor()
+    }
+    await east()
+    await page.getByText('Wolf · Occupied').waitFor()
+    expect(await page.locator('.inspection output').innerText()).toContain('Tile (27, 2)')
+    expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 5 ·')
+  }
+}, 20000)
 
 test('invalid files and canceled replacements preserve both saves', async () => {
   const { page, activate, button } = await openMap(1280, 720, false)

@@ -175,7 +175,8 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
       const close = () => db.close()
       db.onversionchange = close
       const key = [seed, id]
-      const { world, randomState } = generateRegion(seed)
+      const region = generateRegion(seed)
+      const { world, randomState, actors } = region
       const read = db.transaction('worlds', 'readwrite')
       const store = read.objectStore('worlds')
       const record = store.get(key)
@@ -190,7 +191,7 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
           return
         }
         saved = migrate(original)
-        if (!validResources(world, saved)) {
+        if (!validResources(region, saved)) {
           failure = new SaveConflict('Invalid resource data.')
           read.abort()
           return
@@ -205,7 +206,7 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
         reject(failure ?? read.error)
       }
       read.oncomplete = () => {
-        const progress: Save = saved ?? { ...newProgress(), seed, ...versions, randomState, revision: 0 }
+        const progress: Save = saved ?? { ...newProgress(), seed, ...versions, randomState, actors, revision: 0 }
         let latest = 0
         async function save() {
           report('saving')
@@ -236,14 +237,14 @@ export function openAdventure(seed: string, id: string, report: (status: SaveSta
 
 export type Adventure = Awaited<ReturnType<typeof openAdventure>>
 
-export function validResources(world: Adventure['world'], save: Save) {
+export function validResources({ world, actors }: ReturnType<typeof generateRegion>, save: Save) {
   const { trees, deposits, harvestedAt, buildings, player, homeBed, sleep } = save
   if (save.fieldSupplied !== undefined && typeof save.fieldSupplied !== 'boolean') return false
   if (save.kitchenSupplied !== undefined && typeof save.kitchenSupplied !== 'boolean') return false
   if (save.construction !== undefined && (!Number.isSafeInteger(save.construction) || save.construction < 0 || save.construction > save.elapsed)) return false
+  const occupied = new Set<number>()
   if (buildings !== undefined) {
     if (!Array.isArray(buildings)) return false
-    const occupied = new Set<number>()
     const keeps: typeof buildings = []
     for (const site of buildings) {
       if (!Number.isInteger(site?.col) || !Number.isInteger(site.row)) return false
@@ -268,6 +269,19 @@ export function validResources(world: Adventure['world'], save: Save) {
       if (crop !== undefined && (name !== 'Field' || typeof crop?.item !== 'string' || !Object.hasOwn(crops, crop.item) ||
           !Number.isInteger(crop.planted) || crop.planted < 1 || crop.planted > save.elapsed)) return false
       occupied.add(key)
+    }
+  }
+  occupied.add(player.row * size + player.col)
+  // Populate older worlds once, leaving existing settlements and the player untouched.
+  if (save.actors === undefined) save.actors = actors.filter(actor => !occupied.has(actor.id))
+  else {
+    if (!Array.isArray(save.actors) || save.actors.length > actors.length) return false
+    const spawns = new Map(actors.map(actor => [actor.id, actor]))
+    for (const actor of save.actors) {
+      const spawn = spawns.get(actor?.id)
+      if (!spawn || occupied.has(spawn.id) || actor.kind !== spawn.kind ||
+          actor.col !== spawn.col || actor.row !== spawn.row) return false
+      occupied.add(spawn.id)
     }
   }
   if (homeBed !== undefined && !buildings?.some(site =>

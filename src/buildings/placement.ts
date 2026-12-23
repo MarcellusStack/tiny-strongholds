@@ -202,7 +202,7 @@ export function planBuilding(world: Tile[][], progress: Progress, col: number, r
   const tile = world[row]?.[col]
   if (Math.max(Math.abs(col - player.col), Math.abs(row - player.row)) !== 1 || !tile)
     return { reason: 'Choose an adjacent tile' }
-  if (tile.building || (!keep && tile.landmark) || tile.encounter) return { reason: 'Occupied' }
+  if (tile.actor || tile.building || (!keep && tile.landmark) || tile.encounter) return { reason: 'Occupied' }
   if (keep && !keepSite(tile)) return { reason: 'Requires clear grass or foothills' }
   if (keep && progress.buildings?.some(site => site.name === 'Keep' && distance(site, { col, row }) < keepSpacing))
     return { reason: `Keep must be ${keepSpacing} tiles away` }

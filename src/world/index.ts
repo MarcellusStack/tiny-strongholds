@@ -70,6 +70,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 }
 
 export type Progress = ReturnType<typeof newProgress> & {
+  actors?: Actor[]
   homeBed?: number
   sleep?: { turns: number, remaining: number, startHealth: number, trees: number, torch: boolean, perception?: boolean }
   fieldSupplied?: boolean
@@ -118,6 +119,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     memory.set(row * size + col, rememberedTile(tile))
   }
   for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
+  for (const actor of progress.actors ?? []) world[actor.row][actor.col].actor = actor
 
   const buildingSight = new Set<number>()
   function tilesFromBuilding(site: Point & { name: Building }) {
@@ -520,7 +522,8 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
 
   function danger() {
     for (const { tile } of visibleTiles()) {
-      if (tile.threat) return 'Threat · ' + tile.threat
+      const threat = tile.actor?.kind ?? tile.threat
+      if (threat) return 'Threat · ' + threat
     }
   }
 
@@ -627,6 +630,8 @@ export function generateWorld(seed: string) {
   return generateRegion(seed).world
 }
 
+type Actor = Point & { id: number, kind: 'Zombie' | 'Wolf' }
+
 export function generateRegion(seed: string) {
   let state = 2166136261
   for (let i = 0; i < seed.length; i++) {
@@ -638,8 +643,24 @@ export function generateRegion(seed: string) {
   }
   while (true) {
     const world = generateTerrain(random)
-    if (riverCenters.every(center => carveRiver(world, center, random)) &&
-      hasOpenStart(world) && placeLandmarks(world, random)) return { world, randomState: state }
+    if (!riverCenters.every(center => carveRiver(world, center, random)) || !hasOpenStart(world)) continue
+    const reachable = placeLandmarks(world, random)
+    if (!reachable) continue
+    // Keep the generation-1 random state used to validate older saves.
+    const randomState = state
+    const actors: Actor[] = []
+    for (let y = 0; y < size; y += 16) {
+      for (let x = 0; x < size; x += 16) {
+        const col = x + 2 + Math.floor(random() * 12)
+        const row = y + 2 + Math.floor(random() * 12)
+        const id = row * size + col
+        const tile = world[row][col]
+        if (!reachable[id] || tile.landmark || !['Grass', 'Brush'].includes(tile.terrain)) continue
+        if (Math.hypot(col - startingPlayer.col, row - startingPlayer.row) <= 11) continue
+        actors.push({ id, col, row, kind: random() < 0.5 ? 'Zombie' : 'Wolf' })
+      }
+    }
+    return { world, randomState, actors }
   }
 }
 
@@ -736,7 +757,7 @@ function placeLandmarks(world: Tile[][], random: () => number) {
       }
     }
   }
-  return true
+  return seen
 }
 
 export function mineral(tile: Tile) {
@@ -750,6 +771,7 @@ function gatheringTool(tile: Tile) {
 }
 
 export type Tile = {
+  actor?: Actor
   building?: Building
   threat?: string
   encounter?: string

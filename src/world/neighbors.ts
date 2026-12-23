@@ -1,7 +1,7 @@
 import type { Tile } from './index'
 
 export function canStand(tile: Tile | undefined) {
-  return tile?.passable && tile.landmark !== 'Trading village'
+  return tile?.passable && !tile.actor && tile.landmark !== 'Trading village'
 }
 
 export type Point = { col: number, row: number }
