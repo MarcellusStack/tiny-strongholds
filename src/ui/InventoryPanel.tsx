@@ -1,4 +1,4 @@
-import { processors, outputCapacity, type Processor, knownRecipes, prepareCraft, recipes, type Recipe } from '../resources/crafting'
+import { processors, outputCapacity, type Station, knownRecipes, prepareCraft, recipes, type Recipe } from '../resources/crafting'
 import { adjacency } from '../buildings/placement'
 import { useEffect, useRef, useState } from 'react'
 import { isUpgrade, limits, transfer } from '../resources/inventory'
@@ -12,7 +12,7 @@ import wheat from '../../assets/UI/Icons/UI_icon_resources_wheat.png'
 const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone: stone, Bread: wheat }
 
 export function Inventory({ site, adventure, close, onDrop, onCraft, onConsume, torch, onToggleTorch }: {
-  site?: { name: Processor, col: number, row: number }
+  site?: Station
   onCraft: (recipe: Recipe, report: (reason?: string) => void) => void
   torch: typeof initialTorch, onToggleTorch: () => void
   adventure: Adventure, close: () => void, onDrop: () => void, onConsume: (slot: number) => void

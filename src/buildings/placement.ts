@@ -96,23 +96,35 @@ export function validName(name: unknown) {
   return typeof name === 'string' && name.length <= 32 && !!name.trim() && name === name.trim()
 }
 
-export function adjacency(world: Tile[][], { col, row }: Point, name: Building) {
-  const tiles = world.slice(Math.max(0, row - 1), row + 2).flatMap(line =>
-    line.slice(Math.max(0, col - 1), col + 2).filter(tile => tile !== world[row][col]))
-  const beside = (other: Building) => tiles.some(tile => tile.building === other)
+function surrounding(world: Tile[][], point: Point) {
+  const tiles = []
+  for (let row = point.row - 1; row <= point.row + 1; row++) {
+    for (let col = point.col - 1; col <= point.col + 1; col++) {
+      const tile = world[row]?.[col]
+      if (tile && (row !== point.row || col !== point.col)) tiles.push({ col, row, tile })
+    }
+  }
+  return tiles
+}
+
+export function adjacency(world: Tile[][], point: Point, name: Building) {
+  const tiles = surrounding(world, point)
+  const beside = (other: Building) => tiles.some(({ tile }) => tile.building === other)
+  const target = name === 'Tree' ? 'Hut' : name === 'Windmill' ? 'Field' : undefined
+  const affected = target ? tiles.filter(({ tile }) => tile.building === target) : []
+  const newBonuses = affected.filter(site => !surrounding(world, site).some(other =>
+    other.tile.building === name && distance(other, point) > 0)).length
   return {
-    riverside: name === 'Field' && tiles.some(tile => tile.terrain === 'Water' || tile.terrain === 'Bridge'),
+    riverside: name === 'Field' && tiles.some(({ tile }) => tile.terrain === 'Water' || tile.terrain === 'Bridge'),
     harvest: Number(name === 'Field' && beside('Windmill')),
-    boostsFields: name === 'Windmill' && beside('Field'),
     output: name === 'Sawmill' && beside('Sawmill') ? 2 : 1,
     happiness: Number(name === 'Hut' && beside('Tree')),
-    boostsHousing: name === 'Tree' && beside('Hut'),
+    target, newBonuses, shared: affected.length - newBonuses,
   }
 }
 
 export function besideMountain(world: Tile[][], col: number, row: number) {
-  return world.slice(Math.max(0, row - 1), row + 2).some(line =>
-    line.slice(Math.max(0, col - 1), col + 2).some(tile => tile.terrain === 'Mountains'))
+  return surrounding(world, { col, row }).some(({ tile }) => tile.terrain === 'Mountains')
 }
 
 export function buildingPayment(progress: Progress, point: Point, cost: Stack[]) {

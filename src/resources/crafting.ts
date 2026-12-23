@@ -6,6 +6,7 @@ export const processors = {
   Windmill: ['Flour'], Kitchen: ['Bread', 'Cooked meat'],
 } as const
 export type Processor = keyof typeof processors
+export type Station = { name: Processor, col: number, row: number }
 
 export function isProcessor(name: unknown): name is Processor {
   return typeof name === 'string' && Object.hasOwn(processors, name)

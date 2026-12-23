@@ -70,10 +70,12 @@ function benefits(bonus: ReturnType<typeof adjacency>) {
   let text = ''
   if (bonus.riverside) text += 'River · 25% fewer growing turns\n'
   if (bonus.harvest) text += 'Windmill · +1 per harvest\n'
-  if (bonus.boostsFields) text += 'Adjacent fields · +1 per harvest\n'
   if (bonus.output > 1) text += 'Paired sawmills · +1 plank per wood\n'
   if (bonus.happiness) text += 'Ornamental tree · +1 happiness\n'
-  if (bonus.boostsHousing) text += 'Adjacent homes · +1 happiness\n'
+  const target = bonus.target === 'Hut' ? 'home' : 'field'
+  if (bonus.newBonuses) text += bonus.newBonuses + ' ' + target + (bonus.newBonuses === 1 ? '' : 's') +
+    (bonus.target === 'Hut' ? ' · +1 happiness\n' : ' · +1 per harvest\n')
+  if (bonus.shared) text += bonus.shared + ' ' + target + (bonus.shared === 1 ? '' : 's') + ' already boosted\n'
   return text
 }
 

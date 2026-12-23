@@ -137,6 +137,10 @@ footer:has(.clock strong, .traveling) p {
 }
 
 @container (width >= 620px) and (height < 440px) {
+  main footer:has(.inspection .selection .build > button) p {
+    font-size: 0.75rem;
+    line-height: 1;
+  }
   .selection:has(.build) {
     display: grid;
     grid-template-columns: 1fr max-content 1fr 1fr;

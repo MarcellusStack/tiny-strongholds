@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
 import { KeepScene, type Loading } from './rendering/KeepScene'
-import type { Processor } from './resources/crafting'
+import type { Station } from './resources/crafting'
 import { Inventory } from './ui/InventoryPanel'
 import { initialTorch } from './world'
 import { hungerState, initialVitals } from './resources/survival'
 import { Worlds } from './saves/Worlds'
 import { openAdventure, SaveConflict, type Adventure, type SaveStatus } from './saves/autosave'
-
-type Station = { name: Processor, col: number, row: number }
 
 const seed = new URLSearchParams(location.search).get('seed')?.replace(/[\r\n]/g, '') || 'Hedgelands'
 const worldId = new URLSearchParams(location.search).get('world') ?? ''

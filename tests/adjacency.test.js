@@ -13,7 +13,9 @@ test('ornamental trees improve local housing once and removal restores the origi
   const trip = resume(world, progress)
   const rating = () => adjacency(world, hut, 'Hut').happiness
   expect(rating()).toBe(0)
+  expect(adjacency(world, { col: 2, row: 0 }, 'Tree').newBonuses).toBe(1)
   expect(trip.build(2, 0, { name: 'Tree' }).turns).toBe(1)
+  expect(adjacency(world, { col: 2, row: 2 }, 'Tree').newBonuses).toBe(0)
   expect(trip.build(2, 2, { name: 'Tree' }).turns).toBe(1)
   expect(rating()).toBe(1)
   trip.dismantle(2, 0)
@@ -44,6 +46,7 @@ test('only riverside fields mature early and a windmill boosts harvest until rem
   expect(trip.fieldAt(3, 1).remaining).toBe(120)
   progress.elapsed = 90
   expect(trip.build(2, 0, { name: 'Windmill' }).turns).toBe(1)
+  expect(adjacency(world, { col: 2, row: 2 }, 'Windmill').newBonuses).toBe(0)
   expect(trip.harvest(1, 1).turns).toBe(1)
   expect(progress.inventory).toContainEqual({ item: 'Grain', count: 2 })
   expect(trip.dismantle(2, 0).turns).toBe(1)
