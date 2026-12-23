@@ -137,8 +137,16 @@ footer:has(.clock strong, .traveling) p {
 }
 
 @container (width >= 620px) and (height < 440px) {
-  main footer:has(.inspection .selection .build > button) p {
-    font-size: 0.75rem;
+  footer:has(.build) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  footer:has(.build) .camera-controls { gap: 0.25rem; }
+  footer:has(.build) .inspection { grid-column: span 2; }
+  footer:has(.build) p span { display: none; }
+  main footer:has(.inspection .build) p {
+    position: static;
+    width: auto;
     line-height: 1;
   }
   .selection:has(.build) {
