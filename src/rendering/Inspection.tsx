@@ -18,6 +18,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
     map?: boolean
     marked?: boolean
     traveling?: boolean
+    attack?: () => void
     upgrade?: NonNullable<ReturnType<typeof planUpgrade>> & { confirm: () => void }
     operate?: () => void
     plant?: (crop: Crop) => void
@@ -102,6 +103,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           </dialog>
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
+          {options.attack && <button onClick={options.attack}>Attack · 1 turn</button>}
           {upgrade && <>
             <button className="upgrade" onClick={() => preview.current?.showModal()}>Upgrade</button>
             <dialog ref={preview} aria-label="Building upgrade">

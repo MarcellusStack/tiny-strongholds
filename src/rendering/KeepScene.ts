@@ -5,6 +5,7 @@ import { mountInspection } from './Inspection'
 import { type Crop, costs, refund, farms, housing, includesSeeds, keeps, planUpgrade, influence, isStorage, keepAt, storageRadius, strongholdAt, watchtowerRadius, type Building } from '../buildings/placement'
 import { canStand, resume, type generateWorld, home, type initialTorch, size } from '../world'
 import type { Adventure } from '../saves/autosave'
+import { attackDamage, enemies, type Actor } from '../combat/enemies'
 import type { initialVitals } from '../resources/survival'
 import knight from '../../assets/Characters/Knight/chr_knight_idle.png'
 import Zombie from '../../assets/Characters/Enemy/chr_enemy_idle.png'
@@ -88,7 +89,7 @@ export class KeepScene extends Phaser.Scene {
   private readonly signal: () => void
   private readonly report: (state: Loading) => void
   private readonly inspection: HTMLElement
-  private readonly reportVitals: (values: typeof initialVitals & typeof initialTorch) => void
+  private readonly reportVitals: (values: typeof initialVitals & typeof initialTorch & { strikes?: string }) => void
 
   private readonly adventure: Adventure
 
@@ -127,15 +128,17 @@ export class KeepScene extends Phaser.Scene {
     const { pins } = progress
     let player = progress.player
     let journey: typeof progress.journey
-    const updateVitals = () => {
+    let attacked = ''
+    const updateVitals = (strikes: Actor['kind'][] = []) => {
+      attacked = strikes.map(kind => `${kind} hit you · −${enemies[kind].damage} health`).join('\n')
       const { health, hunger, perceptionTurns, torchLit, torchTurns } = progress
-      this.reportVitals({ health, hunger, perceptionTurns, torchLit, torchTurns })
+      this.reportVitals({ health, hunger, perceptionTurns, torchLit, torchTurns, strikes: attacked })
     }
     updateVitals()
     const world = this.world
-    const trip = resume(world, progress, () => {
+    const trip = resume(world, progress, strikes => {
       progress.journey = journey
-      updateVitals()
+      updateVitals(strikes)
       save()
     })
     const spawn = position(player.col, player.row)
@@ -183,13 +186,17 @@ export class KeepScene extends Phaser.Scene {
       const steps = placing ? [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx =>
         ({ col: player.col + dx, row: player.row + dy, via: undefined })))
         .filter(step => !trip.placement(step.col, step.row, placing).reason) : trip.steps()
-      for (const [index, step] of steps.entries()) {
+      const foes = placing ? [] : (progress.actors ?? []).filter(({ col, row }) => trip.inspect(col, row)?.foe?.inReach)
+      const targets = [...steps, ...foes.map(({ col, row }) => ({ col, row, via: undefined }))]
+      for (const [index, step] of targets.entries()) {
         const tile = highlights[index] ??= this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
-          .setOrigin(0).setStrokeStyle(5, 0xd69521).setDepth(2 * sceneryDepth - 1)
+          .setOrigin(0).setDepth(2 * sceneryDepth - 1)
         const { x, y } = position(step.col, step.row)
-        tile.setPosition(x, y).setVisible(true).setFillStyle(0xffda85, placing ? 0.48 : step.via ? 0.32 : 0.18)
+        const foe = index >= steps.length
+        tile.setPosition(x, y).setVisible(true).setStrokeStyle(foe ? 10 : 5, foe ? 0xda6456 : 0xd69521)
+          .setFillStyle(foe ? 0xda6456 : 0xffda85, placing ? 0.48 : step.via ? 0.32 : 0.18)
       }
-      for (const tile of highlights.slice(steps.length)) tile.setVisible(false)
+      for (const tile of highlights.slice(targets.length)) tile.setVisible(false)
     }
     showPlayer()
     const tradingVillage = this.add.image(centerX, centerY + 22, 'village')
@@ -255,7 +262,8 @@ export class KeepScene extends Phaser.Scene {
           }
           const resource = !actor && !savedExploration && camera.zoom >= 1 && (view.loot ? 'Loot' : view.wild)
           const stage = view.tile.building === 'Field' ? trip.fieldAt(col, row)?.stage : undefined
-          const title = view.tile.building ? (!savedExploration && (isProcessor(view.tile.building) ? view.tile.building : stage)) : landmark && resource ? landmark + '\n' + resource : landmark || resource
+          const status = view.foe && !savedExploration && camera.zoom >= 1 && `${view.foe.kind} ${view.foe.health}/${view.foe.max}`
+          const title = status || (view.tile.building ? (!savedExploration && (isProcessor(view.tile.building) ? view.tile.building : stage)) : landmark && resource ? landmark + '\n' + resource : landmark || resource)
           if (title && (title !== 'Trading village' || camera.zoom < 1)) {
             const marker = markers[marked++] ??= this.add.text(0, 0, '', {
               fontFamily: 'Georgia', fontStyle: 'bold', color: '#ebe9df', backgroundColor: '#22232a',
@@ -263,8 +271,8 @@ export class KeepScene extends Phaser.Scene {
             }).setOrigin(0.5).setDepth(2 * sceneryDepth + 1)
             if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
             const label = savedExploration && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : title
-            const exhausted = !view.loot && landmark === 'Surface ore' && view.deposit?.remaining === 0
-            const underfoot = (stage || resource) && player.col === col && player.row === row
+            const exhausted = !status && !view.loot && landmark === 'Surface ore' && view.deposit?.remaining === 0
+            const underfoot = status || ((stage || resource) && player.col === col && player.row === row)
             marker.setText(exhausted ? 'Exhausted' : label).setPosition(x, underfoot ? y + 40 : y)
               .setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
           }
@@ -491,6 +499,7 @@ export class KeepScene extends Phaser.Scene {
       const inspectOnly = pointer.getDuration() >= 500
       const route = inspectOnly ? previewRoute(tile) : trip.walk(tile.col, tile.row)
       const moved = !inspectOnly && route?.turns
+      const interrupted = moved && route.via && route.encounter
       if (moved) {
         player = route.player
         showPlayer()
@@ -499,7 +508,7 @@ export class KeepScene extends Phaser.Scene {
       const { col, row } = moved ? player : tile
       const via = inspectOnly && route?.via ? `\nVia (${route.via.col}, ${route.via.row}) · ${route.turns} turn` : ''
       selection = { col, row, via }
-      showSelection()
+      showSelection(interrupted ? 'Encounter · ' + interrupted : undefined)
       if (!inspectOnly && col === home && row === home) send()
     })
     const confirmBuild = (name?: string) => {
@@ -512,8 +521,11 @@ export class KeepScene extends Phaser.Scene {
       showPlayer()
       draw()
       showSelection(name ? name.trim() + ' founded' : building.name + ' built')
+      flash(col, row, 0xffda85)
+    }
+    const flash = (col: number, row: number, color: number) => {
       const { x, y } = position(col, row)
-      const glow = this.add.polygon(x, y, diamond, 0xffda85, 0.75).setOrigin(0).setDepth(playerDepth)
+      const glow = this.add.polygon(x, y, diamond, color, 0.75).setOrigin(0).setDepth(playerDepth)
       this.tweens.add({ targets: glow, alpha: 0, y: y - 64, duration: 450, onComplete: () => glow.destroy() })
     }
     function hutLocation(col: number, row: number) {
@@ -569,6 +581,20 @@ export class KeepScene extends Phaser.Scene {
       let details = `Tile (${col}, ${row})\n`
       if (!view) return panel.show(details + 'Unexplored' + via, { map })
       const { terrain, elevation, landmark } = view.tile
+      const { foe } = view
+      if (foe && !map) {
+        details += `${foe.kind} · Health ${foe.health}/${foe.max}\n${message ? message + '\n' : ''}`
+        details += `You deal ${attackDamage} · It deals ${foe.damage}\n${terrain} · Elevation ${elevation}`
+        if (!foe.inReach) details += '\nMove beside it to attack.'
+        return panel.show(details, { attack: foe.inReach ? () => {
+          cancel()
+          const result = trip.attack(col, row)
+          showPlayer()
+          draw()
+          flash(col, row, 0xda6456)
+          showSelection('defeated' in result && result.defeated ? foe.kind + ' defeated' : `Hit for ${attackDamage}`)
+        } : undefined })
+      }
       const site = view.tile.building && progress.buildings?.find(s => s.col === col && s.row === row)
       const level = site?.level ?? 1
       const plan = !map && site && planUpgrade(world, progress, site)
@@ -617,6 +643,7 @@ export class KeepScene extends Phaser.Scene {
           rest: bed.reason ? undefined : duration => {
             cancel()
             const result = trip.rest(col, row, duration)
+            showPlayer()
             draw()
             showSelection(result.message)
           },
@@ -727,7 +754,7 @@ export class KeepScene extends Phaser.Scene {
     function craft(recipe: Recipe, report: (reason?: string) => void, site?: { col: number, row: number }) {
       const result = site ? trip.process(site.col, site.row, recipe) : trip.craft(recipe)
       if (result.turns) refreshInventory()
-      report('reason' in result ? result.reason : undefined)
+      report('reason' in result ? result.reason : attacked || undefined)
     }
     function consume(slot: number) {
       if (trip.consume(slot).turns) refreshInventory()
@@ -739,7 +766,7 @@ export class KeepScene extends Phaser.Scene {
       refreshInventory()
     }
     function refreshInventory() {
-      if (placing) showPlayer()
+      if (!savedExploration) showPlayer()
       draw()
       showSelection()
     }

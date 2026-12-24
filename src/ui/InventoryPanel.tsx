@@ -171,7 +171,7 @@ export function Inventory({ site, adventure, close, onDrop, onCraft, onConsume, 
       <button onClick={() => {
         onConsume(from)
         const bonus = meal.perception ? ` · +1 Perception for ${meal.perception} turns`
-          : meal.healing ? ` · +${adventure.progress.health - health} health` : ''
+          : meal.healing ? ` · Health ${adventure.progress.health}` : ''
         setMessage(`Used 1 ${source.item}${bonus} · 1 turn`)
         setFrom(-1)
       }}>{meal.food ? 'Eat' : 'Use'} 1 {source.item}</button>

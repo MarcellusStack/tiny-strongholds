@@ -699,10 +699,111 @@ test.each(devices)('a wolf approaches on wait and stays after reload at %i × %i
       await page.getByText('Tap the keep').waitFor()
     }
     await east()
-    await page.getByText('Wolf · Occupied').waitFor()
+    await page.getByText('Wolf · Health 20/20').waitFor()
     expect(await page.locator('.inspection output').innerText()).toContain('Tile (26, 2)')
     expect(await page.locator('.clock').innerText()).toContain('Day 1 · Turn 5 ·')
   }
+}, 20000)
+
+async function meetZombie(width, height, touch, overrides) {
+  const view = await openMap(width, height, touch)
+  const { page, activate, button, canvas } = view
+  const seed = '7'
+  const { actors, randomState } = generateRegion(seed)
+  // This zombie spawns on open grass.
+  const zombie = actors.find(({ col, row }) => col === 69 && row === 181)
+  const file = {
+    seed, id: 'fight', version: 7, generation: 1, elapsed: 0, memory: [], pins: [], randomState, actors: [zombie],
+    regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 }],
+    inventory: Array(12).fill(null), gold: 0, toolBelt: [], trees: {}, health: 100, hunger: 100, perceptionTurns: 0,
+    torchLit: false, torchTurns: 30, player: { ...startingPlayer, col: zombie.col - 1, row: zombie.row }, ...overrides,
+  }
+  await activate(button('Worlds'))
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), activate(button('Import file'))])
+  await chooser.setFiles({ name: 'fight.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  await page.waitForURL(/world=fight/)
+  await page.getByText(`Health ${file.health} ·`).waitFor()
+  const reload = async () => {
+    await page.waitForFunction(() => !document.querySelector('form button').disabled)
+    await page.reload()
+  }
+  return { ...view, reload, zombie, east: async () => activate(canvas, await canvasPosition(canvas, 512, 304)) }
+}
+
+test.each(devices)('fight a zombie across a reload and claim its tile at %i × %i', async (width, height, touch) => {
+  const { page, activate, button, reload, zombie, east } = await meetZombie(width, height, touch)
+  const vitals = page.locator('.vitals')
+  const attack = button('Attack · 1 turn')
+  await east()
+  await page.getByText('Zombie · Health 30/30').waitFor()
+  expect(await page.locator('.clock').innerText()).toContain('Turn 1 ·')
+  if (touch) await page.setViewportSize({ width: height, height: width })
+  const box = await attack.boundingBox()
+  const view = page.viewportSize()
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width)
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height)
+  await activate(attack)
+  await page.getByText('Zombie · Health 20/30').waitFor()
+  expect(await vitals.innerText()).toMatch(/Health 92 .*Zombie hit you · −8 health/s)
+  await reload()
+  await page.getByText('Day 1 · Turn 2 ·').waitFor()
+  await page.getByText('Health 92 ·').waitFor()
+  await east()
+  await page.getByText('Zombie · Health 20/30').waitFor()
+  await activate(attack)
+  await page.getByText('Zombie · Health 10/30').waitFor()
+  await activate(attack)
+  await page.getByText('Zombie defeated').waitFor()
+  expect(await attack.count()).toBe(0)
+  expect(await vitals.innerText()).not.toContain('hit you')
+  await reload()
+  await page.getByText('Day 1 · Turn 4 ·').waitFor()
+  await east()
+  await page.getByText('Day 1 · Turn 5 ·').waitFor()
+  expect(await page.locator('.inspection output').innerText()).toContain(`Tile (${zombie.col}, ${zombie.row})`)
+  expect(await vitals.innerText()).toContain('Health 84 ·')
+}, 30000)
+
+test.each(devices)('defeat stays after reload until a manual save is restored at %i × %i', async (width, height, touch) => {
+  const { page, activate, button, reload } = await meetZombie(width, height, touch, { health: 8 })
+  await activate(button('Worlds'))
+  await activate(button('Save manually'))
+  await page.getByText('Manual save · Day 1 · Turn 1').waitFor()
+  await activate(button('Close'))
+  await activate(button('Wait 1 turn'))
+  const defeat = page.getByRole('alert').filter({ hasText: 'Defeated' })
+  await defeat.waitFor()
+  await reload()
+  await defeat.waitFor()
+  expect(await page.locator('.vitals').innerText()).toContain('Health 0 ·')
+  expect(await page.getByRole('button', { name: 'Wait 1 turn' }).count()).toBe(0)
+  expect(await button('Inventory').isDisabled()).toBe(true)
+  await activate(button('Worlds'))
+  await activate(button('Restore'))
+  await activate(button('Replace'))
+  await page.getByText('Health 8 ·').waitFor()
+  await page.getByText('Day 1 · Turn 1 ·').waitFor()
+  expect(await defeat.count()).toBe(0)
+}, 30000)
+
+test('an attack interrupts a crafting batch and healing reports the health left', async () => {
+  const { page, activate, button } = await meetZombie(360, 800, true, {
+    health: 50, inventory: [{ item: 'Herbs', count: 8 }, ...Array(11).fill(null)],
+  })
+  const status = page.getByRole('dialog').getByRole('status')
+  await activate(button('Inventory'))
+  await activate(button('Crafting'))
+  await page.getByLabel('Healing mixture quantity').selectOption('3')
+  await activate(button('Craft Healing mixture'))
+  await status.filter({ hasText: 'Zombie hit you · −8 health' }).waitFor()
+  await activate(button('Back'))
+  await button('Slot 2: Healing mixture × 1').waitFor()
+  await activate(button('Slot 1: Herbs × 6'))
+  await activate(button('Use 1 Herbs'))
+  await status.filter({ hasText: 'Used 1 Herbs · Health 46 · 1 turn' }).waitFor()
+  await activate(button('Close'))
+  await page.getByText('Day 1 · Turn 3 ·').waitFor()
 }, 20000)
 
 test('invalid files and canceled replacements preserve both saves', async () => {

@@ -16,7 +16,7 @@ export default function App() {
   const host = useRef<HTMLDivElement>(null)
   const gameRef = useRef<Phaser.Game | null>(null)
   const [signals, setSignals] = useState(0)
-  const [vitals, setVitals] = useState({ ...initialVitals, ...initialTorch })
+  const [vitals, setVitals] = useState<Parameters<KeepScene['reportVitals']>[0]>({ ...initialVitals, ...initialTorch })
   const inspection = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState<Loading>(0)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saving')
@@ -78,6 +78,12 @@ export default function App() {
     }
   }, [])
 
+  // Crafting or eating can end in defeat with the inventory open.
+  const defeated = !vitals.health
+  useEffect(() => {
+    if (defeated) dialog.current?.close()
+  }, [defeated])
+
   const saveError = (saveStatus === 'failed' || saveStatus === 'conflict') && <div className="save-error" role="alert">
     {saveStatus === 'conflict'
       ? <>Saved elsewhere. <button onClick={() => location.reload()}>Load latest</button></>
@@ -101,7 +107,7 @@ export default function App() {
         </form>
         <div className="world-controls">
           <button disabled={saveStatus !== null || loading !== null} onClick={() => showPanel('Worlds')}>Worlds</button>
-          <button disabled={loading !== null} onClick={() => showPanel('Inventory')}>Inventory</button>
+          <button disabled={loading !== null || defeated} onClick={() => showPanel('Inventory')}>Inventory</button>
           <output>Signals sent: {signals}</output>
         </div>
         <dialog ref={dialog} aria-label={panel?.name} onKeyDown={event => event.stopPropagation()} onClose={() => setPanel(undefined)}>
@@ -119,7 +125,12 @@ export default function App() {
         {loading === null && <div className="vitals">
           Health {vitals.health} · Hunger {vitals.hunger} · {hungerState(vitals.hunger)}
           {vitals.perceptionTurns > 0 && <div>Perception +1 · {vitals.perceptionTurns} turns</div>}
+          {vitals.strikes && <div className="strikes" role="status">{vitals.strikes}</div>}
           {vitals.torchLit && <div>Torch · {vitals.torchTurns} {vitals.torchTurns === 1 ? 'turn' : 'turns'}</div>}
+        </div>}
+        {loading === null && defeated && <div className="defeat" role="alert">
+          <strong>Defeated</strong>
+          <span>Open Worlds to restore a manual save or press Start for a new adventure.</span>
         </div>}
         {!panel && saveError}
         {loading !== null && (
@@ -138,7 +149,7 @@ export default function App() {
           </div>
         )}
       </div>
-      <footer style={{ visibility: loading === null ? 'visible' : 'hidden' }}>
+      <footer style={{ visibility: loading === null && !defeated ? 'visible' : 'hidden' }}>
         <div className="camera-controls">
           <button aria-label="Zoom out" onClick={() => gameRef.current?.events.emit('mapZoom', 0.5)}>−</button>
           <button onClick={() => gameRef.current?.events.emit('mapCenter')}>Recenter</button>

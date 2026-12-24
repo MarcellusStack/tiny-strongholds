@@ -1,4 +1,4 @@
-import { enemyTurn, type Actor } from '../combat/enemies'
+import { attackDamage, enemies, enemyTurn, inReach, threatens, type Actor } from '../combat/enemies'
 import { canStand, neighbors, type Point } from './neighbors'
 import { watchtowerRadius, planUpgrade, farms, crops, type Crop, walkableBuilding, capacities, refund, isStorage, keepAt, planBuilding, validName, type Building } from '../buildings/placement'
 import { adjacency } from '../buildings/placement'
@@ -50,11 +50,11 @@ export function move(world: Tile[][], player: typeof startingPlayer, col: number
   return follow(world, player, route)
 }
 
-function follow(world: Tile[][], player: typeof startingPlayer, route?: Destination) {
+function follow(world: Tile[][], player: typeof startingPlayer, route?: Destination, foe?: Actor) {
   if (!route) return { player, turns: 0 }
   const { via, col, row } = route
-  const stop = via && world[via.row][via.col].encounter ? via : { col, row }
-  return { player: { ...player, ...stop }, turns: 1, via, encounter: world[stop.row][stop.col].encounter }
+  const stop = via && (foe || world[via.row][via.col].encounter) ? via : { col, row }
+  return { player: { ...player, ...stop }, turns: 1, via, encounter: world[stop.row][stop.col].encounter ?? foe?.kind }
 }
 
 export function rememberedTile({ terrain, elevation, passable, building, landmark }: Tile) {
@@ -105,7 +105,7 @@ function addLoot(pile: Stack[], item: Stack['item'], count: number) {
   return true
 }
 
-export function resume(world: Tile[][], progress: Progress, onTurn?: () => void) {
+export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: Actor['kind'][]) => void) {
   for (const [key, count] of Object.entries(progress.trees)) {
     if (!count) world[Math.floor(+key / size)][+key % size].terrain = 'Grass'
   }
@@ -307,13 +307,20 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       for (const tile of returning) tile.terrain = 'Woodland'
       if (returning.length) refreshBuildingSight()
       progress.player = player
-      for (const actor of progress.actors ?? [])
-        enemyTurn(world, actor, player, inSight(player.col, player.row, actor, 5), noise)
+      const strikes: Actor['kind'][] = []
+      for (const actor of progress.actors ?? []) {
+        const seen = inSight(player.col, player.row, actor, 5)
+        const engaged = seen && !sleep && threatens(world, actor, player)
+        enemyTurn(world, actor, player, seen, noise)
+        if (!engaged) continue
+        progress.health = Math.max(0, progress.health - enemies[actor.kind].damage)
+        strikes.push(actor.kind)
+      }
       if (sleep) {
         sleep.trees += returning.length
         if (!--sleep.remaining) delete progress.sleep
       }
-      onTurn?.()
+      onTurn?.(strikes)
     }
     return action
   }
@@ -349,6 +356,26 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
     stack.count--
     if (!stack.count) progress.inventory[slot] = null
     return resolve({ player, turns: 1, meal })
+  }
+
+  function foeAt(actor?: Actor) {
+    if (!actor) return
+    const { health: max, damage } = enemies[actor.kind]
+    return { kind: actor.kind, health: actor.health ?? max, max, damage,
+      inReach: inSight(actor.col, actor.row) && inReach(world, actor, player) }
+  }
+
+  function attack(col: number, row: number) {
+    const actor = world[row]?.[col]?.actor
+    const foe = foeAt(actor)
+    if (!actor || !foe?.inReach) return { turns: 0 }
+    actor.health = foe.health - attackDamage
+    const defeated = actor.health <= 0
+    if (defeated) {
+      delete world[row][col].actor
+      progress.actors = progress.actors?.filter(other => other !== actor)
+    }
+    return resolve({ player, turns: 1, kind: actor.kind, defeated })
   }
 
   function wait() {
@@ -412,12 +439,17 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
 
   function steps(plannedVia?: Point) {
+    if (!progress.health) return []
     return destinations(world, player, plannedVia).filter(({ via, col, row }) =>
       !via || inspect(col, row)?.tile.terrain !== 'Grass')
   }
 
   function preview(col: number, row: number, plannedVia?: Point) {
-    return follow(world, player, steps(plannedVia).find(step => step.col === col && step.row === row))
+    const route = steps(plannedVia).find(step => step.col === col && step.row === row)
+    const via = route?.via
+    const foe = via && progress.actors?.find(actor =>
+      inSight(via.col, via.row, actor, 5) && threatens(world, actor, via))
+    return follow(world, player, route, foe)
   }
 
   function walk(col: number, row: number, plannedVia?: Point) {
@@ -441,7 +473,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       const canMine = nearby && required === 'Pickaxe' && selected && deposit?.remaining
       const stock = wildStock(tile, progress.harvestedAt?.[row * size + col], progress.elapsed)
       const wild = nearby && !tool?.missing ? stock?.available : undefined
-      return { visible: true, tile, loot: nearby ? progress.loot?.[row * size + col] : undefined, tool, trees, deposit, stock, wild,
+      return { visible: true, tile, foe: foeAt(tile.actor), loot: nearby ? progress.loot?.[row * size + col] : undefined, tool, trees, deposit, stock, wild,
         canChop: canChop || undefined, canMine: canMine ? true : undefined }
     }
     const tile = memory.get(row * size + col)
@@ -524,6 +556,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
   }
 
   function danger() {
+    if (!progress.health) return 'Defeated'
     for (const { tile } of visibleTiles()) {
       const threat = tile.actor?.kind ?? tile.threat
       if (threat) return 'Threat · ' + threat
@@ -605,11 +638,20 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: () => void)
       return { player, reason }
     }
   }
+
+  // Zero health is defeat. Walking, travel and rest check it through steps and danger.
+  function standing<Args extends unknown[], Result>(action: (...args: Args) => Result) {
+    return (...args: Args) => progress.health ? action(...args) : { turns: 0, changed: false, reason: 'Defeated' }
+  }
   return {
     bedAt, setHome, rest, wake: finishSleep(),
-    placement, build, upgrade, fieldAt, plant, harvest, storageAt, moveStack, canDismantle, dismantle, steps, preview, walk, wait, toggleTorch, processorAt, process, craft, consume, take, chop, mine, inspect, travel,
-    fish: (col: number, row: number, hit = false) => gather(col, row, 'Fish', hit),
-    forage: (col: number, row: number) => gather(col, row, 'Herbs'),
+    placement, fieldAt, storageAt, moveStack, canDismantle, steps, preview, walk, processorAt, inspect, travel,
+    build: standing(build), upgrade: standing(upgrade), dismantle: standing(dismantle),
+    plant: standing(plant), harvest: standing(harvest), take: standing(take), chop: standing(chop), mine: standing(mine),
+    fish: standing((col: number, row: number, hit?: boolean) => gather(col, row, 'Fish', hit)),
+    forage: standing((col: number, row: number) => gather(col, row, 'Herbs')),
+    wait: standing(wait), attack: standing(attack), toggleTorch: standing(toggleTorch),
+    process: standing(process), craft: standing(craft), consume: standing(consume),
     get clock() { return worldTime(progress.elapsed) },
   }
 }

@@ -153,12 +153,20 @@ form button { padding-inline: 0.6rem; }
   padding-left: 0.5rem;
 }
 
-.canvas-host, .loading {
+.strikes { white-space: pre-line; color: #ff9d8f; }
+
+.canvas-host, .loading, .defeat {
   position: absolute;
   inset: 0;
 }
 
-.loading {
+.defeat {
+  padding: 1rem;
+  text-align: center;
+}
+.defeat strong { font: bold 1.75rem Georgia, serif; }
+
+.loading, .defeat {
   display: grid;
   place-content: center;
   justify-items: center;
