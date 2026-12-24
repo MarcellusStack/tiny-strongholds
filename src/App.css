@@ -145,6 +145,7 @@ form button { padding-inline: 0.6rem; }
   font: 0.875rem system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+  z-index: 1;
 }
 
 .game > .save-error {

@@ -82,6 +82,7 @@ function benefits(bonus: ReturnType<typeof adjacency>) {
   return text
 }
 
+export type Vitals = typeof initialVitals & typeof initialTorch & { defeated?: true, strikes?: string }
 export type Loading = number | { missing: string[], retry: () => void } | null
 
 export class KeepScene extends Phaser.Scene {
@@ -89,7 +90,7 @@ export class KeepScene extends Phaser.Scene {
   private readonly signal: () => void
   private readonly report: (state: Loading) => void
   private readonly inspection: HTMLElement
-  private readonly reportVitals: (values: typeof initialVitals & typeof initialTorch & { strikes?: string }) => void
+  private readonly reportVitals: (values: Vitals) => void
 
   private readonly adventure: Adventure
 
@@ -128,11 +129,11 @@ export class KeepScene extends Phaser.Scene {
     const { pins } = progress
     let player = progress.player
     let journey: typeof progress.journey
-    let attacked = ''
+    let strikeText = ''
     const updateVitals = (strikes: Actor['kind'][] = []) => {
-      attacked = strikes.map(kind => `${kind} hit you · −${enemies[kind].damage} health`).join('\n')
+      strikeText = strikes.map(kind => `${kind} hit you · −${enemies[kind].damage} health`).join('\n')
       const { health, hunger, perceptionTurns, torchLit, torchTurns } = progress
-      this.reportVitals({ health, hunger, perceptionTurns, torchLit, torchTurns, strikes: attacked })
+      this.reportVitals({ health, hunger, perceptionTurns, torchLit, torchTurns, defeated: progress.defeated, strikes: strikeText })
     }
     updateVitals()
     const world = this.world
@@ -192,9 +193,9 @@ export class KeepScene extends Phaser.Scene {
         const tile = highlights[index] ??= this.add.polygon(0, 0, diamond, 0xffda85, 0.18)
           .setOrigin(0).setDepth(2 * sceneryDepth - 1)
         const { x, y } = position(step.col, step.row)
-        const foe = index >= steps.length
-        tile.setPosition(x, y).setVisible(true).setStrokeStyle(foe ? 10 : 5, foe ? 0xda6456 : 0xd69521)
-          .setFillStyle(foe ? 0xda6456 : 0xffda85, placing ? 0.48 : step.via ? 0.32 : 0.18)
+        const hostile = index >= steps.length
+        tile.setPosition(x, y).setVisible(true).setStrokeStyle(hostile ? 10 : 5, hostile ? 0xda6456 : 0xd69521)
+          .setFillStyle(hostile ? 0xda6456 : 0xffda85, placing ? 0.48 : step.via ? 0.32 : 0.18)
       }
       for (const tile of highlights.slice(targets.length)) tile.setVisible(false)
     }
@@ -272,8 +273,8 @@ export class KeepScene extends Phaser.Scene {
             if (marker.style.fontSize !== labelSize + 'px') marker.setFontSize(labelSize)
             const label = savedExploration && camera.zoom < 1 ? (landmark === 'Trading village' ? '⌂' : '◆') : title
             const exhausted = !status && !view.loot && landmark === 'Surface ore' && view.deposit?.remaining === 0
-            const underfoot = status || ((stage || resource) && player.col === col && player.row === row)
-            marker.setText(exhausted ? 'Exhausted' : label).setPosition(x, underfoot ? y + 40 : y)
+            const below = status || ((stage || resource) && player.col === col && player.row === row)
+            marker.setText(exhausted ? 'Exhausted' : label).setPosition(x, below ? y + 40 : y)
               .setScale(1 / camera.zoom).setVisible(true).setAlpha(light)
           }
           const rough = terrain === 'Rough ground'
@@ -585,7 +586,7 @@ export class KeepScene extends Phaser.Scene {
       if (foe && !map) {
         details += `${foe.kind} · Health ${foe.health}/${foe.max}\n${message ? message + '\n' : ''}`
         details += `You deal ${attackDamage} · It deals ${foe.damage}\n${terrain} · Elevation ${elevation}`
-        if (!foe.inReach) details += '\nMove beside it to attack.'
+        if (!foe.inReach) details += '\nOut of reach. Stand beside it with clear corners.'
         return panel.show(details, { attack: foe.inReach ? () => {
           cancel()
           const result = trip.attack(col, row)
@@ -751,10 +752,10 @@ export class KeepScene extends Phaser.Scene {
         },
       })
     }
-    function craft(recipe: Recipe, report: (reason?: string) => void, site?: { col: number, row: number }) {
+    function craft(recipe: Recipe, report: (reason?: string, strikes?: string) => void, site?: { col: number, row: number }) {
       const result = site ? trip.process(site.col, site.row, recipe) : trip.craft(recipe)
       if (result.turns) refreshInventory()
-      report('reason' in result ? result.reason : attacked || undefined)
+      report('reason' in result ? result.reason : undefined, strikeText)
     }
     function consume(slot: number) {
       if (trip.consume(slot).turns) refreshInventory()

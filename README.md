@@ -17,9 +17,9 @@ Tap or click a gold tile to walk. Hold to inspect, drag to pan and pinch or use 
 
 Enemies move up to one tile per turn. Zombies pursue you within five tiles while they can see you. Behind cover, chopping or mining within seven tiles draws them toward the sound for up to three turns. Wolves defend a four-tile radius around their starting tile and head back when you retreat or break sight.
 
-Tap an enemy beside you, marked in red, to compare health, then choose **Attack**. You deal 10 damage per turn. Zombies have 30 health and hit for 8. Wolves have 20 and hit for 6. Any enemy beside you after your action strikes back. Walk out of its reach to retreat. An enemy beside the first tile of a two-tile move stops you there.
+Tap an enemy beside you, marked in red, to compare health, then choose **Attack**. You deal 10 damage per turn. Zombies have 30 health and hit for 8. Wolves have 20 and hit for 6. Any enemy that can reach you after your action strikes back. A blocked corner stops attacks both ways. Walk out of reach to retreat. A two-tile move avoids enemies you can see where it can. Otherwise an enemy beside the first tile stops you there.
 
-At zero health you are defeated, whether from wounds or starvation. Restore a manual save or start a new adventure.
+A hit that leaves you at zero health defeats you. Restore a manual save or start a new adventure.
 
 Open Map, select a discovered tile and choose Travel to follow a known route at one turn per second. For four turns per second, choose Fast travel and confirm the warning. Canceling costs no turns. At either speed, tap anywhere, click or press Escape to stop. Switching apps also stops travel.
 

@@ -23,7 +23,7 @@ test('a defeated zombie stops acting and frees its tile', () => {
   const { progress, game } = encounter(['....'], { col: 0, row: 0 }, { id: 1, kind: 'Zombie', col: 1, row: 0 })
   game.attack(1, 0)
   game.attack(1, 0)
-  expect(game.attack(1, 0)).toMatchObject({ turns: 1, kind: 'Zombie', defeated: true })
+  expect(game.attack(1, 0)).toMatchObject({ turns: 1, defeated: true })
   expect(progress).toMatchObject({ elapsed: 3, health: 84, actors: [] })
   expect(game.attack(1, 0).turns).toBe(0)
   expect(game.walk(1, 0).turns).toBe(1)
@@ -80,6 +80,12 @@ test.each([['road', 'rrrr'], ['forest', 'wwww']])('a zombie beside a two-tile %s
   expect(progress).toMatchObject({ elapsed: 2, health: 92 })
 })
 
+test('a two-tile retreat takes the first tile a visible zombie cannot reach', () => {
+  const { progress, game } = encounter(['rrrr', 'rrrr', 'rrrr'], { col: 1, row: 2 }, { id: 2, kind: 'Zombie', col: 2, row: 2 })
+  expect(game.walk(1, 0)).toMatchObject({ turns: 1, player: { col: 1, row: 0 } })
+  expect(progress.health).toBe(100)
+})
+
 test('a wolf ignores a two-tile move outside its territory', () => {
   const { progress, game } = encounter(['........~', '~~~~~~rrr'], { col: 8, row: 1 }, { id: 2, kind: 'Wolf', col: 6, row: 0 })
   expect(game.walk(6, 1)).toMatchObject({ turns: 1, player: { col: 6, row: 1 } })
@@ -93,7 +99,7 @@ test('defeat holds the world still until recovery and survives a reload', () => 
   game.wait()
   expect(progress.health).toBe(1)
   game.attack(1, 0)
-  expect(progress).toMatchObject({ health: 0, elapsed: 2 })
+  expect(progress).toMatchObject({ health: 0, defeated: true, elapsed: 2 })
   const fallen = structuredClone(progress)
   for (const trip of [game, resume(structuredClone(world), progress)]) {
     expect(trip.steps()).toEqual([])
@@ -106,13 +112,15 @@ test('defeat holds the world still until recovery and survives a reload', () => 
   }
 })
 
-test('starving to defeat ends travel at the last completed turn', () => {
+test('a starved player can still eat and recover, but the next hit is a defeat', () => {
   const { progress, game } = encounter(['.....'], { col: 0, row: 0 })
-  Object.assign(progress, { health: 1, hunger: 0 })
-  const step = game.travel(3, 0)
-  expect(step()).toMatchObject({ player: { col: 1 }, reason: 'Defeated' })
-  expect(step().player.col).toBe(1)
-  expect(progress).toMatchObject({ elapsed: 1, health: 0 })
+  Object.assign(progress, { health: 0, hunger: 0 })
+  progress.inventory[0] = { item: 'Cooked meat', count: 1 }
+  expect(game.consume(0).turns).toBe(1)
+  expect(progress).toMatchObject({ health: 5, hunger: 35 })
+  progress.actors = [{ id: 1, kind: 'Zombie', col: 1, row: 0 }]
+  resume([Array.from({ length: 5 }, () => tile())], progress).wait()
+  expect(progress).toMatchObject({ health: 0, defeated: true, elapsed: 2 })
 })
 
 test('each turn reports who struck', () => {
@@ -131,8 +139,16 @@ test('an exported fight reopens with the same wounds and rejects impossible heal
   const seed = 'Hedgelands'
   const { actors, randomState } = generateRegion(seed)
   const wounded = { ...actors.find(actor => actor.kind === 'Wolf'), health: 10 }
-  const read = actor => readSave(JSON.stringify({ seed, randomState, id: 'fight', version: 1, generation: 1,
-    elapsed: 1, player: startingPlayer, pins: [], memory: [], actors: [actor] })).save.actors
-  expect(read(wounded)).toEqual([wounded])
-  for (const health of [0, -1, 2.5, 21, '10', null]) expect(() => read({ ...wounded, health })).toThrow('Invalid save')
+  const file = { ...newProgress(), seed, randomState, id: 'fight', version: 7, generation: 1, elapsed: 1, pins: [], memory: [],
+    regions: [{ name: 'Hedgelands', col: 0, row: 0 }, { name: 'Briarwood', col: 256, row: 0 }] }
+  const read = overrides => readSave(JSON.stringify({ ...file, ...overrides })).save
+  expect(read({ actors: [wounded] }).actors).toEqual([wounded])
+  for (const health of [0, -1, 2.5, 21, '10', null]) {
+    expect(() => read({ actors: [{ ...wounded, health }] })).toThrow('Invalid save')
+  }
+  expect(read({ health: 0, defeated: true }).defeated).toBe(true)
+  expect(read({ health: 0 }).defeated).toBeUndefined()
+  for (const invalid of [{ defeated: true }, { health: 0, defeated: 'yes' }]) {
+    expect(() => read(invalid)).toThrow('Invalid save')
+  }
 })

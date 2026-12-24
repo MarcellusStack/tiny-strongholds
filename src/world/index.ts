@@ -21,7 +21,7 @@ export { canStand }
 
 type Destination = Point & { via?: Point }
 
-export function destinations(world: Tile[][], player: typeof startingPlayer, plannedVia?: Point) {
+export function destinations(world: Tile[][], player: typeof startingPlayer, plannedVia?: Point, guarded?: (via: Point) => boolean) {
   const steps: Destination[] = neighbors(world, player)
   function bonus({ col, row }: Point) {
     const { terrain } = world[row][col]
@@ -29,8 +29,9 @@ export function destinations(world: Tile[][], player: typeof startingPlayer, pla
     if (player.identity === startingPlayer.identity && (terrain === 'Woodland' || terrain === 'Brush')) return 'forest'
   }
   // Prefer a clear route, then a straight first step.
-  function priority({ col, row }: Point) {
-    return (world[row][col].encounter ? 2 : 0) + (col === player.col || row === player.row ? 0 : 1)
+  function priority(via: Point) {
+    const { col, row } = via
+    return (world[row][col].encounter || guarded?.(via) ? 2 : 0) + (col === player.col || row === player.row ? 0 : 1)
   }
   for (const via of steps.toSorted((a, b) => priority(a) - priority(b))) {
     if (plannedVia && (via.col !== plannedVia.col || via.row !== plannedVia.row)) continue
@@ -72,6 +73,7 @@ export function explore(world: Tile[][], player = startingPlayer) {
 
 export type Progress = ReturnType<typeof newProgress> & {
   actors?: Actor[]
+  defeated?: true
   homeBed?: number
   sleep?: { turns: number, remaining: number, startHealth: number, trees: number, torch: boolean, perception?: boolean }
   fieldSupplied?: boolean
@@ -310,10 +312,11 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
       const strikes: Actor['kind'][] = []
       for (const actor of progress.actors ?? []) {
         const seen = inSight(player.col, player.row, actor, 5)
-        const engaged = seen && !sleep && threatens(world, actor, player)
+        const engaged = !sleep && engages(actor, player)
         enemyTurn(world, actor, player, seen, noise)
         if (!engaged) continue
         progress.health = Math.max(0, progress.health - enemies[actor.kind].damage)
+        if (!progress.health) progress.defeated = true
         strikes.push(actor.kind)
       }
       if (sleep) {
@@ -358,6 +361,10 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
     return resolve({ player, turns: 1, meal })
   }
 
+  function engages(actor: Actor, target: Point) {
+    return inSight(target.col, target.row, actor, 5) && threatens(world, actor, target)
+  }
+
   function foeAt(actor?: Actor) {
     if (!actor) return
     const { health: max, damage } = enemies[actor.kind]
@@ -375,7 +382,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
       delete world[row][col].actor
       progress.actors = progress.actors?.filter(other => other !== actor)
     }
-    return resolve({ player, turns: 1, kind: actor.kind, defeated })
+    return resolve({ player, turns: 1, defeated })
   }
 
   function wait() {
@@ -439,16 +446,17 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
   }
 
   function steps(plannedVia?: Point) {
-    if (!progress.health) return []
-    return destinations(world, player, plannedVia).filter(({ via, col, row }) =>
+    if (progress.defeated) return []
+    // Route around visible enemies only. A hidden one still springs an encounter.
+    const visible = progress.actors?.filter(actor => inSight(actor.col, actor.row))
+    return destinations(world, player, plannedVia, via => !!visible?.some(actor => engages(actor, via))).filter(({ via, col, row }) =>
       !via || inspect(col, row)?.tile.terrain !== 'Grass')
   }
 
   function preview(col: number, row: number, plannedVia?: Point) {
     const route = steps(plannedVia).find(step => step.col === col && step.row === row)
     const via = route?.via
-    const foe = via && progress.actors?.find(actor =>
-      inSight(via.col, via.row, actor, 5) && threatens(world, actor, via))
+    const foe = via && progress.actors?.find(actor => engages(actor, via))
     return follow(world, player, route, foe)
   }
 
@@ -556,7 +564,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
   }
 
   function danger() {
-    if (!progress.health) return 'Defeated'
+    if (progress.defeated) return 'Defeated'
     for (const { tile } of visibleTiles()) {
       const threat = tile.actor?.kind ?? tile.threat
       if (threat) return 'Threat · ' + threat
@@ -639,9 +647,9 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
     }
   }
 
-  // Zero health is defeat. Walking, travel and rest check it through steps and danger.
+  // Walking, travel and rest check defeat through steps and danger.
   function standing<Args extends unknown[], Result>(action: (...args: Args) => Result) {
-    return (...args: Args) => progress.health ? action(...args) : { turns: 0, changed: false, reason: 'Defeated' }
+    return (...args: Args) => progress.defeated ? { turns: 0, changed: false, reason: 'Defeated' } : action(...args)
   }
   return {
     bedAt, setHome, rest, wake: finishSleep(),

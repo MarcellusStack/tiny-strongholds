@@ -774,6 +774,12 @@ test.each(devices)('defeat stays after reload until a manual save is restored at
   await activate(button('Wait 1 turn'))
   const defeat = page.getByRole('alert').filter({ hasText: 'Defeated' })
   await defeat.waitFor()
+  // The last hit must be on top of the defeat screen, not just in the document.
+  expect(await page.locator('.strikes').evaluate(node => {
+    node.parentElement.style.pointerEvents = 'auto'
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  })).toBe(true)
   await reload()
   await defeat.waitFor()
   expect(await page.locator('.vitals').innerText()).toContain('Health 0 ·')
@@ -796,7 +802,7 @@ test('an attack interrupts a crafting batch and healing reports the health left'
   await activate(button('Crafting'))
   await page.getByLabel('Healing mixture quantity').selectOption('3')
   await activate(button('Craft Healing mixture'))
-  await status.filter({ hasText: 'Zombie hit you · −8 health' }).waitFor()
+  await status.filter({ hasText: 'Made 1 × Healing mixture · 1 turn · Zombie hit you · −8 health' }).waitFor()
   await activate(button('Back'))
   await button('Slot 2: Healing mixture × 1').waitFor()
   await activate(button('Slot 1: Herbs × 6'))

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Phaser from 'phaser'
-import { KeepScene, type Loading } from './rendering/KeepScene'
+import { KeepScene, type Loading, type Vitals } from './rendering/KeepScene'
 import type { Station } from './resources/crafting'
 import { Inventory } from './ui/InventoryPanel'
 import { initialTorch } from './world'
@@ -16,7 +16,7 @@ export default function App() {
   const host = useRef<HTMLDivElement>(null)
   const gameRef = useRef<Phaser.Game | null>(null)
   const [signals, setSignals] = useState(0)
-  const [vitals, setVitals] = useState<Parameters<KeepScene['reportVitals']>[0]>({ ...initialVitals, ...initialTorch })
+  const [vitals, setVitals] = useState<Vitals>({ ...initialVitals, ...initialTorch })
   const inspection = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState<Loading>(0)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saving')
@@ -79,7 +79,7 @@ export default function App() {
   }, [])
 
   // Crafting or eating can end in defeat with the inventory open.
-  const defeated = !vitals.health
+  const { defeated } = vitals
   useEffect(() => {
     if (defeated) dialog.current?.close()
   }, [defeated])

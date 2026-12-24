@@ -13,7 +13,7 @@ const icons: Partial<Record<keyof typeof limits, string>> = { Wood: wood, Stone:
 
 export function Inventory({ site, adventure, close, onDrop, onCraft, onConsume, torch, onToggleTorch }: {
   site?: Station
-  onCraft: (recipe: Recipe, report: (reason?: string) => void) => void
+  onCraft: (recipe: Recipe, report: (reason?: string, strikes?: string) => void) => void
   torch: typeof initialTorch, onToggleTorch: () => void
   adventure: Adventure, close: () => void, onDrop: () => void, onConsume: (slot: number) => void
 }) {
@@ -54,12 +54,13 @@ export function Inventory({ site, adventure, close, onDrop, onCraft, onConsume, 
     let remaining = amount
     function next() {
       if (document.hidden) return stop()
-      onCraft(recipe, reason => {
+      onCraft(recipe, (reason, strikes) => {
         if (!reason) remaining--
-        if (reason || !remaining) {
+        if (reason || strikes || !remaining) {
+          const made = amount - remaining
           timer.current = undefined
           setRunning(undefined)
-          setMessage(reason ?? `Made ${amount * output} × ${recipe} · ${amount} turn${amount === 1 ? '' : 's'}`)
+          setMessage(reason ?? `Made ${made * output} × ${recipe} · ${made} turn${made === 1 ? '' : 's'}${strikes ? ' · ' + strikes : ''}`)
           return
         }
         setRunning(recipe)

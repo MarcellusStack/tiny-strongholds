@@ -279,6 +279,7 @@ export function validResources({ world, actors }: ReturnType<typeof generateRegi
       if (walkableBuilding(name)) paths.add(key)
     }
   }
+  if (save.defeated !== undefined && (save.defeated !== true || save.health)) return false
   if (save.actors !== undefined) {
     const taken = new Set([player.row * size + player.col])
     if (!Array.isArray(save.actors) || save.actors.length > actors.length) return false
