@@ -10,8 +10,8 @@ export const crops = {
 } as const
 export type Crop = keyof typeof crops
 
-export function walkableBuilding(name: Building) {
-  return name === 'Bridge' || name === 'Road' || name === 'Bed' || name === 'Field'
+export function walkableBuilding(name: Building, closed = false) {
+  return (name === 'Gate' && !closed) || name === 'Bridge' || name === 'Road' || name === 'Bed' || name === 'Field'
 }
 
 export function bridgeSite(world: Tile[][], col: number, row: number) {
@@ -47,11 +47,12 @@ export const capacities = { Chest: 20, Storehouse: 50, Warehouse: 100 }
 export const storageRadius = 5
 export type Storage = keyof typeof capacities
 export const watchtowerRadius = 7
-export type Building = 'Tree' | 'Watchtower' | 'Bridge' | 'Road' | 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
+export type Building = 'Tree' | 'Watchtower' | 'Wall' | 'Gate' | 'Bridge' | 'Road' | 'Hut' | 'Keep' | 'Bed' | 'Field' | Storage | Processor
 export const costs: Record<Building, Stack[]> = {
   Tree: [{ item: 'Wood', count: 2 }],
   Watchtower: hutCost,
   Sawmill: hutCost, Furnace: hutCost, Loom: hutCost, Windmill: hutCost, Kitchen: hutCost,
+  Wall: [{ item: 'Wood', count: 2 }], Gate: [{ item: 'Wood', count: 4 }],
   Bridge: [{ item: 'Wood', count: 4 }], Road: [], Field: [],
   Bed: [{ item: 'Wood', count: 2 }],
   Hut: hutCost, Keep: keepCost, Chest: [{ item: 'Wood', count: 2 }],

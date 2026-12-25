@@ -19,6 +19,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
     marked?: boolean
     traveling?: boolean
     attack?: () => void
+    gate?: { closed: boolean, toggle: () => void }
     upgrade?: NonNullable<ReturnType<typeof planUpgrade>> & { confirm: () => void }
     operate?: () => void
     plant?: (crop: Crop) => void
@@ -56,6 +57,8 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
           <button onClick={() => processing.current?.showModal()}>Processing</button>
           <button onClick={() => startBuild('Road')}>Dirt road</button>
           <button onClick={() => startBuild('Bridge')}>Build bridge</button>
+          <button onClick={() => startBuild('Wall')}>Build wall</button>
+          <button onClick={() => startBuild('Gate')}>Build gate</button>
           <button aria-label="Build watchtower" onClick={() => startBuild('Watchtower')}>Tower</button>
           <button onClick={() => startBuild('Tree')}>Plant tree</button>
           {[{ ref: processing, label: 'Build processor', choices: Object.keys(processors) as Processor[] },
@@ -104,6 +107,7 @@ export function mountInspection(host: HTMLElement, getTime: () => ReturnType<typ
         </>}
         {!placement && !map && !traveling && details && <div className="routes">
           {options.attack && <button onClick={options.attack}>Attack · 1 turn</button>}
+          {options.gate && <button onClick={options.gate.toggle}>{options.gate.closed ? 'Open' : 'Close'} gate · 1 turn</button>}
           {upgrade && <>
             <button className="upgrade" onClick={() => preview.current?.showModal()}>Upgrade</button>
             <dialog ref={preview} aria-label="Building upgrade">

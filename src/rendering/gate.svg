@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192" viewBox="0 0 64 48">
+  <path fill="#22232a" opacity=".35" d="M8 24 33 12 57 24 32 37Z"/>
+  <g stroke="#22232a" stroke-linejoin="round">
+    <g id="tower">
+      <path fill="#aaaab1" d="M5 8 11 5l6 3v16l-6 3-6-3Z"/>
+      <path fill="#62636b" d="m11 11 6-3v16l-6 3Z"/>
+      <path fill="#eeeef0" d="m4 8 7-7 7 7-7 4Z"/>
+    </g>
+    <path fill="#85858d" d="m11 12 38 19v14L11 26Z"/>
+    <path fill="none" d="M17 15v14m6-11v14m6-11v14m6-11v14m6-11v14"/>
+    <path fill="#dddde2" d="m12 13 35 17v3L12 16Zm1 10 34 17v3L13 26Z"/>
+    <path fill="#ffda84" d="m26 24 6 3v6l-6-3Z"/>
+    <use href="#tower" x="36" y="18"/>
+  </g>
+</svg>

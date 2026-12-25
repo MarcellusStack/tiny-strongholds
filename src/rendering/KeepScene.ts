@@ -25,6 +25,9 @@ import Ripe from '../../assets/Environment/Terrain/Wheat/env_wheat_b.png'
 import Field from './field.svg?no-inline'
 import Bed from './bed.svg?no-inline'
 import Chest from './chest.svg?no-inline'
+import Wall from './wall.svg?no-inline'
+import Gate from './gate.svg?no-inline'
+import OpenGate from './open-gate.svg?no-inline'
 import Storehouse from '../../assets/Environment/Buildings/House Big/env_buildings_house_big.png'
 import Sawmill from '../../assets/Environment/Buildings/Mill/env_buildings_mill.png'
 import Warehouse from '../../assets/Environment/Buildings/Tower/env_buildings_tower.png'
@@ -35,7 +38,7 @@ import Grass from '../../assets/Environment/Terrain/Grass/env_grass_d.png'
 import Foothills from '../../assets/Environment/Terrain/Hills/env_hills_a.png'
 import Mountains from '../../assets/Environment/Terrain/Mountains/env_mountains_a.png'
 
-const artwork = { Zombie, Wolf, Tree: Brush, Watchtower: Warehouse, Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
+const artwork = { Zombie, Wolf, Tree: Brush, Watchtower: Warehouse, Wall, Gate, OpenGate, Castle, Sawmill, Windmill: Sawmill, Kitchen: Hut, Furnace: Warehouse, Loom: Storehouse, Field, Growing, Ripe, Keep, Hut, Bed, Chest, Storehouse, Warehouse, terrain, river, Water, Bridge, Road, Dirt, village, knight, Woodland, Brush, Grass, Foothills, Mountains }
 const halfWidth = 128
 const halfHeight = 64
 const centerX = 384
@@ -289,6 +292,7 @@ export class KeepScene extends Phaser.Scene {
             const scale = wet || terrain === 'Road' || terrain === 'Brush' || terrain === 'Woodland' ? 1 : 0.9
             const level = view.tile.building && progress.buildings?.find(s => s.col === col && s.row === row)?.level
             const texture = view.tile.building === 'Road' && !level ? 'Dirt' :
+              view.tile.building === 'Gate' && view.tile.passable ? 'OpenGate' :
               level && view.tile.building === 'Keep' ? (level === 3 ? 'Castle' : 'Warehouse') :
               level && view.tile.building === 'Hut' ? (level === 3 ? 'village' : 'Storehouse') :
               stage === 'Ready to harvest' ? 'Ripe' : stage === 'Growing' ? 'Growing' : view.tile.building ?? terrain
@@ -550,6 +554,8 @@ export class KeepScene extends Phaser.Scene {
           details += '\n'
         } else details += cost.map(s => s.count + ' ' + s.item).join(' · ') + '\n'
         if (!selection && placing === 'Tree') details += 'Plant beside homes for +1 happiness\n'
+        if (placing === 'Gate') details += 'Starts open · Hold to inspect\n'
+        if (placing === 'Wall') details += 'Blocks passage\n'
         if (placing === 'Watchtower') details += `Sight ${watchtowerRadius} tiles\n`
         if (plan && 'supply' in plan && plan.supply) {
           details += 'Includes ' + plan.supply.count + ' ' + plan.supply.item + (plan.overflow ? ' on your tile' : '') + '\n'
@@ -606,7 +612,7 @@ export class KeepScene extends Phaser.Scene {
         draw()
         showSelection()
       } } : undefined
-      const nearby = site && trip.canDismantle(col, row)
+      const nearby = site && trip.canReachBuilding(col, row)
       const dismantle = !map && site ? {
         label: site.name === 'Hut' ? housing[level].label : site.name === 'Field' ? farms[level].label :
           site.name === 'Keep' ? keeps[level].label : site.name,
@@ -704,7 +710,10 @@ export class KeepScene extends Phaser.Scene {
         if (message) details += '\n' + message
       } else if (site?.name === 'Road') details += (level === 2 ? 'Paved Road' : 'Dirt Road') + ' · 2 tiles per turn\n'
       else if (site?.name === 'Watchtower') details += `Watchtower · Sight ${watchtowerRadius} tiles\n`
-      else if (view.tile.building && !message) details += view.tile.building + '\n'
+      else if (site?.name === 'Gate') {
+        details += site.closed ? 'Gate · Closed\n' : 'Gate · Open\n'
+        if (!nearby && !map) details += 'Stand beside the gate, then hold it to inspect.\n'
+      } else if (view.tile.building && !message) details += view.tile.building + '\n'
       if (!map && site?.name === 'Tree') details += benefits(adjacency(world, site, 'Tree'))
       if (!field && message) details += message + '\n'
       if (view.tool) details += (view.tool.selected ? 'Tool: ' + view.tool.selected : 'Missing tool: ' + view.tool.missing) + '\n'
@@ -738,6 +747,16 @@ export class KeepScene extends Phaser.Scene {
       }
       panel.show(details, {
         upgrade, dismantle,
+        gate: nearby && site?.name === 'Gate' ? {
+          closed: !!site.closed,
+          toggle() {
+            cancel()
+            trip.toggleGate(col, row)
+            showPlayer()
+            draw()
+            showSelection()
+          },
+        } : undefined,
         plant: field?.nearby && !field.site.crop ? plant : undefined,
         map, marked, harvest: action && { action, run: harvest },
         loot: view.loot && {

@@ -5,6 +5,40 @@ import { generateWorld, newProgress, resume } from '../src/world'
 
 const grass = () => ({ terrain: 'Grass', elevation: 0, passable: true })
 
+test('a wall and a closed gate block the diagonal between them', () => {
+  const progress = newProgress({ col: 0, row: 0 })
+  const trip = resume([[grass(), grass()], [grass(), grass()]], progress)
+  expect(trip.build(1, 0, { name: 'Wall' }).turns).toBe(1)
+  expect(trip.build(0, 1, { name: 'Gate' }).turns).toBe(1)
+  expect(trip.toggleGate(1, 0).turns).toBe(0)
+  expect(trip.walk(1, 0).turns).toBe(0)
+  expect(trip.walk(1, 1).turns).toBe(0)
+  expect(trip.toggleGate(0, 1).turns).toBe(1)
+  expect(trip.travel(1, 1)).toBe('No known route')
+  expect(trip.walk(1, 1).turns).toBe(0)
+  expect(progress.elapsed).toBe(3)
+})
+
+test('closing the only gate stops a planned route until it reopens', () => {
+  const progress = newProgress({ col: 0, row: 0 })
+  progress.buildings = [{ name: 'Hut', col: 3, row: 0 }]
+  const corridor = () => [[grass(), grass(), grass(), grass()]]
+  const trip = resume(corridor(), progress)
+  expect(trip.placement(1, 0, 'Wall').reason).toMatch(/access/)
+  expect(trip.build(1, 0, { name: 'Gate' }).turns).toBe(1)
+  const travel = trip.travel(2, 0)
+  expect(trip.toggleGate(1, 0).turns).toBe(1)
+  expect(travel().reason).toBe('Route blocked')
+  expect(progress.elapsed).toBe(2)
+  const loaded = resume(corridor(), structuredClone(progress))
+  expect(loaded.travel(2, 0)).toBe('No known route')
+  expect(loaded.toggleGate(1, 0).turns).toBe(1)
+  const enter = loaded.travel(2, 0)
+  expect(enter().player.col).toBe(1)
+  expect(loaded.toggleGate(1, 0).turns).toBe(0)
+  expect(enter().reason).toBe('Arrived')
+})
+
 test('keep upgrades expand management in place and locked previews spend nothing', () => {
   const progress = newProgress({ col: 1, row: 0 })
   const keep = { name: 'Keep', stronghold: 'East', col: 0, row: 0 }

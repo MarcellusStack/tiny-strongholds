@@ -79,7 +79,7 @@ export type Progress = ReturnType<typeof newProgress> & {
   fieldSupplied?: boolean
   kitchenSupplied?: boolean
   construction?: number
-  buildings?: (Point & { level?: 2 | 3, name: Building, crop?: { item: Crop, planted: number }, stronghold?: string, slots?: (Stack | null)[] })[]
+  buildings?: (Point & { level?: 2 | 3, name: Building, closed?: boolean, crop?: { item: Crop, planted: number }, stronghold?: string, slots?: (Stack | null)[] })[]
   growth?: Record<number, number>
   deposits?: Record<number, number>
   loot?: Record<number, Stack[]>
@@ -114,14 +114,14 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
   let player = progress.player
   const { memory } = progress
 
-  function occupy(col: number, row: number, building: Building) {
+  function occupy({ col, row, name: building, closed }: NonNullable<Progress['buildings']>[number]) {
     const tile = world[row][col]
     tile.building = building
     if (building === 'Road' || building === 'Bridge') tile.terrain = building
-    tile.passable = walkableBuilding(building)
+    tile.passable = walkableBuilding(building, closed)
     memory.set(row * size + col, rememberedTile(tile))
   }
-  for (const site of progress.buildings ?? []) occupy(site.col, site.row, site.name)
+  for (const site of progress.buildings ?? []) occupy(site)
   for (const actor of progress.actors ?? []) world[actor.row][actor.col].actor = actor
 
   const buildingSight = new Set<number>()
@@ -156,7 +156,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
       site.name = storage
       site.slots.push(...Array(capacities[storage] - site.slots.length).fill(null))
     } else site.level = level
-    occupy(col, row, site.name)
+    occupy(site)
     return resolve({ player, turns: 1 })
   }
 
@@ -173,8 +173,9 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
     applyConstruction(plan)
     progress.buildings ??= []
     const slots = isStorage(name) ? Array(capacities[name]).fill(null) : undefined
-    progress.buildings.push({ col, row, name, stronghold, slots })
-    occupy(col, row, name)
+    const site = { col, row, name, stronghold, slots }
+    progress.buildings.push(site)
+    occupy(site)
     refreshBuildingSight()
     return resolve({ player, turns: 1 })
   }
@@ -235,7 +236,15 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
     return moved
   }
 
-  function canDismantle(col: number, row: number) {
+  function toggleGate(col: number, row: number) {
+    const gate = progress.buildings?.find(site => site.col === col && site.row === row)
+    if (gate?.name !== 'Gate' || !canReachBuilding(col, row)) return { turns: 0 }
+    gate.closed = !gate.closed
+    occupy(gate)
+    return resolve({ player, turns: 1 })
+  }
+
+  function canReachBuilding(col: number, row: number) {
     return !!world[row]?.[col]?.building && !world[row][col].actor && !progress.sleep &&
       neighbors(world, { col, row }).some(p => p.col === player.col && p.row === player.row)
   }
@@ -243,7 +252,7 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
   function dismantle(col: number, row: number) {
     const sites = progress.buildings
     const index = sites?.findIndex(site => site.col === col && site.row === row) ?? -1
-    if (!sites || index < 0 || !canDismantle(col, row)) return { turns: 0 }
+    if (!sites || index < 0 || !canReachBuilding(col, row)) return { turns: 0 }
     const key = row * size + col
     const inventory = [...progress.inventory]
     const pile = structuredClone(progress.loot?.[key] ?? [])
@@ -653,8 +662,8 @@ export function resume(world: Tile[][], progress: Progress, onTurn?: (strikes: A
   }
   return {
     bedAt, setHome, rest, wake: finishSleep(),
-    placement, fieldAt, storageAt, moveStack, canDismantle, steps, preview, walk, processorAt, inspect, travel,
-    build: standing(build), upgrade: standing(upgrade), dismantle: standing(dismantle),
+    placement, fieldAt, storageAt, moveStack, canReachBuilding, steps, preview, walk, processorAt, inspect, travel,
+    build: standing(build), upgrade: standing(upgrade), toggleGate: standing(toggleGate), dismantle: standing(dismantle),
     plant: standing(plant), harvest: standing(harvest), take: standing(take), chop: standing(chop), mine: standing(mine),
     fish: standing((col: number, row: number, hit?: boolean) => gather(col, row, 'Fish', hit)),
     forage: standing((col: number, row: number) => gather(col, row, 'Herbs')),

@@ -1,6 +1,5 @@
+import { costs, bridgeSite, besideMountain, crops, walkableBuilding, capacities, distance, isStorage, keepAt, keepSite, keepSpacing, validName } from '../buildings/placement'
 import { enemies, inTerritory } from '../combat/enemies'
-import { isProcessor } from '../resources/crafting'
-import { bridgeSite, besideMountain, crops, walkableBuilding, capacities, distance, isStorage, keepAt, keepSite, keepSpacing, validName } from '../buildings/placement'
 import { restOptions, restTurns } from '../core/clock'
 import { wildResource } from '../resources/gathering'
 import { initialVitals, stewDuration } from '../resources/survival'
@@ -256,12 +255,14 @@ export function validResources({ world, actors }: ReturnType<typeof generateRegi
     for (const site of buildings) {
       if (!Number.isInteger(site?.col) || !Number.isInteger(site.row)) return false
       const { col, row, name } = site
+      if (typeof name !== 'string' || !Object.hasOwn(costs, name)) return false
+      if (site.closed !== undefined && (name !== 'Gate' || typeof site.closed !== 'boolean')) return false
       if (site.level !== undefined && (name === 'Road' ? site.level !== 2 :
         ![2, 3].includes(site.level) || !['Keep', 'Hut', 'Field'].includes(name))) return false
       const tile = world[row]?.[col]
       const key = row * size + col
       if (name === 'Bridge' ? !bridgeSite(world, col, row) : !canStand(tile)) return false
-      if (occupied.has(key) || (!walkableBuilding(name) && !distance(player, site))) return false
+      if (occupied.has(key) || (!walkableBuilding(name, site.closed) && !distance(player, site))) return false
       if (name === 'Keep') {
         if (keeps.some(other => distance(site, other) < keepSpacing)) return false
         keeps.push(site)
@@ -269,14 +270,14 @@ export function validResources({ world, actors }: ReturnType<typeof generateRegi
       if (site.stronghold !== undefined && (name !== 'Keep' || !validName(site.stronghold) ||
           !keepSite(trees[key] === 0 ? { ...tile, terrain: 'Grass' } : tile))) return false
       if (isStorage(name) ? !validSlots(site.slots, capacities[name]) : site.slots !== undefined) return false
-      if (name !== 'Keep' && ((name !== 'Tree' && name !== 'Watchtower' && name !== 'Hut' && !walkableBuilding(name) && !isStorage(name) && !isProcessor(name)) || tile.landmark || tile.encounter ||
+      if (name !== 'Keep' && (tile.landmark || tile.encounter ||
           (name !== 'Bridge' && tile.terrain !== 'Grass' && trees[key] !== 0))) return false
       if (name === 'Field' && besideMountain(world, col, row)) return false
       const { crop } = site
       if (crop !== undefined && (name !== 'Field' || typeof crop?.item !== 'string' || !Object.hasOwn(crops, crop.item) ||
           !Number.isInteger(crop.planted) || crop.planted < 1 || crop.planted > save.elapsed)) return false
       occupied.add(key)
-      if (walkableBuilding(name)) paths.add(key)
+      if (walkableBuilding(name, site.closed)) paths.add(key)
     }
   }
   if (save.defeated !== undefined && (save.defeated !== true || save.health)) return false

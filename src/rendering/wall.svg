@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192" viewBox="0 0 64 48">
+  <path fill="#22232a" opacity=".35" d="M8 24 33 12 57 24 32 37Z"/>
+  <g stroke="#22232a" stroke-linejoin="round">
+    <g id="post">
+      <path fill="#aaaab1" d="M0 10 4 3l4 4v15l-5 3-3-2Z"/>
+      <path fill="#62636b" d="m3 11 5-4v15l-5 3Z"/>
+      <path fill="#eeeef0" d="m0 10 4-7 4 4-5 4Z"/>
+    </g>
+    <use href="#post" x="7" y="3.5"/>
+    <use href="#post" x="14" y="7"/>
+    <use href="#post" x="21" y="10.5"/>
+    <use href="#post" x="28" y="14"/>
+    <use href="#post" x="35" y="17.5"/>
+    <use href="#post" x="42" y="21"/>
+    <use href="#post" x="49" y="24.5"/>
+    <path fill="#dddde2" d="m6 16 44 22v3L6 19Z"/>
+  </g>
+</svg>
