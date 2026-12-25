@@ -4,12 +4,12 @@
 
 **Blocked by:** 24 Player inventory
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 3 · Hedgelands demo
 
-- [ ] Give the starting character basic tools outside inventory slots. Inspect an applicable resource to see the selected tool.
-- [ ] Automatically select an appropriate owned tool. Explain missing requirements before spending a turn.
-- [ ] Test switching resources, missing tools and repeated use without wear.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
-- [ ] Reload after the action and verify the resulting world state and turn cost are preserved.
+- [x] Give the starting character basic tools outside inventory slots. Inspect an applicable resource to see the selected tool.
+- [x] Automatically select an appropriate owned tool. Explain missing requirements before spending a turn.
+- [x] Test switching resources, missing tools and repeated use without wear.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Reload after the action and verify the resulting world state and turn cost are preserved.

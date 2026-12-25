@@ -4,12 +4,12 @@
 
 **Blocked by:** 26 Woodcutting, 28 Mining, 29 Fishing and foraging
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 3 · Hedgelands demo
 
-- [ ] Offer swing timing, highlighted mining spots and a fishing float response. Expose the same choice for crops when farming lands.
-- [ ] Each completed attempt spends one turn regardless of real time. Ensure a gesture cannot claim a reward twice.
-- [ ] Test baseline and bonus results with touch and pointer controls.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
-- [ ] Reload after the action and verify the resulting world state and turn cost are preserved.
+- [x] Offer swing timing, highlighted mining spots and a fishing float response. Expose the same choice for crops when farming lands.
+- [x] Each completed attempt spends one turn regardless of real time. Ensure a gesture cannot claim a reward twice.
+- [x] Test baseline and bonus results with touch and pointer controls.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Reload after the action and verify the resulting world state and turn cost are preserved.

@@ -4,12 +4,12 @@
 
 **Blocked by:** 15 World turn simulation
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 3 · Hedgelands demo
 
-- [ ] Start with food and basic supplies. Apply stack limits of 99 raw materials or seeds, 50 processed goods or herbs, 20 food and one equipment item.
-- [ ] Gold uses zero slots. Inspecting, splitting and moving stacks costs zero turns. Report overflow and retain the items.
-- [ ] Test full inventory, merging and partial transfers with conserved quantities.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
-- [ ] Reload after the action and verify the resulting world state and turn cost are preserved.
+- [x] Start with food and basic supplies. Apply stack limits of 99 raw materials or seeds, 50 processed goods or herbs, 20 food and one equipment item.
+- [x] Gold uses zero slots. Inspecting, splitting and moving stacks costs zero turns. Report overflow and retain the items.
+- [x] Test full inventory, merging and partial transfers with conserved quantities.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Reload after the action and verify the resulting world state and turn cost are preserved.

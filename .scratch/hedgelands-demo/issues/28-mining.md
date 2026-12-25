@@ -4,12 +4,12 @@
 
 **Blocked by:** 25 Gathering tools
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 3 · Hedgelands demo
 
-- [ ] Identify the material and required tool before extracting a baseline yield for one turn.
-- [ ] Persist diminishing deposits and mark exhausted veins so further attempts cost nothing.
-- [ ] Test the final extraction and revisit an exhausted deposit.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
-- [ ] Reload after the action and verify the resulting world state and turn cost are preserved.
+- [x] Identify the material and required tool before extracting a baseline yield for one turn.
+- [x] Persist diminishing deposits and mark exhausted veins so further attempts cost nothing.
+- [x] Test the final extraction and revisit an exhausted deposit.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Reload after the action and verify the resulting world state and turn cost are preserved.

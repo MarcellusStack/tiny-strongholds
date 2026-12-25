@@ -4,12 +4,12 @@
 
 **Blocked by:** 25 Gathering tools
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 3 · Hedgelands demo
 
-- [ ] Show eligible gathering locations and award the appropriate resources for a valid turn.
-- [ ] Fishing stock recovers over elapsed turns. Empty locations explain why gathering is unavailable.
-- [ ] Test collection, exhaustion, recovery and inventory limits.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
-- [ ] Reload after the action and verify the resulting world state and turn cost are preserved.
+- [x] Show eligible gathering locations and award the appropriate resources for a valid turn.
+- [x] Fishing stock recovers over elapsed turns. Empty locations explain why gathering is unavailable.
+- [x] Test collection, exhaustion, recovery and inventory limits.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Reload after the action and verify the resulting world state and turn cost are preserved.

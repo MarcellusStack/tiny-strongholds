@@ -4,11 +4,11 @@
 
 **Blocked by:** 13 Fog of war
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 1 · Hedgelands demo
 
-- [ ] Daylight sight reaches seven tiles. Elevation adds four. Mountains, dense forest and buildings obstruct sight.
-- [ ] Recompute visible tiles on movement and retain previously discovered ground behind obstacles.
-- [ ] Test open ground, a ridge, an obstruction and the first tile beyond the sight limit.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Daylight sight reaches seven tiles. Elevation adds four. Mountains, dense forest and buildings obstruct sight.
+- [x] Recompute visible tiles on movement and retain previously discovered ground behind obstacles.
+- [x] Test open ground, a ridge, an obstruction and the first tile beyond the sight limit.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.

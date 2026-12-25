@@ -4,12 +4,12 @@
 
 **Blocked by:** 26 Woodcutting
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Milestone:** 3 · Hedgelands demo
 
-- [ ] Advance regrowth on elapsed world turns even when the tile is offscreen.
-- [ ] Respect occupied ground and preserve the last known appearance outside sight.
-- [ ] Test occupied and free tiles after equal elapsed time, including a reload.
-- [ ] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
-- [ ] Reload after the action and verify the resulting world state and turn cost are preserved.
+- [x] Advance regrowth on elapsed world turns even when the tile is offscreen.
+- [x] Respect occupied ground and preserve the last known appearance outside sight.
+- [x] Test occupied and free tiles after equal elapsed time, including a reload.
+- [x] Verify the journey with a desktop pointer and phone touch in portrait and landscape. Cover the observable outcome with Vitest or Playwright.
+- [x] Reload after the action and verify the resulting world state and turn cost are preserved.
